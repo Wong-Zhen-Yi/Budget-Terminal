@@ -4,12 +4,15 @@ import type { PositionRow } from '@shared/portfolioMath'
 import { PrivateNumber } from '@/components/ui/NumberPrivacy'
 import { currency, percent, plainPercent } from '@/lib/format'
 
-/** Heading, row and bottom padding heights in rem; they match h-8, h-7 and pb-2 below. */
+/** Heading, label block and bottom padding heights in rem; they match h-8, three h-5 lines and pb-2 below. */
 const HEADING_REM = 2
-const ROW_REM = 1.75
+const LABELS_REM = 3.75
 const PADDING_REM = 0.5
-/** With room for fewer rows than this the strip would be a heading and a sliver, so it hides. */
-const MIN_ROWS = 2
+/** Horizontal padding (px-2 on each side) and the narrowest column that still fits "+$12,345". */
+const SIDE_PADDING_REM = 1
+const COLUMN_REM = 4.75
+/** With room for fewer columns than this the strip would be a heading and a sliver, so it hides. */
+const MIN_COLUMNS = 2
 
 /** Today's dollar move for a position, from its market value and the day's percent change. */
 function dayMove(row: PositionRow): number | null {
@@ -18,20 +21,24 @@ function dayMove(row: PositionRow): number | null {
 }
 
 /**
- * Fills the space under a short positions table with what changed today: each holding's
- * weight and its dollar move, largest movers first. A long table takes the height
- * instead, and this strip disappears.
+ * Fills the space under a short positions table with what changed today: one column per
+ * holding, largest dollar movers on the left, each with a bar that rises for gains and
+ * falls for losses from a shared zero line. Columns sit side by side so a short strip still
+ * shows many tickers. A long table takes the height instead, and this strip disappears.
  */
 export function DayContribution({ rows }: { rows: PositionRow[] }) {
   const host = useRef<HTMLDivElement>(null)
-  // How many whole rows fit. Rows that do not fit are left out rather than clipped mid-row.
+  // How many whole columns fit across, and whether the height leaves room for the labels.
+  // Columns that do not fit are left out rather than squeezed.
   const [capacity, setCapacity] = useState(0)
+  const [tallEnough, setTallEnough] = useState(false)
   useLayoutEffect(() => {
     const element = host.current
     if (!element) return
     const measure = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-      setCapacity(Math.max(0, Math.floor((element.clientHeight - (HEADING_REM + PADDING_REM) * rem) / (ROW_REM * rem))))
+      setCapacity(Math.max(0, Math.floor((element.clientWidth - SIDE_PADDING_REM * rem) / (COLUMN_REM * rem))))
+      setTallEnough(element.clientHeight >= (HEADING_REM + LABELS_REM + PADDING_REM) * rem)
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -44,10 +51,15 @@ export function DayContribution({ rows }: { rows: PositionRow[] }) {
     .filter((entry) => entry.row.shares > 0 && entry.move !== null)
     .sort((a, b) => Math.abs(b.move ?? 0) - Math.abs(a.move ?? 0))
   const total = movers.reduce((sum, entry) => sum + (entry.move ?? 0), 0)
-  const largest = Math.max(...movers.map((entry) => Math.abs(entry.move ?? 0)), 0)
-  const visible = capacity >= MIN_ROWS
+  const visible = tallEnough && capacity >= MIN_COLUMNS
   const shown = movers.slice(0, capacity)
   const partial = shown.length < movers.length
+  // The zero line sits where the tallest gain and deepest loss split the chart height, so a
+  // day of only gains uses the whole height for upward bars instead of leaving half empty.
+  const maxUp = Math.max(0, ...shown.map((entry) => entry.move ?? 0))
+  const maxDown = Math.max(0, ...shown.map((entry) => -(entry.move ?? 0)))
+  const span = maxUp + maxDown
+  const zero = span ? (maxUp / span) * 100 : 100
 
   return (
     <div ref={host} data-day-contribution={visible && movers.length ? 'shown' : 'hidden'}
@@ -62,21 +74,28 @@ export function DayContribution({ rows }: { rows: PositionRow[] }) {
             <PrivateNumber>{`${total >= 0 ? '+' : '-'}${currency(Math.abs(total))}`}</PrivateNumber>
           </span>
         </div>
-        <ul className="min-h-0 flex-1 overflow-hidden px-2 pb-2">
+        <ul className="grid min-h-0 flex-1 px-2 pb-2"
+          style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
           {shown.map(({ row, move }) => {
             const up = (move ?? 0) >= 0
-            const width = largest ? Math.max(2, (Math.abs(move ?? 0) / largest) * 100) : 0
+            const height = span ? Math.max(2, (Math.abs(move ?? 0) / span) * 100) : 0
+            const signed = `${up ? '+' : '-'}${currency(Math.abs(move ?? 0), 0)}`
+            const weight = row.weight === null ? '--' : plainPercent(row.weight)
             return (
-              <li key={row.ticker} className="grid h-7 grid-cols-[64px_56px_minmax(0,1fr)_96px_64px] items-center gap-2 text-2xs">
-                <span className="font-semibold text-text">{row.ticker}</span>
-                <span className="num text-right text-text-muted" title="Portfolio weight">{row.weight === null ? '--' : plainPercent(row.weight)}</span>
-                <span className="relative h-2.5 overflow-hidden rounded-sm bg-surface-raised" aria-hidden="true">
-                  <span className={`absolute inset-y-0 left-0 rounded-sm ${up ? 'bg-up/70' : 'bg-down/70'}`} style={{ width: `${width}%` }} />
+              <li key={row.ticker} className="flex min-h-0 min-w-0 flex-col text-2xs"
+                title={`${row.ticker} · weight ${weight} · ${percent(row.changePercent)} today`}>
+                <span className="relative min-h-0 flex-1" aria-hidden="true">
+                  <span className="absolute inset-x-0 h-px bg-border-strong" style={{ top: `${zero}%` }} />
+                  <span
+                    className={`absolute left-1/2 w-3/5 max-w-7 -translate-x-1/2 ${up ? 'rounded-t-sm bg-up/70' : 'rounded-b-sm bg-down/70'}`}
+                    style={up ? { bottom: `${100 - zero}%`, height: `${height}%` } : { top: `${zero}%`, height: `${height}%` }}
+                  />
                 </span>
-                <span className={`num text-right ${up ? 'text-up' : 'text-down'}`}>
-                  <PrivateNumber>{`${up ? '+' : '-'}${currency(Math.abs(move ?? 0))}`}</PrivateNumber>
+                <span className="h-5 truncate text-center font-semibold text-text">{row.ticker}</span>
+                <span className={`num h-5 truncate text-center ${up ? 'text-up' : 'text-down'}`}>
+                  <PrivateNumber>{signed}</PrivateNumber>
                 </span>
-                <span className={`num text-right ${up ? 'text-up' : 'text-down'}`}>{percent(row.changePercent)}</span>
+                <span className={`num h-5 truncate text-center ${up ? 'text-up' : 'text-down'}`}>{percent(row.changePercent)}</span>
               </li>
             )
           })}
