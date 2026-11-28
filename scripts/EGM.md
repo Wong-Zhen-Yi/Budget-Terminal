@@ -13,7 +13,9 @@ Root `package.json` entry points ([package.json:scripts]):
 - `probe:launcher` → `scripts/probe-launcher.cjs`; `probe:agent-privacy` → `scripts/probe-agent-privacy.cjs`.
 
 Other files:
-- `launch.cjs` - production launch and the `--demo` flag ([CLAUDE.md:Launchers and repository hygiene]).
+- `gpui-preview.cjs` - verifies and starts the opt-in native preview with a source build stamp.
+- `probe-gpui-lean.sh` - links the compiled Lean candle check into a standalone Rust test.
+- `launch.cjs` - production launch and preview flags ([CLAUDE.md:Launchers and repository hygiene]).
 - `launch-windows.ps1`, `install-bt.ps1`, `launch-posix.sh`, `bootstrap-linux.sh`, `bootstrap-mac.sh` - platform launch and install paths.
 - `update.cjs` - update flow.
 - `verify-desktop-build.cjs` - never opens Electron onto a partial or missing production build ([verify-desktop-build.cjs]).

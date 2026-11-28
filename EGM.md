@@ -1,7 +1,7 @@
 # Budget Terminal 2.0 Blueprint
 
 ## System Overview
-Budget Terminal 2.0 is a desktop workspace for market research, portfolio tracking, and personal finance. It is an Electron + React + TypeScript application. The only npm workspace is `apps/desktop` ([AGENTS.md:Project Structure], [CLAUDE.md:Commands]).
+Budget Terminal 2.0 is a desktop workspace for market research, portfolio tracking, and personal finance. It is an Electron + React + TypeScript application. The Rust branch also hosts an opt-in GPUI preview. The only npm workspace is `apps/desktop` ([AGENTS.md:Project Structure], [CLAUDE.md:Commands]).
 
 Data moves through three transports over one contract:
 - React renderer → `window.api` → IPC → `registerServiceHandlers` → `electron/services` ([CLAUDE.md:Architecture]).
@@ -9,7 +9,7 @@ Data moves through three transports over one contract:
 - MCP clients → `out/mcp/server.mjs` → bridge → `electron/mcp/routes.ts` → the same handlers.
 
 ## Subdirectories & System Boundaries
-- `apps`: [./apps/EGM.md](./apps/EGM.md) - Application workspace; contains the `budget-terminal-desktop` package.
+- `apps`: [./apps/EGM.md](./apps/EGM.md) - Contains the Electron app and the Rust GPUI preview.
 - `docs`: [./docs/EGM.md](./docs/EGM.md) - Guides and design references. Only two design render scripts are code.
 - `launchers`: [./launchers/EGM.md](./launchers/EGM.md) - Double-click launcher wrappers. The only allowed launchers are `launchers/windows/Launch Budget Terminal.cmd` and `launchers/linux/Launch Budget Terminal.sh` ([AGENTS.md:User notes]).
 - `scripts`: [./scripts/EGM.md](./scripts/EGM.md) - Root launch, install, update, and verification scripts.

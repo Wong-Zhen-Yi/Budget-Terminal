@@ -1,4 +1,7 @@
 #!/bin/sh
+# The native preview includes local finance and article editing with a separate profile.
+# The native preview preloads Charts with its own Yahoo helper and market cache.
+# Set BUDGET_TERMINAL_GPUI=1 in the launch environment to open the native preview.
 # Linux double-click launcher. It runs the shared install, build (including MCP) and verify path in scripts/launch-posix.sh.
 # The shared build bootstraps a private Node.js runtime on Linux when none is installed.
 # The shared build trusts the desktop shortcut on GNOME (Ubuntu) and XFCE and generates the same MCP schemas as Windows.
@@ -34,7 +37,11 @@ if [ ! -t 1 ] && [ -z "${BUDGET_TERMINAL_IN_TERMINAL:-}" ]; then
 fi
 
 # Like the Windows .cmd (-Attached), keep the app attached so build output and errors stay visible.
-/bin/sh "$launcher" --attached
+if [ "${BUDGET_TERMINAL_GPUI:-}" = 1 ]; then
+  /bin/sh "$launcher" --attached --gpui
+else
+  /bin/sh "$launcher" --attached
+fi
 status=$?
 if [ "$status" -ne 0 ] && [ -t 0 ]; then
   printf '\n  Budget Terminal stopped with an error. Press Enter to close this window.'

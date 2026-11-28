@@ -5,7 +5,7 @@
 # Heatmap historical replay speed follows the selected timeframe; rebuild desktop and MCP through the shared launcher.
 # Anthropic funding, customer depth, compute ratios and capital visualisations rebuild through the shared launcher.
 # Anthropic Focus research, source update checks and MCP tools rebuild through the shared launcher.
-param([Parameter(Position = 0)][ValidateSet('start', 'restart', 'mobile', 'update')][string]$Command = 'start', [switch]$RuntimeOnly, [switch]$Dev, [switch]$Demo, [switch]$MobilePreview, [switch]$Logs, [switch]$Setup, [switch]$Attached, [Alias('-help')][switch]$Help)
+param([Parameter(Position = 0)][ValidateSet('start', 'restart', 'mobile', 'update')][string]$Command = 'start', [switch]$Gpui, [switch]$RuntimeOnly, [switch]$Dev, [switch]$Demo, [switch]$MobilePreview, [switch]$Logs, [switch]$Setup, [switch]$Attached, [Alias('-help')][switch]$Help)
 # Shared snapshot validation, account quotas and typed cloud contracts rebuild through the shared launcher; backend policies deploy separately.
 # Auth lifecycle passed live two-device acceptance; the shared launcher rebuilds current source.
 # Auth workspace ownership, async credential storage and session controls rebuild through the shared launcher.
@@ -187,12 +187,16 @@ Options
                 Keep the terminal open while the app runs.
   -Setup        Install dependencies, verify Electron, build the app and install
                 the btd command without opening the app.
+  -Gpui         Open the native Rust preview.
   -RuntimeOnly  Locate or install a supported Node.js runtime and print its path.
   --help, -Help Show this command reference.
 '@
     return
   }
   try {
+    if ($Gpui -and ($Command -ne 'start' -or $RuntimeOnly -or $Setup -or $Demo -or $MobilePreview -or $Logs -or $Dev)) {
+      throw 'Run btd -Gpui by itself or with -Attached.'
+    }
     if ($Demo -and ($Command -ne 'start' -or $RuntimeOnly -or $Setup)) { throw 'Demo is a launch mode. Run btd -Demo to open it.' }
     if ($MobilePreview -and ($Command -ne 'start' -or $RuntimeOnly -or $Setup)) { throw 'Run btd -MobilePreview by itself or with -Dev to open the phone window.' }
     if ($Command -eq 'mobile' -and ($RuntimeOnly -or $Setup -or $Dev -or $Logs)) { throw 'Run btd mobile to open the connected mobile window.' }
@@ -205,6 +209,12 @@ Options
     # The selected complete toolchain also owns npm.cmd and all nested scripts.
     $env:PATH = (Split-Path -Parent $node) + [IO.Path]::PathSeparator + $env:PATH
     if ($RuntimeOnly) { Write-Output $node; return }
+    if ($Gpui) {
+      $previewArguments = @('--gpui')
+      if ($Attached) { $previewArguments += '--attached' } else { $previewArguments += '--detach' }
+      & $node (Join-Path $PSScriptRoot 'launch.cjs') @previewArguments
+      exit $LASTEXITCODE
+    }
     if ($Command -eq 'update') {
       & $node (Join-Path $PSScriptRoot 'launch.cjs') update
       exit $LASTEXITCODE

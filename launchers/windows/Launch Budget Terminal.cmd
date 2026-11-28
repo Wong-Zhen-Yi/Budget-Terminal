@@ -1,4 +1,7 @@
 @echo off
+rem The native preview includes local finance and article editing with a separate profile.
+rem The native preview preloads Charts with its own Yahoo helper and market cache.
+rem Set BUDGET_TERMINAL_GPUI=1 in the launch environment to open the native preview.
 rem The shared build generates identical MCP schemas on Windows and Linux checkouts, and keeps this file in CRLF line endings.
 rem The shared build adds a Linux double-click launcher (launchers/linux) that installs a private Node.js runtime when none is found.
 rem The shared build serves the phone UI from the Vite dev server in development runs, with hot reload in the phone preview, and names the Vite version in development output.
@@ -138,7 +141,10 @@ title Budget Terminal
 cd /d "%~dp0..\.." || exit /b 1
 echo.
 echo   Preparing Budget Terminal launcher...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\launch-windows.ps1" -Attached
+setlocal EnableDelayedExpansion
+set "BUDGET_TERMINAL_PREVIEW_ARG="
+if "!BUDGET_TERMINAL_GPUI!"=="1" set "BUDGET_TERMINAL_PREVIEW_ARG=-Gpui"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\launch-windows.ps1" -Attached %BUDGET_TERMINAL_PREVIEW_ARG%
 if errorlevel 1 goto :launchFailed
 exit /b 0
 

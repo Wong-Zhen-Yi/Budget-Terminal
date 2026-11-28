@@ -288,6 +288,7 @@ Options
                 Keep the terminal open while the app runs.
   -Setup        Install dependencies, verify Electron, build the app and install
                 the btd command without opening the app.
+  -Gpui         Open the native Rust preview.
   -RuntimeOnly  Locate or install a supported Node.js runtime and print its path.
   --help, -Help Show this command reference.`
 
@@ -352,6 +353,14 @@ function runCommandLine(argv) {
   }
   const fail = message => { console.error(message); return 1 }
   const launchOptions = ['--dev', '--logs', '--demo', '--mobile-preview', '--setup', '--runtime-only', '--attached']
+  if (has('--gpui')) {
+    if (command !== 'start' || [...flags].some(flag => !['--gpui', '--attached', '--detach'].includes(flag))) {
+      return fail('Run btd -Gpui by itself or with -Attached.')
+    }
+    const detach = has('--detach') || (process.platform !== 'win32' && !has('--attached'))
+    return Promise.resolve().then(() => require('./gpui-preview.cjs').launchGpui({ detach }))
+      .catch(error => fail(error.message))
+  }
   if (command === 'update') {
     if (flags.size) return fail('Update cannot be combined with launch options.')
     void require('./update.cjs').runUpdate()

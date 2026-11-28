@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
-const { join, resolve } = require('node:path')
+const { basename, dirname, join, resolve } = require('node:path')
 const { chmodSync, copyFileSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { launch: runLaunch, createLauncherOutput, parseCommandLine, commandHelp, detachedDesktopCommand } = require('./launch.cjs')
@@ -191,6 +191,7 @@ console.log('PASS: btd -MobilePreview -Dev opens the phone UI on the Vite dev se
   assert.deepEqual(parse(['mobile']), ['mobile', ['--mobile']])
   assert.deepEqual(parse(['update']), ['update', []])
   assert.deepEqual(parse(['-Demo', '-Dev']), ['start', ['--demo', '--dev']])
+  assert.deepEqual(parse(['-Gpui', '-Attached']), ['start', ['--attached', '--gpui']])
   assert.deepEqual(parse(['-MobilePreview']), ['start', ['--mobile-preview']])
   assert.deepEqual(parse(['-RuntimeOnly']), ['start', ['--runtime-only']])
   assert.deepEqual(parse(['-Help']), ['start', ['--help']])
@@ -203,16 +204,18 @@ console.log('PASS: btd commands, options and help match on Windows and Linux.')
 
 const windowsLaunchers = resolve(__dirname, '../launchers/windows')
 // One double-click launcher per OS (Windows .cmd, Linux .sh). Demo and phone previews start from launch-windows.ps1 flags instead.
-assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: true }).map(String).filter(name => name.includes('.')).sort(),
+assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: true }).map(String).filter(name => name.includes('.') && basename(name) !== 'EGM.md').sort(),
   [join('linux', 'Launch Budget Terminal.sh'), join('windows', 'Launch Budget Terminal.cmd')].sort(), 'Only the Windows .cmd and Linux .sh double-click launchers may exist')
 {
   const linux = readFileSync(resolve(__dirname, '../launchers/linux/Launch Budget Terminal.sh'), 'utf8')
+  assert.match(linux, /BUDGET_TERMINAL_GPUI/)
+  assert.match(linux, /"\$launcher" --attached --gpui/, 'The opt-in preview uses the shared POSIX launch path')
   assert.match(linux, /scripts\/launch-posix\.sh/, 'Linux launcher must use the shared POSIX launch path')
   assert(!/--demo|--dev|--mobile-preview/.test(linux), 'Linux double-click launcher must open the production build')
 }
 
 for (const [file, command] of [
-  ['Launch Budget Terminal.cmd', /powershell\.exe[^\r\n]*launch-windows\.ps1" -Attached\n/],
+  ['Launch Budget Terminal.cmd', /powershell\.exe[^\r\n]*launch-windows\.ps1" -Attached %BUDGET_TERMINAL_PREVIEW_ARG%\n/],
 ]) {
   const source = readFileSync(join(windowsLaunchers, file), 'utf8').replace(/\r\n/g, '\n')
   assert.match(source, command, `${file} must launch the application on double click`)
@@ -223,9 +226,59 @@ for (const [file, command] of [
   assert(!source.includes('%*'), 'Double-click setup must not forward app launch options')
   assert(!source.includes('-Setup'), 'Double-click startup must open the app without a separate setup-only pass')
   assert.equal(source.match(/^powershell\.exe/gm)?.length, 1, 'Double-click startup must launch once')
-  assert.match(source, /-Attached\nif (?:not )?errorlevel 1/, 'Double-click startup must retain the terminal for dependency checks, build output and errors')
+  assert.match(source, /-Attached %BUDGET_TERMINAL_PREVIEW_ARG%\nif (?:not )?errorlevel 1/, 'Double-click startup must retain the terminal for dependency checks, build output and errors')
   assert(!source.includes('launch-menu.ps1'), 'Double-click startup must not show an interface chooser')
   assert.match(source, /pause >nul/, 'Double-click startup keeps failures visible')
+}
+// Native preview uses an independent build stamp and never starts a stale executable on failure.
+{
+  const { prepareGpui } = require('./gpui-preview.cjs')
+  const root = mkdtempSync(join(tmpdir(), 'bt-gpui-build-'))
+  try {
+    for (const file of ['apps/gpui/Cargo.toml', 'apps/gpui/Cargo.lock', 'apps/gpui/src/main.rs',
+      'apps/gpui/helper/yahoo.mjs', 'package-lock.json',
+      'apps/desktop/electron/shared/dictionaryCatalog.json', 'scripts/gpui-preview.cjs']) {
+      const target = join(root, file)
+      mkdirSync(dirname(target), { recursive: true })
+      writeFileSync(target, 'fixture')
+    }
+    let builds = 0
+    let checks = 0
+    let fail = false
+    const run = (_command, args) => {
+      if (args[0] === '--version') {
+        checks += 1
+        return { status: 0, stdout: 'budget-terminal-gpui 0.1.0\n' }
+      }
+      builds += 1
+      assert.equal(args[0], 'build')
+      assert(args.includes('--locked'))
+      if (fail) return { status: 1 }
+      const output = join(args[args.indexOf('--target-dir') + 1], args[args.indexOf('--target') + 1], 'debug')
+      mkdirSync(output, { recursive: true })
+      const suffix = process.platform === 'win32' ? '.exe' : ''
+      writeFileSync(join(output, 'budget-terminal-gpui' + suffix), 'executable')
+      return { status: 0 }
+    }
+    const prepare = () => prepareGpui({ root, run })
+    const executable = prepare()
+    assert.equal(prepare(), executable)
+    assert.deepEqual([builds, checks], [1, 1])
+    writeFileSync(join(root, 'apps/gpui/src/main.rs'), 'changed source')
+    prepare()
+    writeFileSync(join(root, 'apps/gpui/Cargo.lock'), 'changed dependency')
+    fail = true
+    assert.throws(prepare, /build failed/)
+    fail = false
+    prepare()
+    assert.deepEqual([builds, checks], [4, 3])
+    rmSync(executable)
+    prepare()
+    assert.deepEqual([builds, checks], [5, 4])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+  console.log('PASS: GPUI builds for changed source or dependencies and skips Cargo for an unchanged build.')
 }
 for (const platform of ['win32', 'darwin', 'linux']) {
   for (const failedCall of [0, 2, 3, 4]) {

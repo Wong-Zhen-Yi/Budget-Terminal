@@ -44,6 +44,7 @@ Assert-Check (-not (Test-BudgetNode 'missing-node.exe')) 'Missing Node must be r
 $originalData = $env:LOCALAPPDATA
 $originalPath = $env:Path
 $originalTls = $env:NODE_TLS_REJECT_UNAUTHORIZED
+$originalGpui = $env:BUDGET_TERMINAL_GPUI
 $originalArchitecture = $env:PROCESSOR_ARCHITECTURE
 $originalWow = $env:PROCESSOR_ARCHITEW6432
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('budget-windows-launcher-' + [Guid]::NewGuid().ToString('N'))
@@ -67,6 +68,8 @@ if (process.argv.includes('--logs') && process.argv.includes('--detach')) proces
     @{ Options = @(); Flags = '["--detach"]'; Status = 0 },
     @{ Options = @('start', '-Logs'); Flags = '["--logs","--detach"]'; Status = 7 },
     @{ Options = @('-Attached'); Flags = '[]'; Status = 0 },
+    @{ Options = @('-Gpui'); Flags = '["--gpui","--detach"]'; Status = 0 },
+    @{ Options = @('-Gpui', '-Attached'); Flags = '["--gpui","--attached"]'; Status = 0 },
     @{ Options = @('-Demo'); Flags = '["--demo"]'; Status = 0 },
     @{ Options = @('-Dev'); Flags = '["--dev"]'; Status = 0 },
     @{ Options = @('-Setup'); Flags = '["--setup"]'; Status = 0 },
@@ -99,14 +102,16 @@ Start-BudgetTerminal
   $wrapperLaunchers = Join-Path $wrapperCheckout 'launchers\windows'
   New-Item -ItemType Directory -Path $wrapperScripts,$wrapperLaunchers | Out-Null
   Set-Content -LiteralPath (Join-Path $wrapperScripts 'launch-windows.ps1') -Value @'
-param([string]$Command = 'start', [switch]$Demo, [switch]$MobilePreview, [switch]$Attached)
-ConvertTo-Json -Compress -InputObject @((Get-Location).Path, $Command, [bool]$Demo, [bool]$MobilePreview, [bool]$Attached)
+param([string]$Command = 'start', [switch]$Demo, [switch]$MobilePreview, [switch]$Attached, [switch]$Gpui)
+ConvertTo-Json -Compress -InputObject @((Get-Location).Path, $Command, [bool]$Demo, [bool]$MobilePreview, [bool]$Attached, [bool]$Gpui)
 '@
   Push-Location -LiteralPath $testRoot
   try {
     foreach ($case in @(
-      @{ File = 'Launch Budget Terminal.cmd'; Command = 'start'; Attached = $true }
+      @{ File = 'Launch Budget Terminal.cmd'; Command = 'start'; Attached = $true; Gpui = $false },
+      @{ File = 'Launch Budget Terminal.cmd'; Command = 'start'; Attached = $true; Gpui = $true }
     )) {
+      $env:BUDGET_TERMINAL_GPUI = if ($case.Gpui) { '1' } else { $null }
       $wrapper = Join-Path $wrapperLaunchers $case.File
       Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\launchers\windows\' + $case.File)) -Destination $wrapper
       $launchOutput = & $wrapper | Select-Object -Last 1
@@ -114,7 +119,7 @@ ConvertTo-Json -Compress -InputObject @((Get-Location).Path, $Command, [bool]$De
       $actual = ConvertFrom-Json -InputObject $launchOutput
       Assert-Check ($actual[0] -eq $wrapperCheckout -and $actual[1] -eq $case.Command -and
         $actual[2] -eq [bool]$case.Demo -and $actual[3] -eq [bool]$case.MobilePreview -and
-        $actual[4] -eq [bool]$case.Attached) "$($case.File) must forward its launch mode from the checkout root."
+        $actual[4] -eq [bool]$case.Attached -and $actual[5] -eq [bool]$case.Gpui) "$($case.File) must forward its launch mode from the checkout root."
     }
   } finally {
     Pop-Location
@@ -141,7 +146,7 @@ ConvertTo-Json -Compress -InputObject @((Get-Location).Path, $Command, [bool]$De
     foreach ($option in @('--help', '-Help')) {
       $helpText = (& $desktopShim $option | Out-String)
       Assert-Check ($LASTEXITCODE -eq 0) "The installed command must accept $option."
-      foreach ($entry in @('start', 'restart', 'mobile', 'update', '-Dev', '-Demo', '-Logs', '-Attached', '-Setup', '-RuntimeOnly', '--help')) {
+      foreach ($entry in @('start', 'restart', 'mobile', 'update', '-Dev', '-Demo', '-Gpui', '-Logs', '-Attached', '-Setup', '-RuntimeOnly', '--help')) {
         Assert-Check ($helpText -match ('(?m)^  ' + [Regex]::Escape($entry) + '[, ]+\S')) "Help must describe $entry."
       }
     }
@@ -220,6 +225,7 @@ ConvertTo-Json -Compress -InputObject @((Get-Location).Path, $Command, [bool]$De
   $env:LOCALAPPDATA = $originalData
   $env:Path = $originalPath
   $env:NODE_TLS_REJECT_UNAUTHORIZED = $originalTls
+  $env:BUDGET_TERMINAL_GPUI = $originalGpui
   $env:PROCESSOR_ARCHITECTURE = $originalArchitecture
   $env:PROCESSOR_ARCHITEW6432 = $originalWow
   $safeTemp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'

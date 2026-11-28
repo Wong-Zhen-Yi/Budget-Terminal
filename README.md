@@ -27,6 +27,8 @@
 
 ---
 
+A [native Rust/GPUI preview and rebuild plan](docs/gpui-rebuild.md) is available on the Rust branch.
+
 ## One workspace, from research to records
 
 On Windows, double-click **Launch Budget Terminal.cmd** in `launchers/windows` to open the desktop app

@@ -1,5 +1,7 @@
 # Local MCP for Claude, ChatGPT and Codex
 
+The GPUI preview uses its own local data and market cache. Native chart, finance and article edits are local to that preview. Run the Electron app to host this MCP adapter during the rebuild.
+
 [Back to the README](../README.md)
 
 ## Claude Code and Claude Desktop
