@@ -24,7 +24,7 @@ import { browserInstructions } from '../shared/browser.js'
 import type { AgentImageArtifact } from '../shared/agentImageArtifacts.js'
 import { AgentImageStore } from './agentImageStore.js'
 import type { AgentPacket, AgentTransport } from './agentTransport.js'
-import { agentFailureReason, researchToolTimeout, transientResearchFailure } from '../shared/agentRuns.js'
+import { agentArgumentsRejected, agentFailureReason, agentRunIncomplete, researchToolTimeout, transientResearchFailure } from '../shared/agentRuns.js'
 import type { AgentCheckpoint, AgentRun, AgentToolRun } from '../shared/agentRuns.js'
 
 const commandSchema = z.discriminatedUnion('type', [
@@ -723,7 +723,7 @@ export class AgentsService {
         }
         else {
           this.state.activity = this.imageFailed ? 'error' : 'done'
-          this.finishRun(this.imageFailed ? 'failed' : this.activeRun?.tools.some(tool => tool.status !== 'succeeded') ? 'partial' : 'completed')
+          this.finishRun(this.imageFailed ? 'failed' : agentRunIncomplete(this.activeRun?.tools ?? []) ? 'partial' : 'completed')
           this.schedule()
         }
         this.saveChat()
@@ -764,7 +764,7 @@ export class AgentsService {
       return result
     } catch (error) {
       if (this.activeRun === run && run) {
-        diagnostic.status = this.toolAbort.signal.aborted ? 'cancelled' : /research tool deadline/i.test(String(error)) ? 'timedOut' : 'failed'
+        diagnostic.status = this.toolAbort.signal.aborted ? 'cancelled' : /research tool deadline/i.test(String(error)) ? 'timedOut' : agentArgumentsRejected(error) ? 'rejected' : 'failed'
         diagnostic.error = agentFailureReason(error)
       }
       throw error

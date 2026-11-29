@@ -10,6 +10,7 @@ import type { Operation } from '../mcp/operations.js'
 import { dynamicToolResult, toolResult } from '../mcp/toolResult.js'
 import { failed, ok, partial } from '../electron/shared/envelope.js'
 import { agentFailureReason } from '../electron/shared/agentRuns.js'
+import { ResponseSelectionError } from '../mcp/response.js'
 
 const directory = await mkdtemp(join(tmpdir(), 'budget-agent-recovery-'))
 const previous = { APPDATA: process.env.APPDATA, LOCALAPPDATA: process.env.LOCALAPPDATA }
@@ -112,6 +113,27 @@ try {
   assert(!bytes.includes('synthetic-secret') && !bytes.includes('private-thread-') && !bytes.includes('private-turn-'), 'Diagnostics never save raw provider errors or runtime IDs')
   assert(!JSON.stringify(f.service.snapshot()).includes('saved-evidence-fixture'), 'Private tool checkpoints must not be exposed in polled state or history summaries')
   console.log('PASS: bounded backoff, failed-envelope retries, no mutation/permission retries, partial evidence, per-tool deadline and late-result isolation')
+
+  // A call the tool refuses for its arguments is a correctable mistake, not a provider failure.
+  const corrected = await fixture()
+  let reads = 0
+  // The MCP dispatcher shapes a response after reading data; an unknown field is refused there.
+  corrected.routes.set('portfolio', () => { reads++; if (reads === 1) throw new ResponseSelectionError('Unknown response field: release.'); return ok({ portfolios: [], evidence: 'corrected-evidence' }, 'fixture') })
+  await corrected.service.command({ type: 'send', text: 'Research with a corrected tool call' })
+  await assert.rejects(corrected.service.callTool('budget_terminal_portfolio', {}), /Invalid tool arguments/)
+  assert.equal(reads, 0, 'Arguments that fail validation never reach the provider')
+  await assert.rejects(corrected.service.callTool('budget_terminal_portfolio', { request: {} }), /Unknown response field/)
+  assert.deepEqual(corrected.run().tools.map(tool => tool.status), ['rejected', 'rejected'])
+  assert.match(corrected.run().tools[0].error ?? '', /rejected these arguments/, 'Rejected arguments are not reported as a provider failure')
+  await corrected.service.callTool('budget_terminal_portfolio', { request: {} })
+  corrected.answer()
+  assert.equal(corrected.run().status, 'completed', 'A rejected call the agent corrected does not reduce coverage')
+  const uncorrected = await fixture()
+  await uncorrected.service.command({ type: 'send', text: 'Research without correcting a tool call' })
+  await assert.rejects(uncorrected.service.callTool('budget_terminal_portfolio', {}))
+  uncorrected.answer()
+  assert.equal(uncorrected.run().status, 'partial', 'A rejected call that was never corrected still leaves coverage incomplete')
+  console.log('PASS: rejected tool arguments are labelled correctably and stop counting once the agent retries successfully')
 
   const failedRun = f.run().id
   f.disconnect('Codex process exited (code 7, signal none).')

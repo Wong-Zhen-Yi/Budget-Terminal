@@ -4,7 +4,8 @@ import { TelegramError } from './telegram.js'
 export const agentToolRunSchema = z.object({
   name: z.string().max(120), startedAt: z.number().nonnegative(),
   durationMs: z.number().nonnegative().optional(), attempts: z.number().int().min(1).max(3),
-  status: z.enum(['running', 'succeeded', 'partial', 'failed', 'timedOut', 'cancelled']),
+  /** `rejected`: the tool refused the call's arguments before or after reading data, so the agent can correct and retry. */
+  status: z.enum(['running', 'succeeded', 'partial', 'failed', 'rejected', 'timedOut', 'cancelled']),
   error: z.string().max(300).optional(),
 }).strict()
 export const agentRunSchema = z.object({
@@ -24,9 +25,28 @@ export const agentCheckpointSchema = z.object({
 }).strict().refine(value => value.results.reduce((size, result) => size + result.json.length, 0) <= 48_000, 'Research checkpoint is too large.')
 export type AgentCheckpoint = z.infer<typeof agentCheckpointSchema>
 
+/**
+ * The model sent arguments a tool refused: schema validation, unknown response fields or
+ * collections, or an expired snapshot. Nothing is wrong with the provider; the model can retry.
+ */
+export function agentArgumentsRejected(error: unknown): boolean {
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined
+  return code === 'INVALID_ARGUMENTS' || code === 'UNKNOWN_TOOL'
+}
+
+/**
+ * A run covers everything it asked for unless a call ended without data. A rejected call no
+ * longer counts once a later call to the same tool succeeded: the model corrected its arguments.
+ */
+export function agentRunIncomplete(tools: readonly AgentToolRun[]): boolean {
+  return tools.some((tool, index) => tool.status !== 'succeeded' && !(tool.status === 'rejected'
+    && tools.slice(index + 1).some(later => later.name === tool.name && (later.status === 'succeeded' || later.status === 'partial'))))
+}
+
 /** Persist fixed diagnostic categories, never arbitrary provider text, URLs, arguments or secrets. */
 export function agentFailureReason(error: unknown): string {
   if (error instanceof TelegramError) return error.message.slice(0, 300)
+  if (agentArgumentsRejected(error)) return 'The tool rejected these arguments. The agent can retry with corrected arguments.'
   const text = error instanceof Error ? error.message : String(error)
   if (/run reached its .*minute limit/i.test(text)) return 'The run reached its time limit.'
   if (/80-tool limit/i.test(text)) return 'The run reached its tool limit.'
