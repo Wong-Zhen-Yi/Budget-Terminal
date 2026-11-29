@@ -366,7 +366,10 @@ so it does not reduce provider work. An invalid collection is rejected.
 text; it is a deterministic preview, not an analytical conclusion. Omission/sampling
 flags always accompany shaped results. The JSON data budget defaults to 256 KiB,
 configurable from 4 KiB to 1 MiB. Oversized data is replaced with an explicit omission
-notice; request smaller pages or fields. Envelope metadata and errors remain intact.
+notice and an `outline` of what it holds: each array collection by dot path with its
+item count, size, row fields and heaviest fields, plus the sizes of other top-level
+values (names and sizes only, never values). Use it to request one collection with
+selected fields in the next call, for example `rows` without its `history` field. Envelope metadata and errors remain intact.
 Selected-away source/timestamp/coverage details are retained separately in provenance,
 bounded to 100 entries/32 KiB with an explicit provenanceOmitted flag. Large results
 are carried once in structuredContent with a compact text notice. Native screenshot

@@ -231,6 +231,16 @@ try {
   assert.throws(() => shapeResponse(ok(perp, 'fixture'), { fields: ['missing'] }), /Unknown response field/)
   const bounded = shapeResponse(research, { maxBytes: 4096 }) as { data: { omitted: boolean } }
   assert.equal(bounded.data.omitted, true)
+  // An over-budget response says what it holds, so the next call can select it directly instead of guessing.
+  const heavy = ok({ generatedAt: 'now', groups: ['rates'], rows: Array.from({ length: 30 }, (_, index) => ({ seriesId: `S${index}`, label: `Series ${index}`, latest: index, history: Array.from({ length: 800 }, (_, day) => [`2026-01-${day}`, day]) })), yieldCurve: { tenors: Array.from({ length: 12 }, (_, index) => ({ tenor: index, yield: index })), inverted: false } }, 'fixture')
+  const outlined = shapeResponse(heavy, {}) as { data: { omitted: boolean; reason: string; outline: { collections: { collection: string; items: number; fields?: string[]; largestFields?: string[] }[] } } }
+  assert(outlined.data.omitted && /outline/.test(outlined.data.reason))
+  const rows = outlined.data.outline.collections.find(entry => entry.collection === 'rows')!
+  assert.deepEqual([outlined.data.outline.collections[0].collection, rows.items, rows.fields, rows.largestFields], ['rows', 30, ['seriesId', 'label', 'latest', 'history'], ['history']], 'The largest collection comes first with its row fields and heaviest field')
+  assert(outlined.data.outline.collections.some(entry => entry.collection === 'yieldCurve.tenors'), 'Nested collections are listed by dot path')
+  assert(!JSON.stringify(outlined.data.outline).includes('Series 1'), 'The outline names fields, never values')
+  const narrowed = shapeResponse(heavy, { collection: rows.collection, fields: rows.fields!.filter(field => !rows.largestFields!.includes(field)), limit: 100 }) as { data: { omitted?: boolean; rows: unknown[] } }
+  assert.equal(narrowed.data.rows.length, 30, 'A request built from the outline fits in one call')
   const summary = shapeResponse(research, { mode: 'summary' }) as typeof research
   assert.equal(summary.data.rows.length, 3)
   assert(summary.data.description.length < 600)

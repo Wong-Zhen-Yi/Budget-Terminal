@@ -23,6 +23,8 @@ const CONTROL_TIMEOUT = 30_000
 const SERVER = 'budget_terminal'
 const WEB_TOOLS = ['WebSearch', 'WebFetch']
 const MAX_RESULT_TEXT = 200_000
+/** Enough for MAX_RESULT_TEXT characters of dense JSON, at about 2.5 characters per token. */
+const MCP_OUTPUT_TOKENS = 80_000
 /** Credentials meant for the Anthropic API must not silently bill the user's API account. */
 const BLOCKED_ENVIRONMENT = new Set(['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'ELECTRON_RUN_AS_NODE'])
 const efforts: Record<string, string> = {
@@ -62,8 +64,11 @@ export function findClaude({ platform = process.platform, environment = process.
 
 export function claudeCodeEnvironment(environment: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {}
-  for (const [key, value] of Object.entries(environment)) if (!BLOCKED_ENVIRONMENT.has(key.toUpperCase())) result[key] = value
+  for (const [key, value] of Object.entries(environment)) if (!BLOCKED_ENVIRONMENT.has(key.toUpperCase()) && key.toUpperCase() !== 'MAX_MCP_OUTPUT_TOKENS') result[key] = value
   result.DISABLE_AUTOUPDATER = '1'
+  // Claude Code keeps MCP results over its default 25,000-token cap out of the conversation (it saves them to
+  // a file this agent cannot read), so the model fetches the same tool again. Allow the app's own result budget.
+  result.MAX_MCP_OUTPUT_TOKENS = String(MCP_OUTPUT_TOKENS)
   return result
 }
 

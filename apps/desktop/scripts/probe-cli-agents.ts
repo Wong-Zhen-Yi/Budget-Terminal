@@ -30,7 +30,7 @@ const record = value => fs.appendFileSync(process.env.FAKE_CLI_LOG, JSON.stringi
 const out = value => process.stdout.write(JSON.stringify(value) + '\n')
 if (args[0] === 'auth') { out({ loggedIn: !process.env.FAKE_CLAUDE_SIGNED_OUT, authMethod: 'claude.ai', subscriptionType: 'pro', email: 'person@example.com' }); process.exit(0) }
 const file = args[args.indexOf('--system-prompt-file') + 1]
-record({ type: 'start', args, apiKey: process.env.ANTHROPIC_API_KEY ?? null, system: args.includes('--system-prompt-file') ? fs.readFileSync(file, 'utf8') : null })
+record({ type: 'start', args, apiKey: process.env.ANTHROPIC_API_KEY ?? null, mcpTokens: process.env.MAX_MCP_OUTPUT_TOKENS ?? null, system: args.includes('--system-prompt-file') ? fs.readFileSync(file, 'utf8') : null })
 const waiting = new Map()
 let sequence = 0
 const ask = request => new Promise(resolve => { const id = 'cli-' + (++sequence); waiting.set(id, resolve); out({ type: 'control_request', request_id: id, request }) })
@@ -151,7 +151,7 @@ try {
     { content: [{ type: 'text', text: 'ok' }, { type: 'image', data: 'cGl4', mimeType: 'image/png' }], isError: false })
   assert.equal(claudeCodeToolResult({ result: { contentItems: [{ type: 'inputText', text: 'denied' }], success: false } }).isError, true)
   assert.equal(claudeCodeToolResult({ error: { message: 'Only Budget Terminal tools' } }).isError, true)
-  assert.deepEqual(Object.keys(claudeCodeEnvironment({ ANTHROPIC_API_KEY: 'x', anthropic_base_url: 'y', HOME: '/h' })).sort(), ['DISABLE_AUTOUPDATER', 'HOME'])
+  assert.deepEqual(claudeCodeEnvironment({ ANTHROPIC_API_KEY: 'x', anthropic_base_url: 'y', HOME: '/h', max_mcp_output_tokens: '2000' }), { HOME: '/h', DISABLE_AUTOUPDATER: '1', MAX_MCP_OUTPUT_TOKENS: '80000' }, 'Large tool results reach the model instead of a file it cannot read')
   assert.equal(findClaude({ platform: 'win32', environment: { Path: 'C:\\Tools', USERPROFILE: 'C:\\Users\\me' }, exists: file => file === 'C:\\Users\\me\\.local\\bin\\claude.exe' }), 'C:\\Users\\me\\.local\\bin\\claude.exe')
   assert.equal(findClaude({ platform: 'linux', environment: { PATH: '/usr/bin', HOME: '/home/me' }, exists: file => file === '/home/me/.local/bin/claude' }), '/home/me/.local/bin/claude')
   assert.equal(findCodex({ platform: 'win32', environment: { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', Path: '' }, exists: file => file === 'C:\\Users\\me\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe' }), 'C:\\Users\\me\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe')
@@ -197,6 +197,7 @@ try {
   assert.deepEqual(JSON.parse(args[args.indexOf('--mcp-config') + 1]), { mcpServers: { budget_terminal: { type: 'sdk', name: 'budget_terminal' } } })
   assert.deepEqual([args[args.indexOf('--model') + 1], args[args.indexOf('--effort') + 1]], ['claude-haiku-5-5', 'medium'])
   assert.equal(sessions[1].apiKey, null, 'An Anthropic API key in the environment is not handed to Claude Code')
+  assert.equal(sessions[1].mcpTokens, '80000', 'The conversation process accepts the full tool result budget of the app')
   assert(sessions[1].system.includes('inside Budget Terminal') && sessions[1].system.includes('signed-in Claude Code CLI'))
   const tools = new Map<string, boolean>(records().find(entry => entry.type === 'tools')!.tools)
   assert(tools.get('terminal_show_page') && tools.get('budget_terminal_portfolio') && tools.has('budget_terminal_options') && !tools.get('budget_terminal_options'), 'Core tools stay loaded and the rest load through tool search')

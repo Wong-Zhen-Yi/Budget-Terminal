@@ -19,6 +19,7 @@
 # The shared build lays out Portfolio's Today by position strip as side-by-side ticker columns with up and down bars, so a short strip shows more tickers.
 # The shared build runs Agents on the signed-in Claude Code and Codex CLIs instead of Pi, offering only the newest Claude Haiku and GPT Luna, named by version.
 # The shared build labels agent tool calls with rejected arguments as correctable and stops counting them as lost coverage once the agent retries successfully.
+# The shared build stops agents refetching the same tool: oversized results list their collections and fields, and Claude Code accepts the full result budget.
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 launcher="$here/../../scripts/launch-posix.sh"
 

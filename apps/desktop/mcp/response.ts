@@ -20,7 +20,7 @@ export class ResponseSelectionError extends McpError {
 }
 export const responseJsonSchema = {
   type: 'object' as const, additionalProperties: false,
-  description: 'Optional response controls. collection is a dot path to an array inside data; fields select top-level fields of each row (or data). Pagination requires an array. maxBytes bounds JSON data; sources, timestamps and warnings are preserved separately. Summary samples at most 3 rows per array and shortens long text. Omitted data is explicitly marked.',
+  description: 'Optional response controls. collection is a dot path to an array inside data; fields select top-level fields of each row (or data). Pagination requires an array. maxBytes bounds JSON data; sources, timestamps and warnings are preserved separately. Summary samples at most 3 rows per array and shortens long text. Data over maxBytes is replaced by an omission notice whose outline lists each collection with its item count, size, fields and largest fields, so the next call can select what it needs.',
   properties: {
     mode: { type: 'string', enum: ['full', 'summary'] }, collection: { type: 'string', maxLength: 120 },
     fields: { type: 'array', items: { type: 'string', maxLength: 120 }, minItems: 1, maxItems: 40 },
@@ -38,6 +38,37 @@ function sample(value: unknown, depth = 0): unknown {
   if (depth > 12) return '[nested data omitted]'
   if (Array.isArray(value)) return value.slice(0, 3).map(item => sample(item, depth + 1))
   return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, sample(entry, depth + 1)]))
+}
+
+const sizeOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value) ?? 'null')
+
+/**
+ * What an over-budget response holds, so a client can narrow it in one call instead of guessing:
+ * each array collection (dot path) with its item count, size, row fields and heaviest fields,
+ * and the size of every other top-level value. Names and sizes only, never values.
+ */
+export function responseOutline(data: unknown, maxEntries = 30) {
+  const collections: { collection: string; items: number; bytes: number; fields?: string[]; largestFields?: string[] }[] = []
+  const values: { path: string; bytes: number }[] = []
+  function visit(value: unknown, path: string, depth: number) {
+    if (collections.length + values.length >= maxEntries) return
+    if (Array.isArray(value)) {
+      const rows = value.slice(0, 20).filter((row): row is Record<string, unknown> => !!row && typeof row === 'object' && !Array.isArray(row))
+      const weights = new Map<string, number>()
+      for (const row of rows) for (const [field, entry] of Object.entries(row)) weights.set(field, (weights.get(field) ?? 0) + sizeOf(entry))
+      const fields = [...weights.keys()].slice(0, 40)
+      const largest = [...weights.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).filter(([, weight]) => weight > 1024).map(([field]) => field)
+      collections.push({ collection: path, items: value.length, bytes: sizeOf(value), ...(fields.length ? { fields } : {}), ...(largest.length ? { largestFields: largest } : {}) })
+      return
+    }
+    if (!value || typeof value !== 'object') { if (path) values.push({ path, bytes: sizeOf(value) }); return }
+    const entries = Object.entries(value)
+    if (path && (depth >= 3 || !entries.some(([, entry]) => entry && typeof entry === 'object'))) { values.push({ path, bytes: sizeOf(value) }); return }
+    for (const [key, entry] of entries) visit(entry, path ? `${path}.${key}` : key, depth + 1)
+  }
+  visit(data, '', 0)
+  collections.sort((a, b) => b.bytes - a.bytes)
+  return { collections, values: values.filter(entry => entry.bytes > 256).sort((a, b) => b.bytes - a.bytes).slice(0, 10) }
 }
 
 /** Projection never discards envelope metadata/errors; all shaping is visible to clients. */
@@ -116,7 +147,8 @@ export function shapeResponse(result: unknown, options: ResponseOptions = {}, sc
   const omitted = bytes > maxBytes
   if (omitted) {
     if (!shaped) sources(envelope.data)
-    data = { omitted: true, reason: 'Response data exceeds maxBytes. Select a collection, fields and a smaller page.', originalBytes: bytes }
+    // The outline lets the next call select exactly what it needs, for example a collection without its largest fields.
+    data = { omitted: true, reason: 'Response data exceeds maxBytes. Choose a collection from outline and request it with response.collection, response.fields (leave out largestFields unless needed) and response.limit.', originalBytes: bytes, outline: responseOutline(data) }
   }
   return { ...envelope, data, ...(shaped || omitted ? { response: {
     mode: options.mode ?? 'full', ...(page ? { page } : {}), fields: options.fields,

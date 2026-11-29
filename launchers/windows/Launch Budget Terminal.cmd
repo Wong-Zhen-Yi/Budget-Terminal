@@ -99,6 +99,7 @@ rem The shared build shows a working Claude Code command in Local MCP client set
 rem The shared build lays out Portfolio's Today by position strip as side-by-side ticker columns with up and down bars, so a short strip shows more tickers.
 rem The shared build runs Agents on the signed-in Claude Code and Codex CLIs instead of Pi, offering only the newest Claude Haiku and GPT Luna, named by version.
 rem The shared build labels agent tool calls with rejected arguments as correctable and stops counting them as lost coverage once the agent retries successfully.
+rem The shared build stops agents refetching the same tool: oversized results list their collections and fields, and Claude Code accepts the full result budget.
 rem Finnhub streaming-first refresh, visible-stock priorities and idle/session savings rebuild through the shared launcher.
 rem Settings dashboard keeps the five slowest pages stable during startup updates; rebuilt through the shared launcher.
 rem Shared snapshot validation, account quotas and typed cloud contracts rebuild through the shared launcher; deploy backend policies separately.
