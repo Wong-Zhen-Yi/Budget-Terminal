@@ -139,6 +139,7 @@ rem Incremental charts, indexed live updates and cache checkpoints: docs/perform
 rem macOS and Linux start with sh scripts/launch-posix.sh; this is the only double-click launcher.
 rem Curated design references live in docs/; output/ is for ignored local captures.
 rem Settings dashboard groups quiet providers, keeps chart axes and page configuration counts readable through the shared launcher.
+rem Repository guidelines clarify startup verification and temporary Electron profiles.
 title Budget Terminal
 cd /d "%~dp0..\.." || exit /b 1
 echo.

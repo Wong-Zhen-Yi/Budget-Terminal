@@ -3,11 +3,11 @@
 ## Project Structure & Module Organization
 Budget Terminal 2.0 is an Electron + React + TypeScript application in the `apps/desktop` npm workspace. Treat this repository as the application source of truth.
 
-- `src/pages/` contains page components; `components/`, `charts/`, `api/`, and `stores/` hold reusable UI, charts, query hooks, and state.
-- `src/assets/` and `src/styles/` contain assets and shared styling.
-- `electron/services/` handles data access and persistence; `electron/ipc/` and `preload.ts` connect services to the renderer.
-- `electron/shared/` contains contracts, types, and pure calculations shared across processes.
-- `scripts/probe-*.ts` contains verification scripts; `docs/chart-patterns/` contains chart reference images. Generated bundles go into `apps/desktop/out/`.
+- `apps/desktop/src/pages/` contains page components. Reusable UI, charts, query hooks, and state live in `apps/desktop/src/components/`, `apps/desktop/src/charts/`, `apps/desktop/src/api/`, and `apps/desktop/src/stores/`.
+- `apps/desktop/src/assets/` and `apps/desktop/src/styles/` contain assets and shared styling.
+- `apps/desktop/electron/services/` handles data access and persistence. `apps/desktop/electron/ipc/` and `apps/desktop/electron/preload.ts` connect services to the renderer.
+- `apps/desktop/electron/shared/` contains contracts, types, and pure calculations shared across processes.
+- `apps/desktop/scripts/probe-*.ts` contains verification scripts, and `apps/desktop/docs/chart-patterns/` contains chart reference images. Generated bundles go into `apps/desktop/out/`.
 
 ## Build, Test, and Development Commands
 Run commands from the repository root:
@@ -63,14 +63,19 @@ Every Focus page must have its own topic-specific information architecture, visu
 ## Startup Page Readiness
 When Budget Terminal opens, start loading every implemented page, including pages the user has not visited. Once startup loading completes, switching to any page must show its ready content without a first-visit load. Do not limit startup loading to the active page, favorites, or recent pages, and do not defer a page's initial data load until its tab is selected. Keep startup progress and failures visible in Settings so a page that could not load is not silently treated as ready. Preserve this behavior when changing navigation, caching, query hooks, or data services.
 
+Register startup work for new data-backed pages in `apps/desktop/src/api/prefetch.ts`. To verify readiness, start on another page, wait for startup loading to finish, then open the new page for the first time and check that its initial content is already available. Check Settings for the page's startup result and any failures.
+
 ## Testing Guidelines
-Tests are standalone `tsx` probes using Node assertions or explicit checks; no coverage threshold is configured. Extend the matching `probe-<area>.ts`. Run typecheck and relevant offline probes for code changes, live probes for provider changes, and a UI smoke test for visible changes. Persistence probes must redirect `APPDATA` and `LOCALAPPDATA` to temporary directories.
+Most application tests are standalone `tsx` probes using Node assertions or explicit checks. Extend the matching `probe-<area>.ts`. Run typecheck and relevant offline probes for code changes, live probes for provider changes, and a UI smoke test for visible changes. Run `npm run probe:launcher` when launcher behavior changes.
+
+Persistence probes must redirect `APPDATA` and `LOCALAPPDATA` to temporary directories before loading persistence modules or launching the app. When starting the real Electron app, also set `BUDGET_TERMINAL_DATA_DIR` to a temporary directory to isolate its instance lock and Chromium profile. Electron fixture apps can explicitly set `userData` and `sessionData` to temporary paths before taking an instance lock or creating a browser session.
 
 ## Commit & Pull Request Guidelines
 Use concise, imperative commit subjects, matching history: `Improve charts load status & refresh behavior`. Keep commits focused. PRs should describe the problem, resulting behavior, validation commands and outcomes, related issues when applicable, and screenshots for UI changes. Preserve unrelated working-tree edits and exclude generated bundles, credentials, and personal data.
 
 ## User notes
-update the double click launcher everytime a change is made. `launchers/windows/Launch Budget Terminal.cmd` and `launchers/linux/Launch Budget Terminal.sh` are the only launchers; do not add others. Agents start demo and phone-preview builds themselves (`btd -Demo`, `btd -MobilePreview`, or the matching `scripts/launch.cjs` flags); the user never launches a demo build
+- Update both double-click launchers with a brief change comment for every repository change, including documentation changes. The only double-click launchers are `launchers/windows/Launch Budget Terminal.cmd` and `launchers/linux/Launch Budget Terminal.sh`. Keep build logic on the shared launch path.
+- Agents start demo and phone-preview builds themselves using `btd -Demo`, `btd -MobilePreview`, or the matching `scripts/launch.cjs` flags.
 This is a public repo make sure that there are no private information like passwords, emails and API keys especially for the browser page
 Focus pages should not look the same nor take inspiration from one another it should all be differentiated based on the topic of the page
 
