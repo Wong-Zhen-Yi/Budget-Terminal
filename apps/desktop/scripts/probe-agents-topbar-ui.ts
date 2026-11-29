@@ -163,7 +163,7 @@ try {
         readerLoading = false; state.busy = true; await publish(); render(); await settle()
         check(summaryButton().disabled, 'Summary respects the shared Agent busy lock')
         state.busy = false; state.connected = false; await publish()
-        check(summaryButton().disabled && summaryButton().title.includes('Connect Pi'), 'Disconnected reader explains how to enable summaries')
+        check(summaryButton().disabled && summaryButton().title.includes('in Agent chat to enable AI summaries'), 'Disconnected reader explains how to enable summaries')
         state.connected = true; await publish(); available = false; render(); await settle()
         check(summaryButton().disabled && !dialog(), 'Privacy mode disables summary requests')
         available = true; render(); await settle()

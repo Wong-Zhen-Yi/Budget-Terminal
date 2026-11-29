@@ -117,7 +117,7 @@ try {
   services.push(restarted)
   const requestsBeforeRestore = requests.length
   await restarted.initialize()
-  assert.equal(requests.length, requestsBeforeRestore, 'Loading history alone never starts inference or Pi')
+  assert.equal(requests.length, requestsBeforeRestore, 'Loading history alone never starts inference or a CLI')
   assert(restarted.snapshot().messages.some(message => message.text === 'Restored conversation evidence'))
   assert.deepEqual(restarted.snapshot().messages.find(message => message.text === 'Persist this latest chat')?.images, ['Synthetic.png'])
   const restoredMessages = restarted.snapshot().messages
@@ -186,7 +186,7 @@ try {
   assert(!restarted.snapshot().messages.length && !restarted.snapshot().currentChatId)
   await restarted.command({ type: 'send', text: 'Research after retention cleanup' })
   const replacementThread = requests.findLast(request => request.method === 'thread/start')!
-  assert(!replacementThread.params.baseInstructions.includes('Persist this latest chat'), 'An expired conversation is never reused as Pi context')
+  assert(!replacementThread.params.baseInstructions.includes('Persist this latest chat'), 'An expired conversation is never reused as agent context')
   await complete()
   console.log('PASS: age, chat-count and UTF-8 byte retention, safe image cleanup, tracker preservation and fresh context after expiry')
 
@@ -203,10 +203,10 @@ try {
   const beforeHistoryView = requests.length
   const viewedId = await telegramHistoryAction(telegramReloaded, { type: 'telegramViewChat', id: oldTelegramId }, true)
   const telegramHistory = telegramHistorySnapshot(telegramReloaded, viewedId, true)
-  assert.equal(telegramHistory.history[0].id, oldTelegramId, 'Saved Telegram history loads without a configured bot or Pi connection')
+  assert.equal(telegramHistory.history[0].id, oldTelegramId, 'Saved Telegram history loads without a configured bot or CLI connection')
   assert.equal(telegramHistory.selected?.messages[0].text, 'OLD_TELEGRAM_CONTEXT')
   assert.equal(telegramReloaded.snapshot().currentChatId, oldTelegramId, 'Viewing does not change the selected Telegram chat')
-  assert.equal(requests.length, beforeHistoryView, 'History viewing never starts Pi or inference')
+  assert.equal(requests.length, beforeHistoryView, 'History viewing never starts a CLI or inference')
   await assert.rejects(() => telegramHistoryAction(telegramReloaded, { type: 'telegramViewChat', id: 'missing' }, false), /no longer exists/)
   await assert.rejects(() => telegramHistoryAction(telegramReloaded, { type: 'telegramDeleteChat', id: oldTelegramId }, true), /finish/)
   await assert.rejects(() => telegramHistoryAction(telegramReloaded, { type: 'telegramDeleteChat', id: oldTelegramId }, false), /active chat/)
@@ -254,7 +254,7 @@ try {
   assert(!telegramHistorySnapshot(telegramReloaded, freshTelegramId, false).selected, 'Deleted transcripts disappear from the viewer')
   assert(!JSON.parse(await readFile(join(directory, 'telegram-agents.json'), 'utf8')).conversations.some((chat: { id: string }) => chat.id === freshTelegramId), 'Telegram history deletion is persisted')
   assert(restored.conversation(), 'Telegram history changes leave desktop history intact')
-  console.log('PASS: desktop Telegram history loads without Pi, views without switching context, and safely persists deletion')
+  console.log('PASS: desktop Telegram history loads without a CLI connection, views without switching context, and safely persists deletion')
 
   const worker = new AgentsService({ cwd: directory, workspace: restored, trackerId: tracker.tracker.id, routes: new Map(), clientFactory: receiver => { receive = receiver; return client } })
   services.push(worker)

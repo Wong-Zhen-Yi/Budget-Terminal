@@ -46,9 +46,9 @@ export async function telegramModelChoices(worker: AgentsService) {
   await worker.initialize()
   if (!worker.snapshot().connected) await worker.command({ type: 'connect' })
   const state = worker.snapshot()
-  if (!state.connected) throw new Error('Pi is unavailable.')
-  // Pi can list hundreds of models. Telegram keyboards stay short: the current model first, then
-  // the rest of its provider, then other providers. Every model stays selectable on the desktop.
+  if (!state.connected) throw new Error('Agents are not connected.')
+  // Telegram keyboards stay short: the current model first, then the rest of its CLI, then the
+  // other CLI. Every model stays selectable on the desktop.
   const provider = (id: string) => id.split('/')[0]
   const current = state.model ? provider(state.model) : ''
   const rank = (id: string) => id === state.model ? 0 : provider(id) === current ? 1 : 2
@@ -68,7 +68,7 @@ export async function telegramResearchCommand(worker: AgentsService, command: Te
   await worker.initialize()
   if (!worker.snapshot().connected) await worker.command({ type: 'connect' })
   const state = worker.snapshot()
-  if (!state.connected) throw new Error('Pi is unavailable.')
+  if (!state.connected) throw new Error('Agents are not connected.')
   if (command === 'model') {
     if (!argument) return 'Send /model and tap a model to choose it.'
     const model = state.models.find(model => model.id === argument)

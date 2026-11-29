@@ -50,7 +50,7 @@ try {
   await assert.rejects(() => store.read(badId))
   await service.command({ type: 'connect' })
   assert.equal(service.snapshot().imageGeneration, true)
-  assert(calls.find(call => call.method === 'thread/start')!.params.baseInstructions.includes('Native image generation and editing are not available'), 'Pi is told image generation is unavailable')
+  assert(calls.find(call => call.method === 'thread/start')!.params.baseInstructions.includes('Native image generation and editing are not available'), 'The agent is told image generation is unavailable')
   await service.command({ type: 'send', text: 'Generate a synthetic blue square' })
   event('item/started', { id: 'native-image', type: 'imageGeneration' })
   assert.equal(service.snapshot().messages.at(-1)?.imageStatus, 'generating')

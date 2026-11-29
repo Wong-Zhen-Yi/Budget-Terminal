@@ -13,7 +13,7 @@ export function NewsSummaryButton({ article, preview, loading }: {
   const { agent, pending, readingImages, chatAvailable, update, perform } = useAgentComposer()
   const reason = !chatAvailable ? 'Reveal Agent chat to summarize this story.'
     : loading ? 'Waiting for the article preview to finish loading.'
-    : !agent?.connected ? `Connect ${agentRuntimeLabel} in Agent chat to enable AI summaries.`
+    : !agent?.connected ? `Connect ${agentRuntimeLabel(agent?.model)} in Agent chat to enable AI summaries.`
     : pending || readingImages || agent.busy ? 'Wait for the current Agent task to finish.'
     : agent.portfolioProposal ? 'Review the pending portfolio update in Agent chat first.'
     : ''

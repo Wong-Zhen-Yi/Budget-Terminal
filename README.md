@@ -49,7 +49,7 @@ research pages.
 | **⚡ Open ready pages** | Every implemented page starts loading at launch. Startup progress, failures, and diagnostic logs stay in Settings. |
 | **Saved pages at launch** | Use cached content while every page refreshes. Settings controls separate page, market-data and image budgets, retention and cache diagnostics. |
 | **🔗 Extend your workspace** | Connect local research tools through MCP while keeping the workspace in the desktop app. |
-| **Work with Agents** | Use the embedded Pi agent workspace, with the model provider you choose, for research and local alerts, with autonomous mode off by default. |
+| **Work with Agents** | Use the agent workspace on your own signed-in Claude Code or Codex CLI for research and local alerts, with autonomous mode off by default. |
 | **Use your phone** | Open a connected phone viewport on Windows, or enable private phone and tablet access through Tailscale. Telegram provides mobile links and agent quick prompts when configured. |
 
 ## Screenshots
@@ -322,12 +322,11 @@ certificate-verification bypasses, and the launcher forces npm certificate check
 See the [certificate security notes](docs/certificate-security.md) for verification
 and guidance for separate Python environments.
 
-The **Agents** page runs on the built-in [Pi](https://pi.dev) agent runtime, so
-there is nothing extra to install. Connect a model provider in **Agents →
-Controls → Get connected · Pi**. No API key is needed: use your signed-in Claude
-Code CLI or sign in with a ChatGPT, GitHub Copilot, OpenRouter or other
-subscription. An API key, a Pi CLI sign-in or a provider environment variable
-also works (see [Agents](docs/agents.md#pi-agent-runtime)). Until then,
+The **Agents** page runs on your own signed-in command-line tools: the Claude
+Code CLI (latest Claude Haiku) and the Codex CLI (latest GPT Luna). No API key
+is needed. Sign in once in a terminal with `claude` and then `/login`, or with
+`codex login`; **Agents → Controls → Get connected** shows each CLI's status
+(see [Agents](docs/agents.md#codex-and-claude-code-clis)). Until then,
 the app opens normally with setup instructions in Agents. The launcher does not
 sign in or start agent work; autonomous mode remains off by default.
 

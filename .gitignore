@@ -97,7 +97,7 @@ conf/
 **/telegram-settings.bin*
 **/mobile-access.json*
 **/market-api-keys.bin*
-# Encrypted model provider API keys for the Pi agent runtime.
+# Encrypted model provider API keys left by the removed Pi agent runtime; keep them out of Git.
 **/pi-keys.bin*
 **/pi-device-id
 **/claude-settings.bin*

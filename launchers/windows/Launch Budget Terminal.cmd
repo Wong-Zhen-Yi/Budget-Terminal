@@ -97,6 +97,7 @@ rem The shared build keeps Mobile Access links working after a rebuild and reloa
 rem The shared build starts Budget Terminal in its own systemd scope on Linux, so closing the launching terminal or agent no longer crashes it.
 rem The shared build shows a working Claude Code command in Local MCP client setup, naming the server before its data folder setting.
 rem The shared build lays out Portfolio's Today by position strip as side-by-side ticker columns with up and down bars, so a short strip shows more tickers.
+rem The shared build runs Agents on the signed-in Claude Code and Codex CLIs instead of Pi, offering only the newest Claude Haiku and GPT Luna, named by version.
 rem Finnhub streaming-first refresh, visible-stock priorities and idle/session savings rebuild through the shared launcher.
 rem Settings dashboard keeps the five slowest pages stable during startup updates; rebuilt through the shared launcher.
 rem Shared snapshot validation, account quotas and typed cloud contracts rebuild through the shared launcher; deploy backend policies separately.

@@ -117,7 +117,7 @@ for (const platform of ['win32', 'darwin', 'linux']) {
 }
 const demoFixture = require('../fixtures/demo-user-data.json')
 const personalEnvironment = { APPDATA: 'personal-roaming', LOCALAPPDATA: 'personal-local',
-  BUDGET_TERMINAL_DATA_DIR: 'personal-mcp', PI_CODING_AGENT_DIR: 'personal-pi', CLAUDE_CONFIG_DIR: 'personal-claude', openai_api_key: 'test-placeholder', ANTHROPIC_API_KEY: 'test-placeholder' }
+  BUDGET_TERMINAL_DATA_DIR: 'personal-mcp', CODEX_HOME: 'personal-codex', CLAUDE_CONFIG_DIR: 'personal-claude', openai_api_key: 'test-placeholder', ANTHROPIC_API_KEY: 'test-placeholder' }
 const demoDirectories = []
 for (const exitCode of [0, 7]) {
   assert.equal(launch({ demo: true, detach: true, platform: 'win32', nodeVersion: '24.22.1', log,
@@ -132,7 +132,7 @@ for (const exitCode of [0, 7]) {
       demoDirectories.push(directory)
       assert.equal(env.APPDATA, join(directory, 'roaming'))
       assert.equal(env.LOCALAPPDATA, join(directory, 'local'))
-      assert.equal(env.PI_CODING_AGENT_DIR, join(directory, 'pi'), 'Demo Pi credentials, models and settings are isolated')
+      assert.equal(env.CODEX_HOME, join(directory, 'codex'), 'Demo Codex is signed out')
       assert.equal(env.CLAUDE_CONFIG_DIR, join(directory, 'claude'), 'Demo Claude Code is signed out')
       assert.equal(env.openai_api_key, undefined)
       assert.equal(env.ANTHROPIC_API_KEY, undefined, 'Demo never inherits model provider keys')
@@ -426,8 +426,8 @@ for (const failedCall of [2, 3, 4, 5]) {
     spawn(command, args, options) { calls.push({ command, args, options }); return { status: 0, stdout: '10.9.8' } },
   })
   assert.equal(status, 0)
-  assert(!calls.some(call => /codex|claude|pi-coding-agent/i.test([call.command, ...call.args].join(' '))), 'Launcher never starts an agent runtime, signs in or runs inference')
-  assert(messages.some(message => message.includes('built-in Pi runtime') && message.includes('Autonomous mode starts off')))
+  assert(!calls.some(call => /codex|claude/i.test([call.command, ...call.args].join(' '))), 'Launcher never starts an agent runtime, signs in or runs inference')
+  assert(messages.some(message => message.includes('signed-in Claude Code or Codex CLI') && message.includes('Autonomous mode starts off')))
 }
 
 assert.deepEqual(tryRun('electron', { expectedVersion: '43.7.9', environment, spawn(_command, _args, options) {

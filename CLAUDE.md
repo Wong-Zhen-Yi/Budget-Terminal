@@ -61,7 +61,7 @@ MCP clients ─ out/mcp/server.mjs ─ bridge ─ electron/mcp/routes.ts ─ (sa
 - Other providers: Hyperliquid equity perps (preferred for mapped stock marks and candles), Finnhub when a key is saved, CoinGecko (shared app-wide request budget), FRED, SEC EDGAR, TickerTick, Polymarket and others. `docs/public-data-routing.md` describes provider precedence and labelling.
 - Saved records (portfolio, cards, articles, settings) are JSON stores in the user's app data. MCP edits use compare-and-swap through `meta.revision`. Persistence probes must point `APPDATA`/`LOCALAPPDATA` at temporary directories.
 - Security model: context isolation, sandboxed preload, no Node integration in the renderer, and IPC accepted only from the trusted main frame. Network fetches of article and thumbnail URLs enforce public addresses only.
-- Other subsystems with their own docs: Agents (embedded Pi agent runtime, `docs/agents.md`), Browser (`docs/browser.md`), Mobile Access over Tailscale (`docs/mobile-access.md`), Convex cloud sync (`apps/desktop/convex/`, `docs/convex-sync.md`), notifications and Telegram.
+- Other subsystems with their own docs: Agents (the user's signed-in Codex and Claude Code CLIs, `docs/agents.md`), Browser (`docs/browser.md`), Mobile Access over Tailscale (`docs/mobile-access.md`), Convex cloud sync (`apps/desktop/convex/`, `docs/convex-sync.md`), notifications and Telegram.
 
 ## Launchers and repository hygiene
 - **Windows and Linux have 1:1 parity.** Every feature, command, option and behaviour must work the same on both. That includes every `btd` command and flag (`start`, `restart`, `mobile`, `update`, `-Dev`, `-Demo`, `-MobilePreview`, `-Logs`, `-Attached`, `-Setup`, `-RuntimeOnly`, `--help`), the double-click launcher, the connected mobile window and app features. Don't ship anything Windows-only or Linux-only: implement and verify it on both in the same change. The Windows side lives in `scripts/launch-windows.ps1` and `install-bt.ps1`. The Linux side lives in `scripts/launch.cjs` (`runCommandLine`), `launch-posix.sh` and `install-linux-launcher.cjs`. Keep the `btd --help` text identical on both.
@@ -70,3 +70,17 @@ MCP clients ─ out/mcp/server.mjs ─ bridge ─ electron/mcp/routes.ts ─ (sa
 - Demo and phone-preview builds have no launcher; start them yourself with `powershell -File scripts/launch-windows.ps1 -Demo` / `-MobilePreview` (or `btd -Demo`, `node scripts/launch.cjs --demo`). They copy `fixtures/demo-user-data.json` into a temporary profile. Use the demo for screenshots and UI smoke tests, never real data. The user never has to launch a demo build.
 - Git hooks in `.githooks/` (installed by `npm install`): pre-commit and pre-push run `scripts/check-private-agent-data.cjs` to block Agents data and browser login profiles. Post-merge and post-checkout reinstall dependencies when a manifest changes.
 - `output/` and `apps/desktop/out/` are ignored scratch and build directories. Don't commit them.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in this repo's GitHub Issues through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

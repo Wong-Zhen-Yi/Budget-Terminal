@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { mock } from 'node:test'
 import { AgentsService, agentTools } from '../electron/services/agents.js'
-import { PiClient } from '../electron/services/piClient.js'
-import { existsSync } from 'node:fs'
+import { CliAgentClient } from '../electron/services/cliAgentClient.js'
+import { CodexAccount, CodexAgent } from '../electron/services/codexClient.js'
+import { ClaudeCodeAccount, ClaudeCodeClient } from '../electron/services/claudeCodeClient.js'
 import { catalog, connectionTool } from '../mcp/catalog.js'
 import type { AgentTransport } from '../electron/services/agentTransport.js'
 import type { Operation } from '../mcp/operations.js'
@@ -14,13 +15,14 @@ import { failed, ok } from '../electron/shared/envelope.js'
 import { AGENT_CANDLESTICK_MAX_CANDLES, AGENT_CANDLESTICK_MAX_LENGTH, AGENT_PIE_MAX_LENGTH, parseAgentCandlestick, parseAgentPie } from '../electron/shared/agentCharts.js'
 
 const directory = await mkdtemp(join(tmpdir(), 'budget-agents-'))
-/** Live checks use this computer's own Pi sign-ins and provider environment keys. */
-async function livePi() {
-  const { getAgentDir, ModelRuntime } = await import('@earendil-works/pi-coding-agent')
-  const { InMemoryCredentialStore } = await import('@earendil-works/pi-ai')
-  const auth = join(getAgentDir(), 'auth.json')
-  const runtime = await ModelRuntime.create({ ...(existsSync(auth) ? { authPath: auth } : { credentials: new InMemoryCredentialStore() }), modelsPath: null })
-  return (receive: (packet: any) => void) => new PiClient(async () => ({ runtime }), directory, receive)
+/** Live checks use this computer's own signed-in Codex and Claude Code CLIs. */
+async function liveCli() {
+  const codex = new CodexAccount()
+  const claude = new ClaudeCodeAccount()
+  return (receive: (packet: any) => void, disconnected: (error: string) => void) => new CliAgentClient({
+    codex: (forward, lost) => new CodexAgent(codex, directory, forward, lost),
+    'claude-code': (forward, lost) => new ClaudeCodeClient(claude, join(directory, 'claude-code'), forward, lost),
+  }, receive, disconnected)
 }
 const previous = { APPDATA: process.env.APPDATA, LOCALAPPDATA: process.env.LOCALAPPDATA }
 process.env.APPDATA = directory
@@ -54,7 +56,7 @@ const client: AgentTransport = {
     if (method === 'thread/start') {
       if (threadGate) await threadGate
       if (threadError) throw new Error('Fixture thread creation failed')
-      // With no saved model the runtime chooses one, as Pi does from the user's defaults.
+      // With no saved model the runtime chooses one, as the CLI client does with its first ready CLI.
       return { thread: { id: nextThreadId }, model: (params as { model?: string }).model ?? 'anthropic/fast', reasoningEffort: null }
     }
     return { turn: { id: 'turn-1' } }
@@ -114,7 +116,7 @@ try {
   ]) assert.equal(parseAgentCandlestick(invalid), null, `Reject invalid candlestick: ${invalid.slice(0, 100)}`)
   console.log('PASS: native pie and candlestick parsing, OHLC bounds, UTC dates, chronological uniqueness, finite numbers and bounded payloads')
   assert.equal(calls.length, 0, 'Constructing a service or reading its snapshot never runs inference; the desktop host starts the connection')
-  await assert.rejects(() => service.command({ type: 'send', text: 'hello' }), /Connect Pi/)
+  await assert.rejects(() => service.command({ type: 'send', text: 'hello' }), /Connect Codex or Claude Code/)
   await assert.rejects(() => service.command({ type: 'autonomy', enabled: true, objective: 'test', intervalMinutes: 1 }), /too_small|Too small/)
   await service.command({ type: 'connect' })
   assert(service.snapshot().connected)
@@ -128,7 +130,7 @@ try {
   assert(start.baseInstructions.includes('```pie') && start.baseInstructions.includes('native pie charts'), 'Agent must know the native pie format')
   assert(start.baseInstructions.includes('```candlestick') && start.baseInstructions.includes('"symbol":"AAPL"')
     && start.baseInstructions.includes('Never truncate') && start.baseInstructions.includes('do not invent a ticker or prices'), 'Agent must use symbol-backed full-history charts and real evidence, not sampled or fabricated candles')
-  assert(start.baseInstructions.includes('web_search and web_fetch tools'), 'Public web research is available without opening the shared Browser')
+  assert(start.baseInstructions.includes('native web search and fetch tools'), 'Public web research is available without opening the shared Browser')
   assert(start.baseInstructions.includes('official investor relations site') && start.baseInstructions.includes('Cite direct source URLs'), 'Web research should verify primary sources and produce usable links')
   assert(start.baseInstructions.includes('To search for websites, use action search with query'), 'General agent instructions retain browser search')
   assert(start.baseInstructions.includes('call the relevant news tool again in the current turn')
@@ -267,7 +269,7 @@ try {
   assert(closes > 0)
   authenticated = false
   await service.command({ type: 'connect' })
-  assert(service.snapshot().error.includes('Connect a model provider'))
+  assert(service.snapshot().error.includes('Sign in to Codex (codex login) or Claude Code'))
   await service.command({ type: 'newChat' })
   assert.equal(service.snapshot().messages.length, 0)
   assert.equal(service.snapshot().autonomy, false)
@@ -290,7 +292,7 @@ try {
   assert.equal(service.snapshot().activity, 'idle', 'New chat clears old completion status')
   assert.equal(service.snapshot().model, 'anthropic/fast')
   assert.equal(service.snapshot().thinking, 'high')
-  assert.deepEqual({ starts, closes, accounts: calls.filter(call => call.method === 'account/read').length }, connectionCounts, 'New chat reuses the connected Pi transport')
+  assert.deepEqual({ starts, closes, accounts: calls.filter(call => call.method === 'account/read').length }, connectionCounts, 'New chat reuses the connected CLI transport')
   assert.equal(calls.at(-1)!.method, 'thread/start')
   assert.equal(calls.at(-1)!.params.model, 'anthropic/fast', 'New threads keep the selected model')
   assert(calls.at(-1)!.params.dynamicTools.some((tool: any) => tool.name === 'terminal_pages'))
@@ -430,18 +432,18 @@ try {
   console.log('PASS: connected New chat, model preservation, thread isolation, failed thread rollback, Stop during reset, full MCP catalog, validated edits, screenshot image results, failed envelopes, read-only autonomy, navigation, streaming, cancellation and reconnect')
 
   if (process.argv.includes('--live')) {
-    const clientFactory = await livePi()
+    const clientFactory = await liveCli()
     const liveRoutes = new Map(routes)
     liveRoutes.set('portfolio', async () => ok(await readPortfolios(), 'fixture portfolio'))
     const live = new AgentsService({ clientFactory, cwd: directory, routes: liveRoutes, portfolio: { read: readPortfolios, apply: applyAgentPortfolioUpdate } })
     try {
       await live.command({ type: 'connect' })
       assert.equal(live.snapshot().connected, true, live.snapshot().error)
-      assert(live.snapshot().model, 'Real Pi must report the active model')
+      assert(live.snapshot().model, 'The real CLI must report the active model')
       const model = live.snapshot().models.find(model => model.id === live.snapshot().model)!
       assert(model, 'Active model must be discoverable')
       await live.command({ type: 'configure', model: model.id, thinking: model.defaultThinking })
-      console.log('PASS: real Pi app-server initialization, account and dynamic tools')
+      console.log('PASS: real CLI app-server initialization, account and dynamic tools')
       await live.command({ type: 'send', text: 'Integration smoke test. Call terminal_pages, then terminal_show_page to show charts with symbol AAPL. Do not fetch market data. Briefly confirm the result.' })
       const until = Date.now() + 90_000
       let shown = false
@@ -451,10 +453,10 @@ try {
         await new Promise(resolve => setTimeout(resolve, 100))
       }
       assert.equal(live.snapshot().error, '')
-      assert.equal(live.snapshot().busy, false, 'Live Pi run timed out')
-      assert(shown, 'Real Pi must invoke the page navigation tool')
+      assert.equal(live.snapshot().busy, false, 'Live CLI run timed out')
+      assert(shown, 'The real CLI must invoke the page navigation tool')
       assert(live.snapshot().messages.some(message => message.role === 'assistant'))
-      console.log('PASS: real Pi chat, tool calls, navigation and completed response')
+      console.log('PASS: real CLI chat, tool calls, navigation and completed response')
       const portfolioRoute = liveRoutes.get('portfolio')!
       liveRoutes.set('portfolio', () => ok({ portfolios: [], context: 'Synthetic evidence. '.repeat(800), evidenceTail: 'LARGE_RESEARCH_EVIDENCE_7429' }, 'synthetic fixture'))
       try {
@@ -464,7 +466,7 @@ try {
         assert.equal(live.snapshot().error, '')
         assert.equal(live.snapshot().busy, false, 'Live large-evidence test timed out')
         assert(live.snapshot().messages.some(message => message.role === 'assistant' && message.text.includes('LARGE_RESEARCH_EVIDENCE_7429')), 'The live model must receive evidence beyond the external MCP text preview')
-        console.log('PASS: real Pi receives full structured evidence larger than 8 KiB')
+        console.log('PASS: real CLI receives full structured evidence larger than 8 KiB')
         let newsAttempts = 0
         liveRoutes.set('news', () => { newsAttempts++; return failed(null, '403 synthetic news provider denied access', 'fixture news') })
         const oldMessageIds = new Set(live.snapshot().messages.map(message => message.id))
@@ -477,7 +479,7 @@ try {
         const partialAnswer = live.snapshot().messages.filter(message => message.role === 'assistant' && !oldMessageIds.has(message.id)).map(message => message.text).join('\n')
         assert(partialAnswer.includes('LARGE_RESEARCH_EVIDENCE_7429') && /unavailable/i.test(partialAnswer), 'The live model must report useful evidence and missing-source coverage')
         assert.equal(live.snapshot().messages.findLast(message => message.run)?.run?.status, 'partial')
-        console.log('PASS: real Pi produces a useful partial answer after a source failure without retry loops')
+        console.log('PASS: real CLI produces a useful partial answer after a source failure without retry loops')
       } finally { liveRoutes.set('portfolio', portfolioRoute) }
       if (process.argv.includes('--live-image')) {
         const bytes = await readFile(resolve(import.meta.dirname, '../../../output/playwright/agent-portfolio-fixture.png'))
@@ -485,19 +487,19 @@ try {
         const until = Date.now() + 90_000
         while (live.snapshot().busy && Date.now() < until) await new Promise(resolve => setTimeout(resolve, 100))
         assert.equal(live.snapshot().error, '')
-        assert(live.snapshot().portfolioProposal, 'Real Pi must read the image and propose portfolio changes')
+        assert(live.snapshot().portfolioProposal, 'The real CLI must read the image and propose portfolio changes')
         const changes = live.snapshot().portfolioProposal!.changes
         assert(changes.some(change => change.field === 'AAPL · Shares' && change.after === '25'))
         assert(changes.some(change => change.field === 'AAPL · Average cost' && change.after === '123.45'))
         await live.command({ type: 'portfolioDecision', id: live.snapshot().portfolioProposal!.id, approve: true })
         assert.equal((await readPortfolios()).portfolios[0].holdings.AAPL.shares, 25)
         assert(await verifyStoredData({ kind: 'portfolio', expected: await readPortfolios() }))
-        console.log('PASS: real Pi image reading, portfolio proposal, approval and verified temporary-store update')
+        console.log('PASS: real CLI image reading, portfolio proposal, approval and verified temporary-store update')
       }
     } finally { live.close() }
   }
   if (process.argv.includes('--live-telegram-screenshot')) {
-    const clientFactory = await livePi()
+    const clientFactory = await liveCli()
     let capturedPage = ''
     let photosDelivered = 0
     const screenshotRoutes = new Map<Operation, (request: unknown) => unknown>([['screenshot', request => {
@@ -526,18 +528,18 @@ try {
     } finally { live.close() }
   }
   if (process.argv.includes('--live-web')) {
-    const clientFactory = await livePi()
+    const clientFactory = await liveCli()
     const live = new AgentsService({ clientFactory, cwd: directory, routes: new Map(), remoteResearch: true })
     try {
       await live.command({ type: 'connect' })
       assert.equal(live.snapshot().connected, true, live.snapshot().error)
-      await live.command({ type: 'send', text: 'Web research integration check. Use web_search and web_fetch to find and open an official Apple investor relations quarterly earnings release. Do not use Budget Terminal tools or the shared Browser. Return its title, publication date and direct source URL, plus one sentence describing what the page covers. Do not rely on memory or search snippets alone.' })
+      await live.command({ type: 'send', text: 'Web research integration check. Use web search and web fetch to find and open an official Apple investor relations quarterly earnings release. Do not use Budget Terminal tools or the shared Browser. Return its title, publication date and direct source URL, plus one sentence describing what the page covers. Do not rely on memory or search snippets alone.' })
       const deadline = Date.now() + 120_000
       while (live.snapshot().busy && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 100))
       assert.equal(live.snapshot().busy, false, 'Live web research timed out')
       assert.equal(live.snapshot().error, '')
       const run = live.snapshot().messages.findLast(message => message.run)?.run
-      assert(run?.tools.some(tool => tool.name === 'web_search' && tool.status === 'succeeded'), 'Real Pi must invoke web research')
+      assert(run?.tools.some(tool => tool.name === 'web_search' && tool.status === 'succeeded'), 'The real CLI must invoke web research')
       const answer = live.snapshot().messages.filter(message => message.role === 'assistant').map(message => message.text).join('\n')
       assert(/https:\/\/(?:(?:www|investor)\.)?apple\.com\//i.test(answer), 'The answer must include a direct official Apple source link: ' + answer.slice(0, 3000))
       console.log('PASS: real Telegram-mode agent uses live web research and returns an official investor relations source link')
@@ -585,7 +587,7 @@ try {
     await remoteAgent.command({ type: 'connect' })
     const remoteStart = calls.findLast(call => call.method === 'thread/start')!.params
     const tools = remoteStart.dynamicTools
-    assert(remoteStart.baseInstructions.includes('web_search and web_fetch') && !remoteStart.baseInstructions.includes('To search for websites, use action search'), 'Telegram should use public web research rather than inaccessible shared Browser tools')
+    assert(remoteStart.baseInstructions.includes('native web search') && !remoteStart.baseInstructions.includes('To search for websites, use action search'), 'Telegram should use public web research rather than inaccessible shared Browser tools')
     assert(tools.length > 0 && tools.every((tool: { name: string }) => tool.name === 'terminal_pages' || catalog.some(entry => entry.tool.name === tool.name && entry.tool.annotations?.readOnlyHint)))
     assert(tools.some((tool: { name: string }) => tool.name === 'budget_terminal_screenshot'))
     assert(remoteStart.baseInstructions.includes('send me a screenshot of global page'))

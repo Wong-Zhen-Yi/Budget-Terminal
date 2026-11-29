@@ -6,43 +6,24 @@ import type { TelegramCommand, TelegramHistoryState, TelegramState } from './tel
 
 export interface AgentImage { name: string; dataUrl: string }
 
-/** Agents chat, trackers, monitoring and Telegram research all run on the embedded Pi agent runtime. */
-export const agentRuntimeLabel = 'Pi'
-/** A model provider Pi can reach, and where its credential comes from. Credentials never reach the renderer. */
-export interface PiProviderConnection { id: string; label: string; source: 'app' | 'pi' | 'environment' | 'claude-code' }
-/** A subscription sign-in in progress. Pi's own OAuth flow runs in the main process; only its public steps reach the renderer. */
-export interface PiSignInFlow {
-  provider: string
-  label: string
-  /** Sign-in page to open in the browser. */
-  url?: string
-  /** Device-code sign-in: the code to enter at the verification page. */
-  userCode?: string
-  verificationUri?: string
-  message?: string
-  /** A question the flow is waiting on, such as a pasted redirect URL. `manual_code` is optional while the browser callback is pending. */
-  prompt?: { kind: 'text' | 'secret' | 'manual_code' | 'select'; message: string; placeholder?: string; options?: { id: string; label: string }[] }
+/**
+ * Agents chat, trackers, monitoring and Telegram research run on the user's own signed-in CLIs:
+ * Codex and Claude Code. Model ids carry the CLI as a prefix, such as `codex/gpt-6-luna`.
+ */
+export type AgentRuntime = 'codex' | 'claude-code'
+export const agentRuntimeLabels: Record<AgentRuntime, string> = { codex: 'Codex', 'claude-code': 'Claude Code' }
+export const agentRuntimeOf = (model?: string | null): AgentRuntime | null => {
+  const prefix = model?.split('/')[0]
+  return prefix === 'codex' || prefix === 'claude-code' ? prefix : null
 }
-export interface PiConnectionState {
-  /** Providers with an API key saved (encrypted) in Budget Terminal. */
-  savedKeys: string[]
-  /** Providers Pi can use now: saved keys, Pi sign-ins, Claude Code and environment keys. */
-  connected: PiProviderConnection[]
-  /** Providers that accept an API key, for the key form. */
-  keyProviders: { id: string; label: string }[]
-  /** Subscription sign-ins Pi offers without an API key. Anthropic's is excluded: its terms forbid Claude.ai sign-in in third-party apps. */
-  signInProviders?: { id: string; label: string }[]
-  signIn?: PiSignInFlow
-  /** The user's own Claude Code CLI, which Pi can use as a model provider with Claude Code's own sign-in. */
-  claudeCode?: { installed: boolean; signedIn: boolean; plan?: string; error?: string }
-  /** Explanations for credentials that were found but are not used. */
-  notices?: string[]
-  /** Set when the Pi credential or model files could not be read, or the last sign-in failed. */
-  error?: string
+/** The CLI behind a model, or both names before a model is known. */
+export const agentRuntimeLabel = (model?: string | null) => {
+  const runtime = agentRuntimeOf(model)
+  return runtime ? agentRuntimeLabels[runtime] : 'Codex or Claude Code'
 }
-export const piProviderPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/
-/** Printable, without spaces. Provider-specific formats are left to the provider to reject. */
-export const piApiKeyPattern = /^[\x21-\x7e]{8,1024}$/
+/** Install and sign-in state of one CLI. Only a plan or sign-in method is kept; never the account email. */
+export interface CliStatus { installed: boolean; signedIn: boolean; plan?: string; error?: string }
+export interface CliAgentsState { codex?: CliStatus; claudeCode?: CliStatus }
 
 export interface AgentMessage {
   run?: AgentRun
@@ -64,7 +45,7 @@ export interface AgentNavigation {
 export type AgentActivity = 'idle' | 'connecting' | 'thinking' | 'researching' | 'working' | 'responding' | 'generating' | 'done' | 'stopped' | 'error'
 
 export interface AgentsState extends AgentWorkspaceState {
-  pi?: PiConnectionState
+  cli?: CliAgentsState
   telegram?: TelegramState
   telegramHistory?: TelegramHistoryState
   runLimitMinutes?: number
@@ -96,13 +77,7 @@ export interface AgentModel {
 
 export type AgentsCommand =
   | TelegramCommand
-  | { type: 'piKey'; provider: string; apiKey: string }
-  | { type: 'piKeyClear'; provider: string }
-  | { type: 'piSignIn'; provider: string }
-  | { type: 'piSignInAnswer'; value: string }
-  | { type: 'piSignInCancel' }
-  | { type: 'piSignOut'; provider: string }
-  | { type: 'claudeCodeCheck' }
+  | { type: 'cliCheck' }
   | { type: 'continueResearch'; runId: string }
   | { type: 'configureRun'; minutes: number }
   | { type: 'configure'; model: string; thinking: string | null }

@@ -149,10 +149,10 @@ try {
           await startAgents()
           const missingLogin = await trusted.webContents.executeJavaScript('window.api.agentsStatus()')
           assert.equal(missingLogin.meta.freshness, 'failed', 'Startup failure stays visible in readiness')
-          assert.match(missingLogin.data.error, /Connect a model provider/)
+          assert.match(missingLogin.data.error, /Sign in to Codex/)
           assert.equal(missingLogin.data.busy, false)
           assert.equal(globalThis.codexFixture.turns, 0)
-          console.log('PASS: automatic Pi startup, single connection attempt, connected New chat, no inference, Stop without reconnect and visible sign-in failure')
+          console.log('PASS: automatic CLI agent startup, single connection attempt, connected New chat, no inference, Stop without reconnect and visible sign-in failure')
           const other = new BrowserWindow(options)
           await other.loadFile(${JSON.stringify(otherPath)})
           await assert.rejects(other.webContents.executeJavaScript('window.api.settings()'), /Untrusted IPC sender/)
@@ -210,12 +210,19 @@ try {
     ` },
     outfile: join(directory, 'main.mjs'), bundle: true, platform: 'node', format: 'esm', packages: 'external',
     banner: { js: "import { createRequire as __probeCreateRequire } from 'node:module'; const require = __probeCreateRequire(import.meta.url);" },
-    plugins: [{ name: 'fixture-pi-transport', setup(builder) {
-      // Exercise the real host/IPC lifecycle without using any model provider account.
-      builder.onLoad({ filter: /[\\/]piClient\.ts$/ }, () => ({ loader: 'ts', contents: `
+    plugins: [{ name: 'fixture-cli-transport', setup(builder) {
+      // Exercise the real host/IPC lifecycle without using any CLI account. The CLI accounts are
+      // stubbed too, so the probe never runs the user's own codex or claude binaries.
+      builder.onLoad({ filter: /[\\/](?:codexClient|claudeCodeClient)\.ts$/ }, () => ({ loader: 'ts', contents: `
+        class Account { status() { return Promise.resolve({ installed: false, signedIn: false }) } forget() {} command() { return null } }
+        export class CodexAccount extends Account {}
+        export class ClaudeCodeAccount extends Account {}
+        export class CodexAgent {}
+        export class ClaudeCodeClient {}
+      ` }))
+      builder.onLoad({ filter: /[\\/]cliAgentClient\.ts$/ }, () => ({ loader: 'ts', contents: `
         globalThis.codexFixture = { starts: 0, closes: 0, turns: 0, threads: 0, authenticated: true }
-        export const piFailure = error => error instanceof Error ? error.message : String(error)
-        export class PiClient {
+        export class CliAgentClient {
           async start() { globalThis.codexFixture.starts++ }
           async request(method) {
             const fixture = globalThis.codexFixture
@@ -235,7 +242,7 @@ try {
   // Keep the bridge client and Electron host on this probe's profile, including
   // when the maintenance runner already supplied its own outer scratch path.
   const env: NodeJS.ProcessEnv = { ...process.env, APPDATA: dataDirectory, LOCALAPPDATA: dataDirectory,
-    BUDGET_TERMINAL_DATA_DIR: join(dataDirectory, 'BudgetTerminalElectron'), PI_CODING_AGENT_DIR: join(dataDirectory, 'pi'), CLAUDE_CONFIG_DIR: join(dataDirectory, 'claude') }
+    BUDGET_TERMINAL_DATA_DIR: join(dataDirectory, 'BudgetTerminalElectron'), CODEX_HOME: join(dataDirectory, 'codex'), CLAUDE_CONFIG_DIR: join(dataDirectory, 'claude') }
   delete env.ELECTRON_RUN_AS_NODE
   const result = await new Promise<{ code: number | null; output: string }>((resolveRun, reject) => {
     const child = spawn(createRequire(import.meta.url)('electron') as string, [join(directory, 'main.mjs')], {

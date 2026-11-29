@@ -1,7 +1,8 @@
 /**
  * The message protocol between the Agents service and its model runtime. It is a small subset of
- * the JSON-RPC app-server protocol the service was first written against: requests return
- * results, and the runtime streams notification packets (and tool-call requests) back.
+ * the Codex app-server JSON-RPC protocol: requests return results, and the runtime streams
+ * notification packets (and tool-call requests) back. Codex speaks it natively; the Claude Code
+ * client translates its CLI's stream-json output into it.
  */
 export interface AgentResult {
   model?: string
@@ -10,6 +11,7 @@ export interface AgentResult {
   imageGeneration?: boolean
   nextCursor?: string | null
   account?: unknown
+  config?: { mcp_servers?: Record<string, unknown> }
   thread?: { id: string }
   turn?: { id: string }
 }

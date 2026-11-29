@@ -4,7 +4,7 @@ import { agentRuntimeLabel } from '@shared/agents'
 import { useAgentComposer } from '@/api/agentComposer'
 import { AgentMessages } from '@/components/agents/AgentMessages'
 import { AgentWorkspacePanel } from '@/components/agents/AgentWorkspacePanel'
-import { PiSettings } from '@/components/agents/PiSettings'
+import { CliSettings } from '@/components/agents/CliSettings'
 import { useAgentTranscript } from '@/components/agents/useAgentTranscript'
 import { agentQuickPrompts } from '@shared/agentPrompts'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
@@ -39,7 +39,7 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
   const models = agent?.models ?? []
   const selectedModel = models.find(model => model.id === agent?.model)
   const settingsLocked = locked || !agent?.connected || !!agent?.autonomy
-  const label = agentRuntimeLabel
+  const label = agentRuntimeLabel(agent?.model)
   const modelValue = selectedModel?.id ?? agent?.model ?? ''
   const thinkingValue = modelValue ? agent?.thinking ?? '' : ''
   // Embedded panes are narrow: until a connection loads models, the Model and Thinking boxes only say "Connect to load…".
@@ -69,7 +69,7 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
       </div>
       <div className="agents-actions"><span className={`agents-status ${agent?.busy ? 'working' : agent?.connected ? 'connected' : ''}`}>{agent?.busy ? agent.connected ? 'Working…' : 'Connecting…' : agent?.connected ? 'Connected' : 'Disconnected'}</span>
         {agent?.autonomy && <span className="agents-monitoring" role="status">Monitoring · {agent.runsRemaining} runs remaining</span>}
-        <button disabled={locked || !!agent?.connected} onClick={() => void perform({ type: 'connect' })}>Connect {label}</button>
+        <button disabled={locked || !!agent?.connected} onClick={() => void perform({ type: 'connect' })}>Connect</button>
         <button disabled={!agent?.busy && !agent?.autonomy && !agent?.trackers?.some(tracker => tracker.enabled) && !pending} onClick={() => void perform({ type: 'stop' })}>Stop</button>
         <button disabled={locked || !!agent?.autonomy} onClick={() => void perform({ type: 'newChat' })}>New chat</button>
         <button aria-expanded={showControls} aria-controls={`${idPrefix}-controls`} onClick={() => setShowControls(!showControls)}>Controls</button>
@@ -111,10 +111,10 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
           <button role="switch" aria-checked={agent?.autonomy ?? false} aria-label="Autonomous mode" className={agent?.autonomy ? '' : 'agents-primary'} disabled={!agent?.autonomy && (locked || !agent?.connected || !objective.trim())} onClick={() => void perform(agent?.autonomy ? { type: 'autonomy', enabled: false } : { type: 'autonomy', enabled: true, objective, intervalMinutes: interval, runs })}>{agent?.autonomy ? 'Turn off autonomous mode' : 'Enable autonomous mode'}</button>
           {agent?.autonomy && <p role="status">{agent.runsRemaining} future runs remaining{agent.nextRunAt ? ` · Next at ${new Date(agent.nextRunAt).toLocaleTimeString()}` : ' · Running now'}</p>}
         </section>
-        <section><h2>Connected to your terminal</h2><ul><li>Use Budget Terminal MCP research and saved-data tools</li><li>Edit saved records and settings when requested</li><li>Capture app screenshots, open pages and select tickers</li><li>Paste portfolio screenshots with Ctrl+V for reviewed updates</li></ul><p>Portfolio screenshot imports require Apply portfolio update. Autonomous monitoring can create notifications, but cannot edit financial records or tracker definitions. Chats, notifications and tracker definitions are saved locally; uploaded images are stored privately with chat references. Review and start trackers in the Trackers panel. Usage is billed by the model provider you connect.</p></section>
+        <section><h2>Connected to your terminal</h2><ul><li>Use Budget Terminal MCP research and saved-data tools</li><li>Edit saved records and settings when requested</li><li>Capture app screenshots, open pages and select tickers</li><li>Paste portfolio screenshots with Ctrl+V for reviewed updates</li></ul><p>Portfolio screenshot imports require Apply portfolio update. Autonomous monitoring can create notifications, but cannot edit financial records or tracker definitions. Chats, notifications and tracker definitions are saved locally; uploaded images are stored privately with chat references. Review and start trackers in the Trackers panel. Usage counts toward the plan of the Codex or Claude Code account you signed in with.</p></section>
         <section><h2>Images</h2><p>Models that accept images read attached images, including portfolio screenshots, and can propose reviewed portfolio updates from them. Image generation and editing are not available.</p></section>
         <section><h2>Research limits and recovery</h2><label htmlFor={`${idPrefix}-run-limit`}>Manual run limit<select id={`${idPrefix}-run-limit`} value={agent?.runLimitMinutes ?? 10} disabled={locked || !!agent?.autonomy} onChange={event => void perform({ type: 'configureRun', minutes: Number(event.target.value) })}>{[5, 10, 20, 30].map(minutes => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></label><p>Each run allows up to 80 tool attempts and reserves time to write an answer. Temporary read failures retry up to three times. Most research calls time out after one minute; large scans allow up to five minutes. Monitoring and trackers keep a ten-minute limit. Use Stop to cancel sooner.</p><p>Run details show timing, retries and failures. Continue research reconnects if needed and uses bounded saved evidence with edits and image generation disabled. Missing or stale coverage stays visible.</p></section>
-        <section><h2>Get connected · Pi</h2><p>Agents run on Pi, an open-source agent runtime built into Budget Terminal, with the model provider you choose. No API key is needed: use your signed-in Claude Code installation, or sign in with a ChatGPT, GitHub Copilot, OpenRouter or other subscription below. You can also save an API key, sign in with the Pi CLI (<code>/login</code>) or set a provider key in an environment variable. Pi connects automatically at startup once a provider is available.</p><p>Only Budget Terminal tools and web search and fetch are enabled. Pi&apos;s file, shell and edit tools, and your Pi extensions, skills, prompt templates, context files and settings are never loaded, and chats are not saved to Pi&apos;s session history.</p><PiSettings agent={agent} locked={locked || !!agent?.autonomy} perform={perform} idPrefix={idPrefix} /></section>
+        <section><h2>Get connected</h2><p>Agents run on your own signed-in command-line tools: Claude Code (the latest Claude Haiku) and the Codex CLI (the latest GPT Luna). No API key is needed, and Budget Terminal never sees your sign-in. Sign in once in a terminal; Agents connect automatically at startup when either is ready.</p><p>Only Budget Terminal tools and the CLI's own web search and fetch are enabled. Shell, file and edit tools, plugins, hooks, skills, your MCP servers, CLAUDE.md files and other settings are off, and chats are not saved to the CLI's session history.</p><CliSettings agent={agent} locked={locked || !!agent?.autonomy} perform={perform} /></section>
       </aside>
     </div>
   </div>
@@ -122,8 +122,9 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
 
 /** Lead a raw runtime failure with what to do next; the raw text stays underneath for diagnosis. */
 function friendlyAgentError(raw: string, label: string): string {
-  if (/no model provider|no usable model/i.test(raw)) return `Connect a model provider: open Controls → Get connected · ${label}, use Claude Code, sign in with a subscription or save an API key, then select Connect ${label}.`
-  if (/auth|login|sign.?in|api key|credential|401|403/i.test(raw)) return `The model provider needs a valid API key or sign-in. Check Controls → Get connected · ${label}, then select Connect ${label}.`
-  if (/timed? ?out|timeout|ECONNRESET|network|offline/i.test(raw)) return `${label} lost its connection. Select Connect ${label} to retry.`
+  if (/neither codex nor claude code|not found|not signed in|codex login|run `?claude/i.test(raw)) return 'Sign in to Claude Code or Codex in a terminal: open Controls → Get connected for the steps, then select Connect.'
+  if (/auth|login|sign.?in|credential|401|403/i.test(raw)) return `${label} needs you to sign in again. Check Controls → Get connected, then select Connect.`
+  if (/usage limit|rate limit|429/i.test(raw)) return `${label} reached a plan usage limit. Wait for it to reset, or choose the other CLI's model.`
+  if (/timed? ?out|timeout|ECONNRESET|network|offline/i.test(raw)) return `${label} lost its connection. Select Connect to retry.`
   return `${label} reported a problem.`
 }

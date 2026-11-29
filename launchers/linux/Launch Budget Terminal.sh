@@ -17,6 +17,7 @@
 # The shared build starts Budget Terminal in its own systemd scope on Linux, so closing the launching terminal or agent no longer crashes it.
 # The shared build shows a working Claude Code command in Local MCP client setup, naming the server before its data folder setting.
 # The shared build lays out Portfolio's Today by position strip as side-by-side ticker columns with up and down bars, so a short strip shows more tickers.
+# The shared build runs Agents on the signed-in Claude Code and Codex CLIs instead of Pi, offering only the newest Claude Haiku and GPT Luna, named by version.
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 launcher="$here/../../scripts/launch-posix.sh"
 

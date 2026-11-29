@@ -152,8 +152,8 @@ function launch({ development = false, demo = false, mobilePreview = false, mobi
     return 1
   }
 
-  // Agents run on the bundled Pi runtime. Model providers are connected in the app, never by the launcher.
-  if (!sampleData) output.note('Agents: built-in Pi runtime. Connect a model provider in Agents. Autonomous mode starts off.')
+  // Agents run on the user's own signed-in CLIs, found by the app. The launcher never starts or signs in to them.
+  if (!sampleData) output.note('Agents: your signed-in Claude Code or Codex CLI. Autonomous mode starts off.')
 
   const npm = (args, capture = false, childEnv = env) => {
     const command = platform === 'win32' ? env.ComSpec || 'cmd.exe' : 'npm'
