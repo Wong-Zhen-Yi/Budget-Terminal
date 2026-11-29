@@ -344,21 +344,13 @@ export class AgentsService {
       if (this.state.autonomy) throw new Error('Turn off autonomous mode before changing chats.')
       const saved = command.type === 'openChat' ? this.options.workspace?.conversation(command.id) : null
       if (command.type === 'openChat' && !saved) throw new Error('That saved chat no longer exists.')
-      const generation = this.generation
-      const previousThread = this.thread
       this.state.error = ''
-      if (this.state.connected && this.client) {
-        this.state.busy = true
-        this.state.activity = 'working'
-        // Ignore late events from the previous conversation while opening the new one.
-        this.thread = ''
-        try {
-          if (!await this.startThread(this.client, generation, this.state.models, saved?.messages ?? [])) return this.snapshot()
-        } catch (error) {
-          if (generation === this.generation) { this.thread = previousThread; this.failure(error) }
-          return this.snapshot()
-        }
-      }
+      // Ignore late events from the previous conversation and end it. The next prompt starts a fresh
+      // conversation seeded with this chat's saved context, so switching chats costs no tokens.
+      this.thread = ''
+      this.threadImagesEnabled = undefined
+      this.threadRuntime = null
+      this.client?.endThread?.()
       this.state.busy = false
       this.state.activity = 'idle'
       this.state.messages = saved?.messages ?? []
@@ -467,7 +459,12 @@ export class AgentsService {
       try { this.state.imageGeneration = (await client.request('modelProvider/capabilities/read', {})).imageGeneration ?? null }
       catch { this.state.imageGeneration = null }
       if (generation !== this.generation) return
-      if (!await this.startThread(client, generation, models)) return
+      // The conversation, and with it the CLI's Budget Terminal MCP connection, starts with the first prompt.
+      // Connecting only checks sign-in and lists models, so an unused connection costs nothing.
+      this.state.models = models
+      const saved = models.find(model => model.id === this.state.model)
+      if (!saved) { this.state.model = models[0]?.id ?? null; this.state.thinking = null }
+      else if (this.state.thinking && !saved.thinkingModes.some(mode => mode.id === this.state.thinking)) this.state.thinking = null
       this.state.connected = true
       this.state.busy = false
       this.state.activity = 'idle'
@@ -537,10 +534,10 @@ export class AgentsService {
     try {
       this.checkpoint = { runId: run.id, request: recovery?.request ?? text.slice(0, 20_000), results: structuredClone(recovery?.results ?? []) }
       this.saveCheckpoint()
-      // Native image tools are never exposed to autonomous or tracker threads.
-      // A model on the other CLI starts a new conversation, seeded with the saved chat context.
+      // The first prompt starts the conversation. Native image tools are never exposed to autonomous or
+      // tracker threads, and a model on the other CLI starts a new conversation, seeded with the saved chat context.
       const runtime = agentRuntimeOf(this.state.model)
-      if (this.threadImagesEnabled !== !this.readOnly || (runtime && runtime !== this.threadRuntime)) {
+      if (!this.thread || this.threadImagesEnabled !== !this.readOnly || (runtime && runtime !== this.threadRuntime)) {
         this.thread = ''
         if (!await this.startThread(this.client, generation, this.state.models)) return
       }

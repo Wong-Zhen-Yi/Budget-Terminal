@@ -37,5 +37,7 @@ export interface AgentTransport {
   start(): Promise<void>
   request(method: string, params: unknown): Promise<AgentResult>
   write(packet: unknown): void
+  /** End the current conversation without disconnecting, so an idle chat holds no CLI session. */
+  endThread?(): void
   close(): void
 }

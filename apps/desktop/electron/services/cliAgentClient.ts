@@ -120,6 +120,11 @@ export class CliAgentClient implements AgentTransport {
     backend.transport.write(packet)
   }
 
+  endThread() {
+    this.active = null
+    for (const backend of this.backends) backend.transport.endThread?.()
+  }
+
   close() {
     this.closed = true
     this.active = null

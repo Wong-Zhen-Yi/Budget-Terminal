@@ -140,7 +140,7 @@ try {
           assert.equal(fresh.data.messages.length, 0)
           assert.equal(globalThis.codexFixture.starts, 1)
           assert.equal(globalThis.codexFixture.closes, 0, 'New chat retains the process')
-          assert.equal(globalThis.codexFixture.threads, 2, 'New chat creates a fresh ephemeral thread')
+          assert.equal(globalThis.codexFixture.threads, 0, 'Neither auto-connect nor New chat starts a conversation or MCP session before a prompt')
           await trusted.webContents.executeJavaScript("window.api.agentsCommand({ type: 'stop' })")
           assert.equal((await trusted.webContents.executeJavaScript('window.api.agentsStatus()')).data.connected, false)
           assert.equal(globalThis.codexFixture.starts, 1, 'Polling after Stop never auto-reconnects')

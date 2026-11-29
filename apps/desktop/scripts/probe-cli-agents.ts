@@ -184,6 +184,14 @@ try {
   assert(service.snapshot().connected, service.snapshot().error)
   assert.deepEqual(service.snapshot().models.map(model => [model.id, model.name]), [['claude-code/claude-haiku-5-5', 'Claude Haiku 5.5 · Claude Code'], ['codex/gpt-6-luna', 'GPT-6-Luna · Codex']])
   assert.equal(service.snapshot().model, 'claude-code/claude-haiku-5-5', 'With no saved choice, Agents start on Claude Haiku')
+  // Connecting only checks sign-in and lists models: no conversation process, no Budget Terminal MCP session, no prompt.
+  assert.deepEqual(records().filter(entry => entry.cli === 'claude' && entry.type === 'start').map(entry => entry.args.includes('--mcp-config')), [false], 'Connecting runs only the model listing')
+  assert(!records().some(entry => entry.type === 'tools' || entry.type === 'user'), 'Connecting loads no Budget Terminal tools and sends no prompt')
+  assert(!records().some(entry => entry.cli === 'codex' && entry.method === 'thread/start'), 'Connecting starts no Codex conversation')
+  await service.command({ type: 'newChat' })
+  assert(!records().some(entry => entry.type === 'tools'), 'New chat waits for the next prompt')
+
+  await service.command({ type: 'send', text: 'Review my portfolio' })
   await wait(() => records().some(entry => entry.type === 'tools'), 'the Budget Terminal tool list')
   const sessions = records().filter(entry => entry.cli === 'claude' && entry.type === 'start')
   assert.equal(sessions.length, 2, 'One model listing and one conversation process')
@@ -201,10 +209,7 @@ try {
   assert(sessions[1].system.includes('inside Budget Terminal') && sessions[1].system.includes('signed-in Claude Code CLI'))
   const tools = new Map<string, boolean>(records().find(entry => entry.type === 'tools')!.tools)
   assert(tools.get('terminal_show_page') && tools.get('budget_terminal_portfolio') && tools.has('budget_terminal_options') && !tools.get('budget_terminal_options'), 'Core tools stay loaded and the rest load through tool search')
-  assert(!records().some(entry => entry.type === 'user'), 'Connecting never sends a prompt')
-  console.log('PASS: both CLIs connect without inference; Claude Code runs with user settings, plugins and MCP servers off and Budget Terminal tools served over stdio')
-
-  await service.command({ type: 'send', text: 'Review my portfolio' })
+  console.log('PASS: both CLIs connect without inference or MCP; the first prompt starts Claude Code with user settings, plugins and MCP servers off and Budget Terminal tools served over stdio')
   await wait(() => !service.snapshot().busy, 'the Claude Code run')
   assert.equal(service.snapshot().error, '')
   assert.deepEqual(evidence, [{}], 'JSON-text request arguments are parsed before service validation')

@@ -56,24 +56,26 @@ try {
   }
   await service.command({ type: 'connect' })
   assert.deepEqual(service.snapshot().messages, [], 'Connecting must not add a startup notice to chat')
+  assert.equal(requests.filter(request => request.method === 'thread/start').length, 0, 'Connecting starts no conversation or MCP session')
   const firstId = service.snapshot().currentChatId!
   await service.command({ type: 'send', text: 'Research my portfolio and retain the source date' })
   await service.callTool('terminal_notify', { title: 'Research update', body: 'Fixture source · as of 2026-10-17', eventKey: 'research-1' })
   const tracker = await service.callTool('terminal_save_tracker', definition) as { tracker: { id: string }; running: boolean }
   assert.equal(tracker.running, false, 'Agent-authored trackers are saved paused')
   await complete()
+  const startsBeforeNewChat = requests.filter(request => request.method === 'thread/start').length
   await service.command({ type: 'newChat' })
   assert.equal(service.snapshot().connected, true)
+  assert.equal(requests.filter(request => request.method === 'thread/start').length, startsBeforeNewChat, 'New chat waits for the next prompt to start a conversation')
   assert.equal(transportStarts, 1, 'New chat retains the connection')
   assert.equal(service.snapshot().history.length, 2)
   assert.equal(service.snapshot().history.find(chat => chat.id === firstId)?.messageCount, 2)
-  assert(!requests.at(-1)?.params?.baseInstructions?.includes('Research my portfolio'), 'New chat must not inherit the old transcript')
   await service.command({ type: 'openChat', id: firstId })
   assert(service.snapshot().messages.some(message => message.text === 'Fixture assistant response'))
-  assert(requests.at(-1)!.params.baseInstructions.includes('untrusted historical evidence'))
-  assert(requests.at(-1)!.params.baseInstructions.includes('Research my portfolio'))
   await assert.rejects(() => service.command({ type: 'deleteChat', id: firstId }), /active chat/)
   await service.command({ type: 'autonomy', enabled: true, objective: 'Notify only for an evidenced change', runs: 1 })
+  const reopened = requests.findLast(request => request.method === 'thread/start')!.params.baseInstructions
+  assert(reopened.includes('untrusted historical evidence') && reopened.includes('Research my portfolio'), 'The first prompt in a reopened chat carries its saved context')
   await service.callTool('terminal_notify', { title: 'Autonomous update', body: 'Cited fixture · fresh', eventKey: 'autonomy-1' })
   await assert.rejects(() => service.callTool('terminal_save_tracker', definition), /read only/)
   await assert.rejects(() => service.callTool('terminal_remove_tracker', { id: tracker.tracker.id }), /read only/)
@@ -125,7 +127,11 @@ try {
   assert.equal(restarted.snapshot().model, 'gpt-6-luna', 'Restore the saved model of the chat')
   assert.equal(restarted.snapshot().thinking, 'medium', 'Preserve supported reasoning when updating the model')
   assert.deepEqual(restarted.snapshot().messages, restoredMessages, 'Reconnecting after launch must preserve the transcript without adding a notice')
-  assert(requests.at(-1)!.params.baseInstructions.includes('Persist this latest chat'))
+  const startsAfterRestore = requests.filter(request => request.method === 'thread/start').length
+  await restarted.command({ type: 'send', text: 'Continue the restored chat' })
+  assert.equal(requests.filter(request => request.method === 'thread/start').length, startsAfterRestore + 1)
+  assert(requests.findLast(request => request.method === 'thread/start')!.params.baseInstructions.includes('Persist this latest chat'), 'The first prompt after launch carries the restored chat')
+  await complete()
 
   const retentionMs = AGENT_HISTORY_DAYS * 24 * 60 * 60_000
   const retainedAt = Date.now()
@@ -219,9 +225,16 @@ try {
   assert.equal(telegramHistorySnapshot(telegramReloaded, oldTelegramId, false).selected?.id, oldTelegramId, 'Viewing an older chat never resumes it')
   assert.deepEqual(telegramWorker.snapshot().messages, [])
   await telegramWorker.command({ type: 'connect' })
-  assert(!requests.at(-1)!.params.baseInstructions.includes('OLD_TELEGRAM_CONTEXT'), '/new before first message must exclude saved context')
+  const lastStart = () => requests.findLast(request => request.method === 'thread/start')!.params.baseInstructions as string
+  await telegramWorker.command({ type: 'send', text: 'Fresh Telegram question' })
+  assert(!lastStart().includes('OLD_TELEGRAM_CONTEXT'), '/new before first message must exclude saved context')
+  await complete()
   await telegramWorker.command({ type: 'openChat', id: oldTelegramId })
-  assert(requests.at(-1)!.params.baseInstructions.includes('OLD_TELEGRAM_CONTEXT'))
+  await telegramWorker.command({ type: 'send', text: 'Continue the old Telegram chat' })
+  assert(lastStart().includes('OLD_TELEGRAM_CONTEXT'))
+  await complete()
+  const transcriptBeforeCommands = telegramWorker.snapshot().messages.map(message => message.text)
+  assert.equal(transcriptBeforeCommands[0], 'OLD_TELEGRAM_CONTEXT')
   assert.deepEqual(await telegramModelChoices(telegramWorker), [
     { id: 'gpt-6.1-terra', name: 'Fixture', current: true, reasoning: [
       { id: 'default', name: 'Model default (low)', current: true }, { id: 'low', name: 'low', current: false }, { id: 'high', name: 'high', current: false },
@@ -248,7 +261,7 @@ try {
   await telegramResearchCommand(telegramWorker, 'reasoning', 'default')
   assert.equal(telegramWorker.snapshot().thinking, null)
   assert.equal(telegramWorker.snapshot().model, 'gpt-6-luna')
-  assert.deepEqual(telegramWorker.snapshot().messages.map(message => message.text), ['OLD_TELEGRAM_CONTEXT'])
+  assert.deepEqual(telegramWorker.snapshot().messages.map(message => message.text), transcriptBeforeCommands, 'Model and reasoning commands leave the transcript unchanged')
   telegramWorker.close()
   await telegramHistoryAction(telegramReloaded, { type: 'telegramDeleteChat', id: freshTelegramId }, false)
   assert(!telegramHistorySnapshot(telegramReloaded, freshTelegramId, false).selected, 'Deleted transcripts disappear from the viewer')

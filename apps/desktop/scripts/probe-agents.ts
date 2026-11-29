@@ -120,12 +120,21 @@ try {
   await assert.rejects(() => service.command({ type: 'autonomy', enabled: true, objective: 'test', intervalMinutes: 1 }), /too_small|Too small/)
   await service.command({ type: 'connect' })
   assert(service.snapshot().connected)
-  assert.equal(service.snapshot().model, 'anthropic/fast')
+  assert(!calls.some(call => call.method === 'thread/start'), 'Connecting starts no conversation or MCP session until a prompt is sent')
+  assert.equal(service.snapshot().model, 'anthropic/fast', 'Connecting selects the first listed model for the picker')
   assert.deepEqual(service.snapshot().models.map(model => model.id), ['anthropic/fast', 'openai/deep'])
   await assert.rejects(() => service.command({ type: 'configure', model: 'openai/hidden', thinking: null }), /catalog/)
   await assert.rejects(() => service.command({ type: 'configure', model: 'invented', thinking: null }), /catalog/)
   await assert.rejects(() => service.command({ type: 'configure', model: 'openai/deep', thinking: 'high' }), /not supported/)
   await service.command({ type: 'configure', model: 'anthropic/fast', thinking: 'high' })
+  const browserTool = agentTools.find(tool => tool.name === 'budget_terminal_browser_research')!
+  assert.equal(browserTool.description, catalog.find(entry => entry.operation === 'browserResearch')!.tool.description, 'Agent browser tool retains the shared catalog description')
+  for (const tool of [...catalog.map(entry => entry.tool), connectionTool]) assert(agentTools.some(entry => entry.name === tool.name), `${tool.name} must be available in Agents`)
+  assert(!agentTools.some(tool => /maintenance|openExternal|shell/.test(tool.name)))
+  await service.command({ type: 'send', text: 'Show AAPL and inspect the portfolio' })
+  assert.deepEqual(calls.slice(-2).map(call => call.method), ['thread/start', 'turn/start'], 'The first prompt starts the conversation, then the turn')
+  assert.equal(calls.at(-1)!.params.model, 'anthropic/fast')
+  assert.equal(calls.at(-1)!.params.effort, 'high')
   const start = calls.find(call => call.method === 'thread/start')!.params
   assert(start.baseInstructions.includes('```pie') && start.baseInstructions.includes('native pie charts'), 'Agent must know the native pie format')
   assert(start.baseInstructions.includes('```candlestick') && start.baseInstructions.includes('"symbol":"AAPL"')
@@ -142,13 +151,6 @@ try {
   assert(start.baseInstructions.includes('shared live Hyperliquid stream') && start.baseInstructions.includes('priceBasis')
     && start.baseInstructions.includes('rolling 24-hour basis') && start.baseInstructions.includes('never splice stock and perp candles'),
   'Agents must use the current Hyperliquid quote tool and preserve instrument, change-basis and history-source distinctions')
-  const browserTool = agentTools.find(tool => tool.name === 'budget_terminal_browser_research')!
-  assert.equal(browserTool.description, catalog.find(entry => entry.operation === 'browserResearch')!.tool.description, 'Agent browser tool retains the shared catalog description')
-  for (const tool of [...catalog.map(entry => entry.tool), connectionTool]) assert(agentTools.some(entry => entry.name === tool.name), `${tool.name} must be available in Agents`)
-  assert(!agentTools.some(tool => /maintenance|openExternal|shell/.test(tool.name)))
-  await service.command({ type: 'send', text: 'Show AAPL and inspect the portfolio' })
-  assert.equal(calls.at(-1)!.params.model, 'anthropic/fast')
-  assert.equal(calls.at(-1)!.params.effort, 'high')
   assert.equal(service.snapshot().activity, 'thinking', 'New runs begin thinking, not done')
   receiver({ method: 'item/started', params: { threadId: 'thread-1', item: { id: 'web-source-1', type: 'webSearch' } } })
   receiver({ method: 'item/started', params: { threadId: 'thread-1', item: { id: 'web-source-1', type: 'webSearch' } } })
@@ -278,13 +280,7 @@ try {
   await service.command({ type: 'connect' })
   await service.command({ type: 'configure', model: 'anthropic/fast', thinking: 'high' })
   const connectionCounts = { starts, closes, accounts: calls.filter(call => call.method === 'account/read').length }
-  threadError = true
-  const previousMessages = service.snapshot().messages
-  await service.command({ type: 'newChat' })
-  assert(service.snapshot().connected)
-  assert(service.snapshot().error.includes('thread creation failed'))
-  assert.deepEqual(service.snapshot().messages, previousMessages, 'Failed new thread retains the old conversation')
-  threadError = false
+  const threadStarts = calls.filter(call => call.method === 'thread/start').length
   nextThreadId = 'thread-new'
   await service.command({ type: 'newChat' })
   assert.equal(service.snapshot().messages.length, 0)
@@ -293,24 +289,26 @@ try {
   assert.equal(service.snapshot().model, 'anthropic/fast')
   assert.equal(service.snapshot().thinking, 'high')
   assert.deepEqual({ starts, closes, accounts: calls.filter(call => call.method === 'account/read').length }, connectionCounts, 'New chat reuses the connected CLI transport')
-  assert.equal(calls.at(-1)!.method, 'thread/start')
-  assert.equal(calls.at(-1)!.params.model, 'anthropic/fast', 'New threads keep the selected model')
-  assert(calls.at(-1)!.params.dynamicTools.some((tool: any) => tool.name === 'terminal_pages'))
+  assert.equal(calls.filter(call => call.method === 'thread/start').length, threadStarts, 'New chat starts no conversation until the next prompt')
   receiver({ method: 'item/agentMessage/delta', params: { threadId: 'thread-1', itemId: 'late', delta: 'Old response' } })
   assert.equal(service.snapshot().messages.length, 0, 'Late output from the old conversation must be ignored')
   await service.command({ type: 'send', text: 'Fresh conversation' })
+  const freshStart = calls.findLast(call => call.method === 'thread/start')!
+  assert.equal(freshStart.params.model, 'anthropic/fast', 'New conversations keep the selected model')
+  assert(freshStart.params.dynamicTools.some((tool: any) => tool.name === 'terminal_pages'))
   assert.equal(calls.at(-1)!.params.threadId, 'thread-new')
   receiver({ method: 'turn/completed', params: { threadId: 'thread-new', turn: { status: 'completed' } } })
+  await service.command({ type: 'newChat' })
   let releaseThread!: () => void
   threadGate = new Promise(resolve => { releaseThread = resolve })
-  const resetting = service.command({ type: 'newChat' })
-  await Promise.resolve()
+  const starting = service.command({ type: 'send', text: 'Starts a conversation' })
+  for (let index = 0; index < 5; index++) await Promise.resolve()
   assert.equal(calls.at(-1)!.method, 'thread/start')
   assert(service.snapshot().busy)
   await service.command({ type: 'stop' })
   releaseThread()
-  await resetting
-  assert.equal(service.snapshot().connected, false, 'Stop during thread creation must not revive the connection')
+  await starting.catch(() => {})
+  assert.equal(service.snapshot().connected, false, 'Stop while a conversation starts must not revive the connection')
   threadGate = null
   nextThreadId = 'thread-1'
   service.close()
@@ -429,7 +427,7 @@ try {
     console.log('PASS: image validation and transport, reviewed portfolio/option writes, on-disk verification, omitted fields, stale-write protection and autonomous write rejection')
   } finally { imports.close() }
   calls = []; writes = []
-  console.log('PASS: connected New chat, model preservation, thread isolation, failed thread rollback, Stop during reset, full MCP catalog, validated edits, screenshot image results, failed envelopes, read-only autonomy, navigation, streaming, cancellation and reconnect')
+  console.log('PASS: connected New chat, conversations that start with the first prompt, model preservation, thread isolation, Stop while a conversation starts, full MCP catalog, validated edits, screenshot image results, failed envelopes, read-only autonomy, navigation, streaming, cancellation and reconnect')
 
   if (process.argv.includes('--live')) {
     const clientFactory = await liveCli()
@@ -585,13 +583,14 @@ try {
     }, clientFactory: receive => { receiver = receive; return client } })
   try {
     await remoteAgent.command({ type: 'connect' })
+    await remoteAgent.command({ type: 'send', text: 'send me a screenshot of global page' })
+    assert.deepEqual(calls.slice(-2).map(call => call.method), ['thread/start', 'turn/start'], 'Telegram research starts its conversation with the first question')
     const remoteStart = calls.findLast(call => call.method === 'thread/start')!.params
     const tools = remoteStart.dynamicTools
     assert(remoteStart.baseInstructions.includes('native web search') && !remoteStart.baseInstructions.includes('To search for websites, use action search'), 'Telegram should use public web research rather than inaccessible shared Browser tools')
     assert(tools.length > 0 && tools.every((tool: { name: string }) => tool.name === 'terminal_pages' || catalog.some(entry => entry.tool.name === tool.name && entry.tool.annotations?.readOnlyHint)))
     assert(tools.some((tool: { name: string }) => tool.name === 'budget_terminal_screenshot'))
     assert(remoteStart.baseInstructions.includes('send me a screenshot of global page'))
-    await remoteAgent.command({ type: 'send', text: 'send me a screenshot of global page' })
     assert((await remoteAgent.callTool('terminal_pages', {}) as { id: string }[]).some(page => page.id === 'global'))
     const screenshotReceipt = await remoteAgent.callTool('budget_terminal_screenshot', { request: { page: 'global' } }) as { data: { delivery: unknown; screenshots: unknown[] } }
     assert.deepEqual(screenshotReceipt.data.delivery, { sent: true, photos: 1 })
