@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/desktop/resources/budget-terminal-fold.png" alt="Budget Terminal — Fold logo with code and candlesticks" width="100%">
+  <img src="docs/assets/budget-terminal-banner.png" alt="Budget Terminal logo: a terminal prompt followed by three rising candlesticks" width="100%">
 </p>
 
 <h1 align="center">Budget Terminal 2.0</h1>

@@ -3,7 +3,11 @@ const { resolve } = require('node:path')
 
 /** Never open Electron onto a partial or missing production build. */
 function verifyDesktopBuild(directory = resolve(__dirname, '../apps/desktop')) {
-  const required = ['out/main/main.js', 'out/main/quantWorker.js', 'out/main/cacheWorker.js', 'out/preload/preload.cjs']
+  const required = [
+    'out/main/main.js', 'out/main/quantWorker.js', 'out/main/cacheWorker.js', 'out/preload/preload.cjs',
+    'resources/budget-terminal-icon.ico', 'resources/budget-terminal-icon.png',
+    'out/renderer/budget-terminal-icon.png', 'out/renderer/budget-terminal-wordmark.png',
+  ]
   try {
     for (const entry of ['index.html', 'mobile.html']) {
       const htmlPath = `out/renderer/${entry}`

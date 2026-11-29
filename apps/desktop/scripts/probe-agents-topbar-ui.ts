@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url)
 const root = resolve(import.meta.dirname, '..')
 const directory = await mkdtemp(join(tmpdir(), 'budget-agents-topbar-'))
 try {
-  for (const file of ['budget-terminal-fold.png', 'budget-terminal-icon.png']) {
+  for (const file of ['budget-terminal-wordmark.png', 'budget-terminal-icon.png']) {
     await writeFile(join(directory, file), await readFile(join(root, 'resources', file)))
   }
   const bundle = await build({
@@ -72,7 +72,7 @@ try {
       window.runProbe = async () => {
         client.setQueryData(['agents'], envelope()); render(); await settle()
         await Promise.all([...document.querySelectorAll('.terminal-topbar img')].map(image => image.decode()))
-        check(document.querySelector('.terminal-brand img').naturalWidth > 0 && document.querySelector('.terminal-brand-icon').naturalWidth > 0, 'Fold wordmark and compact icon load successfully')
+        check(document.querySelector('.terminal-brand img').naturalWidth > 0 && document.querySelector('.terminal-brand-icon').naturalWidth > 0, 'Wordmark and compact icon load successfully')
         check(input() && !dialog() && reads === 0 && commands.length === 0, 'Warmed top bar starts closed without connection, inference or reload')
         check(activity().textContent === 'Ready', 'Saved assistant text must not be mistaken for a newly completed run')
         state.telegram = { configured: true, enabled: true, receive: true, connected: false, bot: 'fixture_bot', chatId: '123', error: 'Telegram request could not complete.' }
@@ -199,8 +199,8 @@ try {
           check(document.documentElement.scrollWidth <= innerWidth, 'Top bar must not overflow viewport')
           const fullBrand = document.querySelector('.terminal-brand')
           const compactBrand = document.querySelector('.terminal-brand-icon')
-          check((getComputedStyle(fullBrand).display !== 'none') === (innerWidth > 1100), 'Fold wordmark follows the compact breakpoint')
-          check((getComputedStyle(compactBrand).display !== 'none') === (innerWidth <= 1100), 'Compact Fold mark remains visible on narrow windows')
+          check((getComputedStyle(fullBrand).display !== 'none') === (innerWidth > 1100), 'Wordmark follows the compact breakpoint')
+          check((getComputedStyle(compactBrand).display !== 'none') === (innerWidth <= 1100), 'Compact mark remains visible on narrow windows')
           check(input().getBoundingClientRect().width > 60, 'Keep top-bar chat input usable')
           check(box.left >= 0 && box.right <= innerWidth && box.top >= topbar.bottom && box.bottom <= innerHeight, 'Dropdown stays below title bar and inside viewport')
           check(composer.bottom <= box.bottom && composer.height > 60, 'Full composer remains inside dropdown')

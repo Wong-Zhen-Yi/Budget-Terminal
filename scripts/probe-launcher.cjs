@@ -371,7 +371,11 @@ const buildDirectory = mkdtempSync(join(tmpdir(), 'budget-launcher-build-'))
 try {
   const directory = join(buildDirectory, 'desktop with spaces # %')
   assert.throws(() => verifyDesktopBuild(directory), /desktop build is incomplete/)
-  for (const file of ['out/main/main.js', 'out/main/quantWorker.js', 'out/main/cacheWorker.js', 'out/preload/preload.cjs', 'out/renderer/assets/entry.js', 'out/renderer/assets/theme.css']) {
+  for (const file of [
+    'out/main/main.js', 'out/main/quantWorker.js', 'out/main/cacheWorker.js', 'out/preload/preload.cjs',
+    'resources/budget-terminal-icon.ico', 'resources/budget-terminal-icon.png',
+    'out/renderer/budget-terminal-icon.png', 'out/renderer/assets/entry.js', 'out/renderer/assets/theme.css',
+  ]) {
     mkdirSync(resolve(directory, file, '..'), { recursive: true })
     writeFileSync(join(directory, file), 'fixture')
   }
@@ -379,6 +383,8 @@ try {
   writeFileSync(html, '<script src="./assets/entry.js"></script><link href="./assets/theme.css" rel="stylesheet">')
   assert.throws(() => verifyDesktopBuild(directory), /mobile\.html/)
   writeFileSync(join(directory, 'out/renderer/mobile.html'), '<script src="./assets/entry.js"></script>')
+  assert.throws(() => verifyDesktopBuild(directory), /out[/\\]renderer[/\\]budget-terminal-wordmark\.png/)
+  writeFileSync(join(directory, 'out/renderer/budget-terminal-wordmark.png'), 'fixture')
   verifyDesktopBuild(directory)
   rmSync(join(directory, 'out/renderer/assets/entry.js'))
   assert.throws(() => verifyDesktopBuild(directory), /desktop build is incomplete/)

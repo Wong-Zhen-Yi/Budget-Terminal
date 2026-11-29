@@ -22,6 +22,7 @@
 # The shared build stops agents refetching the same tool: oversized results list their collections and fields, and Claude Code accepts the full result budget.
 # The shared build starts each agent conversation and its Budget Terminal MCP session only when a prompt is sent, so connecting and New chat use no tokens.
 # Repository guidelines clarify startup verification and temporary Electron profiles.
+# The shared launcher checks that the new Budget Terminal icons and wordmark are present before opening.
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 launcher="$here/../../scripts/launch-posix.sh"
 

@@ -92,9 +92,9 @@ flag. Validate visible changes in the app as well as with TypeScript.
   platform icons remain in `apps/desktop/resources`.
 - Keep curated design references, prompts and prototype renderers in
   [`design-concepts`](design-prototypes/README.md#concepts-and-branding) and
-  [`design-prototypes`](design-prototypes/README.md). Branding source images live
+  [`design-prototypes`](design-prototypes/README.md). Branding SVG masters live
   in `docs/design-concepts/branding`; `node scripts/export-branding.cjs` exports
-  the approved icon to the application resources.
+  the app icon, Windows ICO, title-bar wordmark and README banner from them.
 - Use the ignored root `output/` directory for local screenshots and experiments.
   Keep generated bundles in the ignored `apps/desktop/out/` directory.
 - Leave local profiles, saved records, credentials and dependency directories in

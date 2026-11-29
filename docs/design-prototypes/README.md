@@ -21,7 +21,7 @@ Illustrative figures in prototypes are sample data. Runtime assets live in
 | Area | References |
 | --- | --- |
 | [AVGO](../design-concepts/avgo/README.md) | Terminal overview and business workbench concepts. |
-| [Branding](../design-concepts/branding/README.md) | Selected Fold identity, icon source and earlier logo concepts with prompts. |
+| [Branding](../design-concepts/branding/README.md) | Selected Prompt Candle identity (SVG masters) and earlier logo concepts with prompts. |
 | [PLTR](../design-concepts/pltr-round-2/preview.html) | Terminal, ledger and atlas concepts with a local preview and renderer. |
 | [Semiconductors](../design-concepts/semiconductors/README.md) | Overview, company workbench and supply-chain concepts. |
 

@@ -61,7 +61,7 @@ export function TabBar({
   return (
     <div className={`terminal-topbar drag-region flex shrink-0 items-center gap-2 border-b border-border bg-surface ${isMac ? 'h-[52px] rounded-t-xl pr-3 pl-[86px]' : 'h-12 pr-0 pl-2'}`}>
       <span className="terminal-brand shrink-0" title="Budget Terminal">
-        <img src="./budget-terminal-fold.png" alt="Budget Terminal" width="2048" height="745" draggable={false} />
+        <img src="./budget-terminal-wordmark.png" alt="Budget Terminal" width="960" height="161" draggable={false} />
       </span>
       <img className="terminal-brand-icon" src="./budget-terminal-icon.png" alt="Budget Terminal" width="36" height="36" draggable={false} />
       {demo && <span className="shrink-0 whitespace-nowrap text-2xs text-warn">Demo data</span>}

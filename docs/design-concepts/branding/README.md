@@ -1,23 +1,37 @@
 # Budget Terminal logo
 
-**Fold is the selected Budget Terminal identity.** Its blue origami bird incorporates code brackets, code lines and three candlesticks, paired with an ivory serif wordmark.
+**Prompt Candle is the selected Budget Terminal identity.** A blue terminal prompt (`>`) is followed by three rising candlesticks. The last candle is drawn as a solid green block, so it reads as the cursor: the newest bar is where you type. The wordmark sets `budget` in primary text and `terminal` in the blue accent, in Cascadia Mono SemiBold.
 
-The active files live in [`apps/desktop/resources`](../../../apps/desktop/resources): `budget-terminal-fold.png` is the horizontal logo, `budget-terminal-icon.png` is the square 512px app icon, and `budget-terminal-icon.ico` contains Windows icons at 16, 24, 32, 48, 64, 128 and 256px. The title bar, favicon, Electron window, macOS dock, Windows Start Menu registration, Linux launcher installer and repository README use these assets. Windows Start Menu registration updates when the app next opens; existing Linux menu entries update with `npm run setup:linux`.
+Every colour comes from the locked palette in `apps/desktop/src/styles/theme.css`:
 
-The original selected concept is preserved in `budget-terminal-option-7-fold.png`. Its prompt is recorded in [the second concept set](venture-logo-directions-2.md). The square icon was adapted from that reference using the built-in image generation tool; its source is `budget-terminal-fold-icon-source.png`, and its edit prompt is in [Fold icon production](fold-icon-production.md). Regenerate the platform encodings with `node scripts/export-branding.cjs` from the repository root.
+| Element | Token | Value |
+| --- | --- | --- |
+| Icon tile / border | `--color-surface` / `--color-border` | `#0d1420` / `#1e2b3f` |
+| Prompt and `terminal` | `--color-accent-hover` | `#3b82e8` |
+| First candle | `--color-text-muted` | `#7d8ea6` |
+| Second candle and `budget` | `--color-text` | `#d5dee9` |
+| Cursor candle | `--color-up` | `#26c281` |
+| Banner background | `--color-bg` | `#080b12` |
 
-`budget-terminal-logo.png` and the other numbered options are earlier concepts retained for reference.
+## Files
 
-Generated using the built-in image generation tool. This is a raster PNG, not a vector master. Keep its aspect ratio when resizing.
+The vector masters live in this folder:
 
-## Initial concept generation prompt (archived)
+- `budget-terminal-mark.svg` is the square app icon on a rounded tile, on a 512 grid.
+- `budget-terminal-wordmark.svg` is the tight horizontal lockup on a transparent background, used in the title bar.
+- `budget-terminal-banner.svg` is the same lockup padded on the navy background, so the README banner reads on light and dark pages.
 
-```text
-Use case: logo-brand
-Create one finished clean professional logo for "BUDGET TERMINAL", a desktop financial market research application.
-Wide horizontal logo on an absolutely uniform solid very dark navy background #080b12.
-Left: a simple original geometric cobalt-blue B-shaped symbol integrated with a terminal prompt chevron and a small emerald green vertical cursor. Bold, clever, compact, very few shapes, balanced negative space.
-Right: exact text "BUDGET" over "TERMINAL", two tightly arranged lines, bold technical geometric sans-serif typography with precisely straight edges. BUDGET in pale silver #d5dee9, TERMINAL in cobalt blue #2f6fd0. Emerald accent #26c281 only for cursor.
-Clean flat vector artwork aesthetic. All fills perfectly solid, all edges smooth and crisp. Generous canvas padding. Strong readable silhouette. Logo fills central 80 percent of width.
-Absolutely no distressed texture, no scratches, no grain, no grunge, no roughness, no speckles, no paint, no gradients, no lighting, no bevels, no 3D, no shadows, no decorative elements, no extra text, no watermark, no mockup. One logo lockup only.
-```
+The wordmark glyphs are outlined paths from Cascadia Mono (SIL Open Font License), so the SVGs render the same without the font installed.
+
+Run `node scripts/export-branding.cjs` from the repository root to regenerate the raster files. The script renders each size directly from the SVG with Electron's Chromium, so the small icon sizes stay sharp:
+
+- `apps/desktop/resources/budget-terminal-icon.png`: 512px app icon (window, macOS dock, Linux launcher, favicon, phone home screen)
+- `apps/desktop/resources/budget-terminal-icon.ico`: Windows icon with 16, 24, 32, 48, 64, 128 and 256px frames (window, Start Menu, notifications)
+- `apps/desktop/resources/budget-terminal-wordmark.png`: title-bar wordmark
+- `docs/assets/budget-terminal-banner.png`: repository README banner
+
+Windows Start Menu registration updates the next time the app opens. Existing Linux menu entries update with `npm run setup:linux`.
+
+## Earlier concepts
+
+The Fold bird (`budget-terminal-option-7-fold.png`), `budget-terminal-logo.png` and the other numbered options are retired concepts, kept for reference. Their image-generation prompts are in [logo options](logo-options.md), [code candles](logo-options-code-candles.md) and the two [venture direction](venture-logo-directions.md) [sets](venture-logo-directions-2.md).
