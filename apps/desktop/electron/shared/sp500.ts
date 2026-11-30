@@ -1,6 +1,7 @@
 import type { BackgroundRequest } from './contract.js'
 
-export const SP500_PARTS = ['constituents', 'market', 'history', 'holdings', 'valuation', 'incorporation'] as const
+export const SP500_OVERVIEW_PARTS = ['constituents', 'market', 'history', 'holdings', 'valuation'] as const
+export const SP500_PARTS = [...SP500_OVERVIEW_PARTS, 'incorporation'] as const
 export type Sp500Part = typeof SP500_PARTS[number]
 export type Sp500Window = '1M' | '3M' | 'YTD' | '1Y' | '5Y'
 export interface Sp500Request extends BackgroundRequest { part: Sp500Part; force?: boolean }

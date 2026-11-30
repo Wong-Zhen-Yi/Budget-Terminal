@@ -1393,6 +1393,7 @@ export const TABS: ReadonlyArray<{ id: string; label: string; implemented: boole
   { id: 'projections', label: 'Projections', implemented: true },
   { id: 'etf', label: 'ETF', implemented: true },
   { id: 'sp500', label: 'S&P500', implemented: true },
+  { id: 'sp500-map', label: 'Incorporation Map', implemented: true },
   { id: 'forex', label: 'Forex', implemented: true },
   { id: 'crypto', label: 'Crypto', implemented: true },
   { id: FOCUS_DASHBOARD_TAB_ID, label: 'Focus Dashboard', implemented: true },

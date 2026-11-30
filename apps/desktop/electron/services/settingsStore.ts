@@ -120,6 +120,11 @@ function normalize(settings: StoredSettings): StoredSettings {
   // so an existing install sees it where the default order puts it.
   for (const id of KNOWN_TABS) {
     if (order.includes(id)) continue
+    const sp500Position = order.indexOf('sp500')
+    if (id === 'sp500-map' && sp500Position >= 0) {
+      order.splice(sp500Position + 1, 0, id)
+      continue
+    }
     const position = KNOWN_TABS.indexOf(id)
     const insertAt = order.findIndex((existing) => KNOWN_TABS.indexOf(existing) > position)
     if (insertAt < 0) order.push(id)

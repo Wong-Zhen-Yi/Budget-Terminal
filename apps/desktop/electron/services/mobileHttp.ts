@@ -26,7 +26,7 @@ const updatingPage = '<!doctype html><html lang="en"><head><meta charset="UTF-8"
   '<body style="margin:0;padding:24px;background:#080b12;color:#d5dee9;font:16px system-ui,sans-serif">' +
   '<p>Budget Terminal is updating. This page will reload by itself.</p></body></html>'
 const policy = [
-  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/",
   "connect-src 'self'", "worker-src 'self' blob:", "frame-src https://www.youtube-nocookie.com",
   "frame-ancestors 'none'", "base-uri 'none'", "object-src 'none'", "form-action 'none'",
 ].join('; ')

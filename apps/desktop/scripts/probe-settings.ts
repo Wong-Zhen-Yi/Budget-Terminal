@@ -86,6 +86,11 @@ async function main(): Promise<void> {
   check('AMZN migration preserves existing page order', amznMigration.tabOrder.filter(id => id !== 'amzn').join(',') === beforeAmzn.join(','))
   check('AMZN migration adds the new page', amznMigration.tabOrder.includes('amzn'))
   check('AMZN migration preserves navigation and privacy preferences', amznMigration.hiddenTabs.join(',') === 'stocks' && amznMigration.favoriteTabs.join(',') === 'charts' && amznMigration.obscuredTabs.join(',') === 'personal-finance')
+  const beforeMap = defaults.tabOrder.filter(id => id !== 'sp500-map').reverse()
+  const mapMigration = (await replaceSettings({ ...defaults, tabOrder: beforeMap })).tabOrder
+  check('Incorporation Map is inserted immediately after S&P500 in customized orders',
+    mapMigration.indexOf('sp500-map') === mapMigration.indexOf('sp500') + 1 &&
+    mapMigration.filter(id => id !== 'sp500-map').join(',') === beforeMap.join(','))
   await replaceSettings(defaults)
   const { WORKSPACES } = await import('../electron/shared/navigation.js')
   const grouped = WORKSPACES.flatMap((workspace) => workspace.pages)

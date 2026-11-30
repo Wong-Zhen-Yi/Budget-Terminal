@@ -329,6 +329,7 @@
               "projections",
               "etf",
               "sp500",
+              "sp500-map",
               "forex",
               "crypto",
               "focus-dashboard",

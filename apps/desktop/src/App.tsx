@@ -6,6 +6,7 @@ import { BrowserPage } from '@/pages/BrowserPage'
 import { AgentsPage } from '@/pages/AgentsPage'
 import { useAgents, useAgentCommand } from '@/api/agentsQueries'
 import { Sp500Page } from '@/pages/Sp500Page'
+import { Sp500MapPage } from '@/pages/Sp500MapPage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { FOCUS_DASHBOARD_TAB_ID, SETTINGS_TAB_ID, TABS, VALUE_MASKED_TABS } from '@shared/contract'
@@ -711,6 +712,8 @@ function renderPage({
       <PltrPage onStatusChange={onStatusChange} onNavigate={onNavigate} />
     ) : tabId === 'sp500' ? (
       <Sp500Page onStatusChange={onStatusChange} />
+    ) : tabId === 'sp500-map' ? (
+      <Sp500MapPage onStatusChange={onStatusChange} />
     ) : tabId === 'gold' ? (
       <GoldPage onStatusChange={onStatusChange} />
     ) : tabId === 'oil' ? (

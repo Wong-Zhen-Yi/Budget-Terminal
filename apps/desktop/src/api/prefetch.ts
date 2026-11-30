@@ -1113,7 +1113,7 @@ export function buildTasks(
 
   for (const part of SP500_PARTS) {
     tasks.push({
-      tab: 'sp500', label: `S&P500 ${part}`,
+      tab: part === 'incorporation' ? 'sp500-map' : 'sp500', label: `S&P500 ${part}`,
       run: (client, backgroundOrder, onSnapshot) => warmStartupQuery(client, {
         queryKey: ['sp500', part],
         queryFn: () => api.sp500({ part, background: true, backgroundOrder }),

@@ -27,7 +27,7 @@ export const FOCUS_WORKSPACE = {
 /** Stable workspace membership for navigation. */
 export const WORKSPACES = [
   { id: 'overview', label: 'Overview', pages: ['dashboard', 'dashboard-2', 'dashboard-lite', 'pre-market', 'news', 'news-lite', 'calendar', 'youtube', 'dictionary'] },
-  { id: 'markets', label: 'Markets', pages: ['heatmap', 'up-down', 'trading-volumes', 'beta', 'market-cap', 'price', 'etf', 'sp500', 'forex', 'crypto', 'polymarket'] },
+  { id: 'markets', label: 'Markets', pages: ['heatmap', 'up-down', 'trading-volumes', 'beta', 'market-cap', 'price', 'etf', 'sp500', 'sp500-map', 'forex', 'crypto', 'polymarket'] },
   { id: 'research', label: 'Research', pages: ['browser', 'stocks', 'stock-discovery', 'fundamentals', 'scorecard', 'defeatbeta', 'valuation', 'institutions'] },
   FOCUS_WORKSPACE,
   { id: 'trading', label: 'Trading', pages: ['charts', 'options', 'technical-screen', 'quant', 'backtest'] },

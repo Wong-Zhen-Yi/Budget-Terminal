@@ -114,13 +114,23 @@ try {
     const verifyIncorporationMap = async startup => {
       check(startup.timings.some(task => task.label === 'S&P500 incorporation' && task.state === 'ready'),
         'Settings startup results must include the incorporation read')
-      const page = visiblePage('sp500')
       const beforeMap = calls.length
-      ;[...page.querySelectorAll('button')].find(button => button.textContent === 'Incorporation Map').click()
-      await wait()
-      check(page.querySelector('svg [aria-label="Delaware, 1 company"]'), 'The first map visit must show its prepared state counts')
+      await selectPage(TABS.find(tab => tab.id === 'sp500-map'))
+      const page = visiblePage('sp500-map')
+      check(page.querySelector('button[aria-label="Delaware, 1 company"]'), 'The first map visit must show its prepared state dots')
       check(page.querySelector('.sp-incorporation-list').textContent.includes('DELA · DELB'), 'Share classes must share one company row')
       check(!calls.slice(beforeMap).some(call => call.method === 'sp500' && call.request.part === 'incorporation'), 'First map visit must reuse startup data')
+      const nav = [...document.querySelectorAll('[aria-label="Workspace pages"] button')].map(button => button.textContent.trim())
+      check(nav.indexOf('S&P500') >= 0 && nav[nav.indexOf('S&P500') + 1] === 'Incorporation Map', 'Map tab must follow S&P500')
+      const zoom = () => page.querySelector('output[aria-label="Zoom level"]').textContent
+      const initialZoom = zoom()
+      page.querySelector('button[aria-label="Zoom in"]').click()
+      await paint()
+      check(zoom() !== initialZoom, 'Zoom in must change the map scale')
+      page.querySelector('button[aria-label="Delaware, 1 company"]').click()
+      await wait()
+      check(page.querySelectorAll('.sp-incorporation-list li').length === 1, 'Selecting a dot must filter the directory')
+      check(page.querySelector('[data-company="0000000001"]'), 'The map must show a dot for the issuer')
     }
     const book = { id: 'main', name: 'Fixture', readOnly: false, tickers: ['AAPL'],
       holdings: { AAPL: { ticker: 'AAPL', shares: 1, avgPrice: 50, includeInWeight: true } },
@@ -471,7 +481,6 @@ try {
         }
         if (sp500Only) {
           check(!visiblePage('sp500'), 'Startup must begin on a different page')
-          await selectPage(TABS.find(tab => tab.id === 'sp500'))
           await verifyIncorporationMap(startup)
           await selectPage(TABS.find(tab => tab.id === 'settings'))
           const settingsPage = visiblePage('settings')
@@ -679,7 +688,7 @@ try {
             (call.request?.background && call.request.backgroundOrder >= TABS.filter(tab => tab.implemented).length)
           const initial = calls.slice(before).filter(call => !maintenance(call) && !['startupPriority', 'mcpStatus', 'apiUsage', 'appMetrics', 'mutateSettings', 'browserViewport', 'notificationsStatus'].includes(call.method))
           check(initial.length === 0, 'First-visit request on ' + scenario + '/' + tab.id + ': ' + JSON.stringify(initial))
-          if (tab.id === 'sp500') await verifyIncorporationMap(startup)
+          if (tab.id === 'sp500-map') check(visiblePage(tab.id).querySelector('[data-company]'), 'The warmed incorporation dots must render on first visit')
           if (tab.id === 'news-lite') {
             check(visiblePage(tab.id).querySelector('.news-lite-story')?.textContent.includes('Synthetic readiness headline'),
               'News Lite must render its prepared headline on the first visit')

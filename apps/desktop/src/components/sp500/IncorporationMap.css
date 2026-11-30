@@ -1,10 +1,10 @@
-.sp500-page { container-type: inline-size; }
+.sp-incorporation-page { container-type: inline-size; }
 
 .sp-incorporation {
   display: grid;
   flex: 1;
   min-height: 0;
-  grid-template-columns: minmax(0, 1fr) minmax(275px, 31%);
+  grid-template-columns: minmax(0, 1fr) minmax(255px, 27%);
   grid-template-rows: minmax(0, 1fr);
   gap: 8px;
 }
@@ -24,85 +24,98 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 10px 12px;
 }
-
-.sp-incorporation h2 { font-size: 15px; font-weight: 600; }
-.sp-incorporation-heading p { margin-top: 4px; color: var(--color-text-muted); font-size: 12px; }
-
-.sp-incorporation-delaware {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  padding: 6px 10px;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-surface-raised);
-  text-align: left;
-  font-size: 12px;
-  cursor: pointer;
-}
-.sp-incorporation-delaware > .num { font-size: 24px; font-weight: 600; }
-.sp-incorporation-delaware small { color: var(--color-text-muted); font-size: 10px; }
-.sp-incorporation-delaware:hover,
-.sp-incorporation-delaware[aria-pressed="true"] { border-color: var(--color-accent); }
+.sp-incorporation h1 { font-size: 16px; font-weight: 600; }
+.sp-incorporation h2 { font-size: 14px; font-weight: 600; }
+.sp-incorporation-heading p { color: var(--color-text-muted); font-size: 12px; }
 
 .sp-incorporation-plot {
-  display: grid;
+  position: relative;
+  isolation: isolate;
   flex: 1;
   min-height: 0;
-  place-items: center;
-  padding: 0 10px;
+  border-block: 1px solid var(--color-border);
 }
-.sp-incorporation-plot svg { width: 100%; height: 100%; min-height: 0; }
+.sp-incorporation-leaflet { width: 100%; height: 100%; z-index: 0; background: var(--color-bg); }
+.sp-incorporation-tiles { filter: grayscale(1) invert(1) brightness(.7) sepia(.22) hue-rotate(170deg); }
 
-.sp-incorporation [data-density="0"] { --state-color: var(--color-surface-raised); }
-.sp-incorporation [data-density="1"] { --state-color: color-mix(in srgb, var(--color-accent-dim) 58%, var(--color-surface-raised)); }
-.sp-incorporation [data-density="2"] { --state-color: var(--color-accent-dim); }
-.sp-incorporation [data-density="3"] { --state-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-accent-dim)); }
-.sp-incorporation [data-density="4"] { --state-color: var(--color-accent-hover); }
-
-.sp-incorporation-state { cursor: pointer; }
-.sp-incorporation-state path {
-  fill: var(--state-color);
-  stroke: var(--color-border-strong);
-  stroke-width: 1.3;
+.sp-map-zoom, .sp-map-regions {
+  position: absolute;
+  z-index: 500;
+  display: flex;
+  gap: 4px;
 }
-.sp-incorporation-state:hover path,
-.sp-incorporation-state:focus-visible path,
-.sp-incorporation-state[aria-pressed="true"] path {
-  fill: var(--color-accent);
-  stroke: var(--color-text);
-  stroke-width: 2.4;
+.sp-map-zoom { top: 10px; right: 10px; align-items: center; }
+.sp-map-regions { bottom: 10px; left: 10px; }
+.sp-map-zoom button { min-width: 32px; font-size: 17px; }
+.sp-map-zoom output {
+  min-width: 38px;
+  padding: 5px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: center;
+  font: 11px var(--font-mono);
 }
-.sp-incorporation-state text {
-  fill: var(--color-text);
-  font-size: 15px;
-  font-weight: 600;
-  text-anchor: middle;
-  dominant-baseline: central;
-  pointer-events: none;
+.sp-map-marker { pointer-events: none; }
+.sp-map-location {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  border: 1px solid var(--color-accent-dim);
+  border-radius: 50%;
+  color: var(--color-text);
+  pointer-events: auto;
+  cursor: pointer;
 }
-.sp-incorporation-state[data-density="0"] text { fill: var(--color-text-muted); }
-.sp-incorporation-callout line { stroke: var(--state-color); stroke-width: 2; }
-.sp-incorporation-callout rect { fill: var(--state-color); stroke: var(--color-border-strong); }
-.sp-incorporation-state[aria-pressed="true"] .sp-incorporation-callout rect,
-.sp-incorporation-state:focus-visible .sp-incorporation-callout rect { stroke: var(--color-text); }
+.sp-map-location:hover, .sp-map-location[aria-pressed="true"] { border-color: var(--color-accent-hover); }
+.sp-map-marker:focus-within, .sp-map-marker:hover { z-index: 10000 !important; }
+.sp-map-dot-cloud {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+.sp-map-dot-cloud > span {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--color-accent-hover);
+}
+.sp-map-dot-cloud > span[data-highlighted="true"] {
+  z-index: 1;
+  outline: 2px solid var(--color-text);
+  background: var(--color-text);
+}
+.sp-map-location-label {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 1px 4px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  white-space: nowrap;
+  font: 10px var(--font-mono);
+}
 
 .sp-incorporation-map-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 5px 12px;
-  padding: 10px 16px;
+  display: grid;
+  gap: 3px;
+  padding: 7px 12px;
   color: var(--color-text-muted);
   font-size: 11px;
 }
-.sp-incorporation-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; }
-.sp-incorporation-legend > span { display: inline-flex; align-items: center; gap: 4px; }
-.sp-incorporation-legend i { width: 11px; height: 11px; border: 1px solid var(--color-border-strong); background: var(--state-color); }
-.sp-incorporation-source a { color: var(--color-text); text-decoration: underline; }
+.sp-incorporation-map-footer i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 1px 0;
+  border-radius: 50%;
+  background: var(--color-accent-hover);
+}
+.sp-incorporation-source a { text-decoration: underline; }
 
 .sp-incorporation-directory > header {
   display: grid;
@@ -110,12 +123,9 @@
   padding: 12px;
   border-bottom: 1px solid var(--color-border);
 }
-.sp-incorporation-directory-title,
-.sp-incorporation-directory-filters { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.sp-incorporation-directory-title > span,
-.sp-incorporation-directory-filters > span { color: var(--color-text-muted); font-size: 11px; }
-.sp-incorporation-directory-filters { flex-wrap: wrap; justify-content: flex-start; }
-.sp-incorporation-directory-filters > span { margin-left: auto; }
+.sp-incorporation-directory-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.sp-incorporation-directory-title > span, .sp-incorporation-directory label > span { color: var(--color-text-muted); font-size: 11px; }
+.sp-incorporation-directory label { display: grid; gap: 3px; }
 
 .sp-incorporation-directory select,
 .sp-incorporation-directory input {
@@ -133,21 +143,26 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border-bottom: 1px solid var(--color-border);
   font-size: 12px;
 }
+.sp-incorporation-list li[data-selected="true"] { background: var(--color-accent-dim); }
 .sp-incorporation-list li > div { display: grid; gap: 3px; min-width: 0; }
-.sp-incorporation-list strong { font-weight: 600; }
+.sp-incorporation-list button, .sp-incorporation-list strong { font-weight: 600; text-align: left; }
+.sp-incorporation-list button { cursor: pointer; }
+.sp-incorporation-list button:hover, .sp-incorporation-list a:hover { text-decoration: underline; }
 .sp-incorporation-list span, .sp-incorporation-list p { color: var(--color-text-muted); font-size: 11px; }
 .sp-incorporation-list a { color: var(--color-text-muted); font-size: 11px; text-align: right; }
-.sp-incorporation-list a:hover, .sp-incorporation-list a:focus-visible { color: var(--color-text); text-decoration: underline; }
 .sp-incorporation-list p { padding: 12px; }
 
-@container (max-width: 760px) {
+.sp-incorporation :is(button, a, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: -2px;
+}
+
+@container (max-width: 690px) {
   .sp-incorporation { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; flex: none; }
-  .sp-incorporation-plot svg { height: auto; aspect-ratio: 1036 / 620; }
+  .sp-incorporation-plot { height: clamp(250px, 54vh, 460px); flex: none; }
   .sp-incorporation-list { height: 22rem; flex: none; }
-  .sp-incorporation-heading { padding: 9px 10px; }
-  .sp-incorporation-map-footer { padding: 8px 10px; }
 }
