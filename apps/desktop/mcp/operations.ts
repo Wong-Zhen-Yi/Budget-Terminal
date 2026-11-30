@@ -66,7 +66,7 @@ export const operations = {
   forexQuotes: 'Get foreign-exchange quotes.',
   forexHistory: 'Get historical foreign-exchange prices.',
   forexNews: 'Get foreign-exchange news for a pair.',
-  sp500: 'Get S&P 500 index research.',
+  sp500: 'Get S&P 500 index research. Use request.part "incorporation" for legal incorporation jurisdictions from SEC filings. The directory groups share classes by CIK, includes jurisdictions outside the state map, and leaves unverified jurisdictions null. Preserve the baseline and membership dates and inspect coverage warnings.',
   sp500Breadth: 'Get S&P 500 market breadth.',
   gold: 'Get gold market research. Market quote asOf fields carry the provider observation time when available.',
   oil: 'Get oil market research. Market quote asOf fields carry the provider observation time when available.',

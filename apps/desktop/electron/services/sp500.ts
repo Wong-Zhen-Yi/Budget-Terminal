@@ -7,6 +7,7 @@ import { captureSources, observeSource } from './sourceHealth.js'
 import { getEtfHoldings } from './etf/holdings.js'
 import { textOf } from './etf/html.js'
 import { loadConstituents, CONSTITUENTS_URL } from './sp500Constituents.js'
+import { INCORPORATION_SOURCE, loadSp500Incorporation } from './sp500Incorporation.js'
 import { paced, yahoo } from './yahoo/client.js'
 import { getYahooSeries } from './yahoo/series.js'
 
@@ -78,7 +79,7 @@ export function parseSp500Valuation(html: string): Sp500Value[] {
 export async function getSp500(request: Sp500Request): Promise<Envelope<Sp500Data>> {
   const { part, force = false } = request
   const data: Sp500Data = { asOf: '', source: '', warnings: [] }
-  const sources = { constituents: CONSTITUENTS_URL, market: 'Yahoo Finance', history: 'Yahoo Finance', holdings: SPY_URL, valuation: SPY_URL }
+  const sources = { constituents: CONSTITUENTS_URL, market: 'Yahoo Finance', history: 'Yahoo Finance', holdings: SPY_URL, valuation: SPY_URL, incorporation: INCORPORATION_SOURCE }
   data.source = sources[part] ?? 'S&P500'
   try {
     if (part === 'constituents') {
@@ -86,6 +87,11 @@ export async function getSp500(request: Sp500Request): Promise<Envelope<Sp500Dat
       data.constituents = result.value.rows
       data.asOf = result.value.asOf
       if (result.stale) data.warnings.push('Wikipedia refresh failed; showing stale constituents.')
+    } else if (part === 'incorporation') {
+      const result = await loadSp500Incorporation(force)
+      data.incorporation = result.data
+      data.asOf = result.data.baselineAsOf
+      data.warnings.push(...result.warnings)
     } else if (part === 'holdings') {
       const { value: result, snapshot } = await captureSources(() => getEtfHoldings('SPY', force, false))
       if (snapshot) observeSource(snapshot)

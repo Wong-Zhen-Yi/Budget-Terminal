@@ -102,7 +102,7 @@ export function queryFreshness(queryKey: QueryKey): number {
   if (root === 'sp500') {
     const part = String(queryKey[1] ?? '')
     if (part === 'market') return FRESHNESS.sp500Market
-    if (part === 'constituents' || part === 'valuation') return FRESHNESS.sp500Reference
+    if (part === 'constituents' || part === 'valuation' || part === 'incorporation') return FRESHNESS.sp500Reference
     return FRESHNESS.sp500History
   }
   if (root === 'returns' || root === 'momentum' || root === 'analytics' || root === 'cardsPerformance') return FRESHNESS.chartDaily

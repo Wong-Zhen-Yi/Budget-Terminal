@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Envelope } from '@shared/contract'
-import { alignedComparison, diversification, movingAverage, riskStats, SP500_SECTORS, symbolKey, windowPoints,
+import { alignedComparison, diversification, movingAverage, riskStats, SP500_PARTS, SP500_SECTORS, symbolKey, windowPoints,
   type Sp500Constituent, type Sp500Data, type Sp500Window } from '@shared/sp500'
 import { api } from '@/api/client'
 import { useSp500 } from '@/api/sp500Queries'
@@ -9,6 +9,7 @@ import { LineChart } from '@/components/charts/LineChart'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { Panel } from '@/components/ui/Panel'
+import { IncorporationMap } from '@/components/sp500/IncorporationMap'
 
 const number = (value: number | null | undefined, suffix = '') => value == null || !Number.isFinite(value) ? '—' : `${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}${suffix}`
 const pct = (value: number | null | undefined) => number(value, '%')
@@ -43,7 +44,8 @@ function Breakdown({ rows }: { rows: ReturnType<typeof diversification>['sectors
 
 export function Sp500Page({ onStatusChange }: { onStatusChange: (panels: PanelStatus[], sourcePath: string) => void }) {
   const { queries, breadth, scan } = useSp500()
-  const [constituentsQ, marketQ, historyQ, holdingsQ, valuationQ] = queries
+  const [constituentsQ, marketQ, historyQ, holdingsQ, valuationQ, incorporationQ] = queries
+  const [view, setView] = useState<'overview' | 'incorporation'>('overview')
   const [window, setWindow] = useState<Sp500Window>('1Y')
   const [search, setSearch] = useState('')
   const [sector, setSector] = useState('')
@@ -73,10 +75,9 @@ export function Sp500Page({ onStatusChange }: { onStatusChange: (panels: PanelSt
   const busy = queries.some((query) => query.isFetching)
   const values = valuationQ.data?.data.valuation ?? []
   const forward = values.find((row) => row.label === 'Forward P/E (FY1)')
-  const labels = ['Constituents', 'Market', 'History', 'Holdings', 'Valuation']
   useEffect(() => {
-    onStatusChange(queries.map((query, i) => ({ label: `S&P500 ${labels[i]}`, envelope: query.data, error: query.error, enabled: query.isEnabled, loading: query.isFetching })), '')
-  }, [onStatusChange, constituentsQ.data, marketQ.data, historyQ.data, holdingsQ.data, valuationQ.data, busy])
+    onStatusChange(queries.map((query, i) => ({ label: `S&P500 ${SP500_PARTS[i]}`, envelope: query.data, error: query.error, enabled: query.isEnabled, loading: query.isFetching })), '')
+  }, [onStatusChange, constituentsQ.data, marketQ.data, historyQ.data, holdingsQ.data, valuationQ.data, incorporationQ.data, busy])
   const scanAction = async (action: 'start' | 'cancel') => {
     setScanBusy(true)
     try { await scan({ action, id: scanState?.id, force: action === 'start' && scanState?.state !== 'idle' }); setNotice('') }
@@ -93,7 +94,7 @@ export function Sp500Page({ onStatusChange }: { onStatusChange: (panels: PanelSt
       ...values.map((value) => `${value.label}: ${number(value.value, value.unit === 'percent' ? '%' : 'x')} · ${value.basis} · ${value.asOf || 'date unavailable'}`),
       ...mix.sectors.map((row) => `${row.label}: ${row.count} securities (${pct(row.countPct)}); matched SPY weight ${pct(row.weight)}`),
       `Breadth: ${scanState?.state ?? 'idle'}; completed ${scanState?.completedAt || 'not completed'}; ${JSON.stringify(result)}`,
-      ...queries.map((query, i) => `${labels[i]}: ${query.data?.data.source ?? 'unavailable'} · ${query.data?.data.asOf || 'date unavailable'} · ${query.data?.errors.map((error) => error.reason).join('; ') || query.error?.message || 'no reported errors'}`),
+      ...queries.map((query, i) => `${SP500_PARTS[i]}: ${query.data?.data.source ?? 'unavailable'} · ${query.data?.data.asOf || 'date unavailable'} · ${query.data?.errors.map((error) => error.reason).join('; ') || query.error?.message || 'no reported errors'}`),
     ].join('\n')
     try { await api.writeClipboard(snapshot); setNotice('S&P500 snapshot copied.') } catch (error) { setNotice(String(error)) }
   }
@@ -109,12 +110,18 @@ export function Sp500Page({ onStatusChange }: { onStatusChange: (panels: PanelSt
     { key: 'weight', header: 'SPY Weight', cell: (row) => pct(weights.get(symbolKey(row.symbol)) == null ? null : weights.get(symbolKey(row.symbol))! * 100),
       sortValue: (row) => weights.get(symbolKey(row.symbol)) ?? null, numeric: true, width: '100px' },
   ]
-  return <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-2 text-text">
-    <div className="flex shrink-0 flex-wrap items-center gap-2"><h1 className="text-sm font-semibold">S&P500 — Index dashboard</h1>
-      <span className="ml-auto text-2xs text-text-muted">{notice || 'Price returns · SPY weights are an index exposure proxy'}</span>
-
-      <Button onClick={() => void copy()}>Copy Snapshot</Button>
+  return <div className="sp500-page flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-2 text-text">
+    <div className="flex shrink-0 flex-wrap items-center gap-2"><h1 className="mr-2 text-sm font-semibold">S&P 500</h1>
+      <div className="flex gap-1" role="group" aria-label="S&P 500 views">
+        <Button variant="toggle" active={view === 'overview'} onClick={() => setView('overview')}>Overview</Button>
+        <Button variant="toggle" active={view === 'incorporation'} onClick={() => setView('incorporation')}>Incorporation Map</Button>
+      </div>
+      {view === 'overview' && <>
+        <span className="ml-auto text-2xs text-text-muted">{notice || 'Price returns · SPY weights are an index exposure proxy'}</span>
+        <Button onClick={() => void copy()}>Copy Snapshot</Button>
+      </>}
     </div>
+    {view === 'incorporation' ? <IncorporationMap data={incorporationQ.data?.data.incorporation} source={incorporationQ.data?.data.source} /> : <>
     <Source envelope={marketQ.data} loading={marketQ.isFetching} />
     <div className="grid shrink-0 grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
       <Metric label="S&P 500" value={number(quote?.price)} sub={`Daily ${pct(quote?.change)}`} />
@@ -196,5 +203,6 @@ export function Sp500Page({ onStatusChange }: { onStatusChange: (panels: PanelSt
       </div>
       <DataTable rows={filtered} columns={columns} rowKey={(row) => row.symbol} defaultSort={{ key: 'dateAdded', direction: 'desc' }} layout="fixed" minWidth="1355px" />
     </Panel>
+    </>}
   </div>
 }

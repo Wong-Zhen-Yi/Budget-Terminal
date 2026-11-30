@@ -1,4 +1,5 @@
 @echo off
+rem The shared build adds an S^&P 500 incorporation map using SEC filing jurisdictions.
 rem The shared build generates identical MCP schemas on Windows and Linux checkouts, and keeps this file in CRLF line endings.
 rem The shared build adds a Linux double-click launcher (launchers/linux) that installs a private Node.js runtime when none is found.
 rem The shared build serves the phone UI from the Vite dev server in development runs, with hot reload in the phone preview, and names the Vite version in development output.

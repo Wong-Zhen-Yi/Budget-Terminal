@@ -1,6 +1,6 @@
 import type { BackgroundRequest } from './contract.js'
 
-export const SP500_PARTS = ['constituents', 'market', 'history', 'holdings', 'valuation'] as const
+export const SP500_PARTS = ['constituents', 'market', 'history', 'holdings', 'valuation', 'incorporation'] as const
 export type Sp500Part = typeof SP500_PARTS[number]
 export type Sp500Window = '1M' | '3M' | 'YTD' | '1Y' | '5Y'
 export interface Sp500Request extends BackgroundRequest { part: Sp500Part; force?: boolean }
@@ -17,6 +17,22 @@ export interface Sp500Constituent {
 export interface Sp500Point { date: string; close: number }
 export interface Sp500Holding { symbol: string; name: string; weight: number | null; sector: string }
 export interface Sp500Value { label: string; value: number | null; unit: 'ratio' | 'percent'; asOf: string; basis: string; definition: string }
+export interface Sp500Jurisdiction {
+  name: string
+  state: string | null
+  sourceUrl: string
+}
+export interface Sp500IncorporatedCompany {
+  cik: string | null
+  name: string
+  symbols: string[]
+  jurisdiction: Sp500Jurisdiction | null
+}
+export interface Sp500Incorporation {
+  membershipAsOf: string
+  baselineAsOf: string
+  companies: Sp500IncorporatedCompany[]
+}
 export interface Sp500Data {
   asOf: string
   source: string
@@ -25,6 +41,7 @@ export interface Sp500Data {
   history?: Record<string, Sp500Point[]>
   holdings?: { rows: Sp500Holding[]; partial: boolean }
   valuation?: Sp500Value[]
+  incorporation?: Sp500Incorporation
   warnings: string[]
 }
 export interface BreadthResult {

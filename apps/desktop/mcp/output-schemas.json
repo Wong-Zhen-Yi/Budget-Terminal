@@ -25701,6 +25701,9 @@
               "$ref": "#/definitions/Sp500Value"
             }
           },
+          "incorporation": {
+            "$ref": "#/definitions/Sp500Incorporation"
+          },
           "warnings": {
             "type": "array",
             "items": {
@@ -25846,6 +25849,89 @@
           "asOf",
           "basis",
           "definition"
+        ],
+        "additionalProperties": false
+      },
+      "Sp500Incorporation": {
+        "type": "object",
+        "properties": {
+          "membershipAsOf": {
+            "type": "string"
+          },
+          "baselineAsOf": {
+            "type": "string"
+          },
+          "companies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/Sp500IncorporatedCompany"
+            }
+          }
+        },
+        "required": [
+          "membershipAsOf",
+          "baselineAsOf",
+          "companies"
+        ],
+        "additionalProperties": false
+      },
+      "Sp500IncorporatedCompany": {
+        "type": "object",
+        "properties": {
+          "cik": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "symbols": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "jurisdiction": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/Sp500Jurisdiction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "cik",
+          "name",
+          "symbols",
+          "jurisdiction"
+        ],
+        "additionalProperties": false
+      },
+      "Sp500Jurisdiction": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "sourceUrl"
         ],
         "additionalProperties": false
       },

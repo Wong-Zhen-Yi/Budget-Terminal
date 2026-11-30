@@ -16,6 +16,7 @@ import {
   sortSeries,
   subtractSeries,
 } from '../shared/fundamentalsPage.js'
+import { textOf } from './etf/html.js'
 
 const SEC_TICKERS_URL = 'https://www.sec.gov/files/company_tickers.json'
 const SEC_FACTS_URL = 'https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json'
@@ -541,6 +542,63 @@ function normalizeFilings(submissions: Record<string, unknown>, cik: string, lim
     })
   }
   return filings
+}
+
+export function secIncorporationTag(html: string): string {
+  const tag = /<ix:nonnumeric\b[^>]*\bname\s*=\s*["']dei:EntityIncorporationStateCountryCode["'][^>]*>([\s\S]*?)<\/ix:nonnumeric\s*>/i
+  return textOf(tag.exec(html)?.[1] ?? '')
+}
+
+async function readIncorporationCover(response: Response): Promise<string> {
+  const reader = response.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let tail = ''
+  let bytes = 0
+  try {
+    // Inline XBRL context definitions can be large and precede the cover.
+    while (bytes < 8 * 1024 * 1024) {
+      const { done, value } = await reader.read()
+      if (done) break
+      bytes += value.byteLength
+      const html = tail + decoder.decode(value, { stream: true })
+      const jurisdiction = secIncorporationTag(html)
+      if (jurisdiction) return jurisdiction
+      tail = html.slice(-8192)
+    }
+    return ''
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+}
+
+/** Prefer the issuer's filed cover page when EDGAR company metadata differs. */
+export async function fetchSecIncorporation(cik: string): Promise<{ name: string; sourceUrl: string } | null> {
+  if (!/^\d{10}$/.test(cik) || Number(cik) <= 0) throw new Error('Invalid SEC CIK.')
+  const sourceUrl = SEC_SUBMISSIONS_URL.replace('{cik}', cik)
+  const document = await requestJson(sourceUrl)
+  if (Number(document.cik) !== Number(cik)) throw new Error('SEC returned a different company.')
+  const code = String(document.stateOfIncorporation ?? '').trim().toUpperCase()
+  const description = String(document.stateOfIncorporationDescription ?? '').trim()
+  const reports = normalizeFilings(document, cik, 500)
+    .filter(report => ['10-Q', '10-K', '20-F', '40-F'].includes(report.form))
+    .filter(report => /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[\w.-]+\.htm[l]?$/i.test(report.documentUrl))
+    .slice(0, 2)
+  for (const report of reports) {
+    try {
+      const name = await requestSec(report.documentUrl, readIncorporationCover)
+      if (name && !/^(XX|N\/?A|unknown)$/i.test(name)) {
+        // SLB's cover says Curaçao but its hidden XBRL fact still uses the legacy Antilles code.
+        const jurisdiction = cik === '0000087347' && name === 'P8' ? 'Curaçao'
+          : name === code && description ? description : name
+        return { name: jurisdiction, sourceUrl: report.documentUrl }
+      }
+    } catch {
+      // The next periodic report or submissions metadata can provide a jurisdiction.
+    }
+  }
+  if (!/^[A-Z0-9]{2}$/.test(code) || code === 'XX') return null
+  return { name: description || code, sourceUrl }
 }
 
 /** Fixed-company dashboards can discover earnings filings without downloading companyfacts. */

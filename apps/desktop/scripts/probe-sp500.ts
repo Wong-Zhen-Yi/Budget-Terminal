@@ -2,11 +2,14 @@ import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseConstituents } from '../electron/services/sp500Constituents.js'
 import { completedPoints, getSp500, parseSp500Valuation, Sp500BreadthScanner } from '../electron/services/sp500.js'
+import { fetchSecIncorporation } from '../electron/services/secEdgar.js'
+import snapshot from '../electron/services/data/sp500-incorporation.json'
 import { addBreadth, alignedComparison, diversification, emptyBreadth, movingAverage, newestFirst, riskStats, windowPoints,
   type Sp500Constituent } from '../electron/shared/sp500.js'
 import { TtlCache, cache, TTL } from '../electron/services/cache.js'
 import type { EtfHoldingsResult } from '../electron/services/etf/holdings.js'
 import { withSourceEnvelope } from '../electron/services/sourceHealth.js'
+import { usStateName } from '../electron/shared/usStates.js'
 
 const fixture = `<table id='constituents'><tr>${['Symbol', 'Security', 'GICS Sector', 'GICS Sub-Industry', 'Headquarters Location', 'Date added', 'CIK', 'Founded'].map((x) => `<th>${x}</th>`).join('')}</tr>
 <tr><td>BRK.B</td><td>Berkshire &amp; Company<sup>[2]</sup></td><td>Financials</td><td>Insurance</td><td>Omaha</td><td>2010-02-16</td><td>0001067983</td><td>1839 (1955)</td></tr>
@@ -137,7 +140,64 @@ try {
   assert.equal((await getSp500({ part: 'constituents' })).data.constituents?.length, 3)
 } finally { globalThis.fetch = realFetch; Date.now = realNow }
 cache.clear()
-console.log('PASS: S&P500 parsing, dates, weights, risk, alignment, completed sessions, breadth coverage, cache, scan deduplication/cancellation/failure')
+
+assert.ok(snapshot.companies.length >= 490)
+assert.equal(new Set(snapshot.companies.map(company => company.cik)).size, snapshot.companies.length)
+const baselineSymbols = snapshot.companies.flatMap(company => company.symbols)
+assert.equal(new Set(baselineSymbols).size, baselineSymbols.length)
+assert.ok(snapshot.companies.every(({ jurisdiction }) => jurisdiction?.sourceUrl.startsWith('https://www.sec.gov/Archives/')))
+assert.ok(snapshot.companies.every(({ jurisdiction }) => !jurisdiction.state || usStateName(jurisdiction.state) === jurisdiction.name))
+assert.deepEqual(snapshot.companies.find(company => company.cik === '0001652044')?.symbols, ['GOOG', 'GOOGL'])
+assert.equal(snapshot.companies.find(company => company.symbols.includes('AMAT'))?.jurisdiction.state, 'DE')
+assert.equal(snapshot.companies.find(company => company.symbols.includes('AAPL'))?.jurisdiction.state, 'CA')
+assert.equal(snapshot.companies.find(company => company.symbols.includes('TSLA'))?.jurisdiction.state, 'TX')
+assert.equal(snapshot.companies.find(company => company.symbols.includes('SLB'))?.jurisdiction.state, null)
+try {
+  let secRequests = 0
+  const newMembers = [
+    ...rows.map(row => ({ ...row, cik: row.cik === '0001' ? '12345' : row.cik })),
+    { ...rows[0], cik: '', symbol: 'MISS' },
+  ]
+  cache.set('sp500:constituents', { rows: newMembers, asOf: '2026-11-30' }, 10_000)
+  globalThis.fetch = async (url) => {
+    secRequests++
+    if (String(url).includes('/submissions/')) return Response.json({
+      cik: '12345', stateOfIncorporation: 'DE', stateOfIncorporationDescription: 'DE',
+      addresses: { business: { stateOrCountry: 'NY' } },
+      filings: { recent: { form: ['10-Q'], accessionNumber: ['0000012345-26-000001'], primaryDocument: ['test.htm'] } },
+    })
+    assert.match(String(url), /edgar\/data\/12345\/000001234526000001\/test.htm$/)
+    return new Response('<ix:nonNumeric name="dei:EntityIncorporationStateCountryCode">Texas</ix:nonNumeric>')
+  }
+  const map = await getSp500({ part: 'incorporation' })
+  const companies = map.data.incorporation?.companies ?? []
+  assert.equal(companies.length, 3)
+  assert.deepEqual(companies.find(company => company.cik === '0000012345')?.symbols, ['AAA', 'AAB'])
+  assert.equal(companies.find(company => company.cik === '0000012345')?.jurisdiction?.state, 'TX')
+  assert.equal(companies.find(company => company.symbols[0] === 'MISS')?.jurisdiction, null)
+  assert.equal(map.meta.freshness, 'partial')
+  assert.equal(secRequests, 2, 'Only the new SEC CIK needs a lookup')
+  await getSp500({ part: 'incorporation' })
+  assert.equal(secRequests, 2, 'Repeated reads reuse the compact SEC jurisdiction cache')
+
+  cache.clear()
+  globalThis.fetch = async () => { throw new Error('Fixture offline') }
+  const fallback = await getSp500({ part: 'incorporation' })
+  assert.equal(fallback.data.incorporation?.companies.length, snapshot.companies.length)
+  assert.equal(fallback.meta.freshness, 'partial')
+  assert.ok(fallback.data.warnings.some(message => message.includes('bundled')))
+} finally { globalThis.fetch = realFetch; cache.clear() }
+console.log('PASS: S&P 500 parsing, risk, breadth, incorporation coverage, company deduplication, SEC filing precedence and cached/offline map reads')
+if (process.argv.includes('--live-incorporation')) {
+  const issuer = await fetchSecIncorporation('0000006951')
+  assert.ok(issuer?.sourceUrl.startsWith('https://www.sec.gov/Archives/'))
+  const envelope = await getSp500({ part: 'incorporation', force: true })
+  const map = envelope.data.incorporation
+  assert.ok(map && map.companies.length >= 490)
+  assert.notEqual(envelope.meta.freshness, 'failed')
+  console.log(JSON.stringify({ companies: map.companies.length, mapped: map.companies.filter(company => company.jurisdiction?.state).length,
+    baselineAsOf: map.baselineAsOf, membershipAsOf: map.membershipAsOf, warnings: envelope.data.warnings }))
+}
 if (process.argv.includes('--live')) {
   for (const part of ['constituents', 'holdings', 'valuation', 'market', 'history'] as const) {
     const envelope = await getSp500({ part })

@@ -87,6 +87,7 @@ try {
     import { computeExposure, emptyRiskMetrics } from './electron/shared/analytics'
     const check = (condition, message) => { if (!condition) throw Error(message) }
     const focusOnly = ${JSON.stringify(process.argv.includes('--focus'))}
+    const sp500Only = ${JSON.stringify(process.argv.includes('--sp500'))}
     const wait = () => new Promise(resolve => setTimeout(resolve, 110))
     const visiblePage = id => [...document.querySelectorAll('[data-page-id]')].find(page => page.dataset.pageId === id && page.getBoundingClientRect().height > 0)
     const paint = async () => {
@@ -109,6 +110,17 @@ try {
       check(choice, 'Missing route: ' + tab.id)
       choice.click(); await wait(); await wait()
       check(visiblePage(tab.id), 'Wrong visible selected page: ' + tab.id)
+    }
+    const verifyIncorporationMap = async startup => {
+      check(startup.timings.some(task => task.label === 'S&P500 incorporation' && task.state === 'ready'),
+        'Settings startup results must include the incorporation read')
+      const page = visiblePage('sp500')
+      const beforeMap = calls.length
+      ;[...page.querySelectorAll('button')].find(button => button.textContent === 'Incorporation Map').click()
+      await wait()
+      check(page.querySelector('svg [aria-label="Delaware, 1 company"]'), 'The first map visit must show its prepared state counts')
+      check(page.querySelector('.sp-incorporation-list').textContent.includes('DELA · DELB'), 'Share classes must share one company row')
+      check(!calls.slice(beforeMap).some(call => call.method === 'sp500' && call.request.part === 'incorporation'), 'First map visit must reuse startup data')
     }
     const book = { id: 'main', name: 'Fixture', readOnly: false, tickers: ['AAPL'],
       holdings: { AAPL: { ticker: 'AAPL', shares: 1, avgPrice: 50, includeInWeight: true } },
@@ -237,6 +249,14 @@ try {
       if (method === 'fx') data.usdSgd = 1.3
       if (method === 'calendarMonth') { data.year = request.year; data.month = request.month }
       if (method === 'forexHistory' || method === 'forexNews') data.pair = request.pair
+      if (method === 'sp500' && request.part === 'incorporation') {
+        const sourceUrl = 'https://www.sec.gov/search-filings/edgar-application-programming-interfaces'
+        data.source = sourceUrl
+        data.incorporation = { baselineAsOf: '2026-11-30', membershipAsOf: '2026-11-30', companies: [
+          { cik: '0000000001', name: 'Fixture Delaware', symbols: ['DELA', 'DELB'], jurisdiction: { name: 'Delaware', state: 'DE', sourceUrl } },
+          { cik: '0000000002', name: 'Fixture international', symbols: ['INTL'], jurisdiction: { name: 'Ireland', state: null, sourceUrl } },
+        ] }
+      }
       return result
     }
     let holdReload
@@ -253,7 +273,7 @@ try {
       const startupOnly = ${JSON.stringify(process.argv.includes('--startup-only'))}
       const mainPageOnly = ${JSON.stringify(process.argv.includes('--main-page'))}
       const authOnly = ${JSON.stringify(process.argv.includes('--auth-only'))}
-      const scenarios = mainPageOnly ? ['empty', 'persisted'] : authOnly || focusOnly ? ['empty'] : reloadOnly ? ['populated'] : refreshOnly ? ['persisted'] : agentsOnly ? ['empty'] : ['empty', 'populated', 'persisted']
+      const scenarios = mainPageOnly ? ['empty', 'persisted'] : authOnly || focusOnly || sp500Only ? ['empty'] : reloadOnly ? ['populated'] : refreshOnly ? ['persisted'] : agentsOnly ? ['empty'] : ['empty', 'populated', 'persisted']
       for (const scenario of scenarios) {
         console.log('Completed-startup scenario: ' + scenario)
         populated = scenario !== 'empty'
@@ -448,6 +468,19 @@ try {
         if (document.querySelector('dialog.auth-popup[open]')) {
           ;[...document.querySelector('dialog.auth-popup').querySelectorAll('button')].find(button => button.textContent === 'Continue locally').click()
           await wait()
+        }
+        if (sp500Only) {
+          check(!visiblePage('sp500'), 'Startup must begin on a different page')
+          await selectPage(TABS.find(tab => tab.id === 'sp500'))
+          await verifyIncorporationMap(startup)
+          await selectPage(TABS.find(tab => tab.id === 'settings'))
+          const settingsPage = visiblePage('settings')
+          settingsPage.querySelector('[data-settings-category="diagnostics"]').click()
+          await wait()
+          check(settingsPage.querySelector('[data-settings-card="health"]').textContent.includes('S&P500 incorporation'),
+            'Data health in Settings must show the map startup result')
+          memory.stop(); rendered.unmount(); client.clear()
+          return 'PASS: S&P 500 incorporation map preloaded before its first visit and reported in Settings'
         }
         if (mainPageOnly) {
           if (restored) {
@@ -646,6 +679,7 @@ try {
             (call.request?.background && call.request.backgroundOrder >= TABS.filter(tab => tab.implemented).length)
           const initial = calls.slice(before).filter(call => !maintenance(call) && !['startupPriority', 'mcpStatus', 'apiUsage', 'appMetrics', 'mutateSettings', 'browserViewport', 'notificationsStatus'].includes(call.method))
           check(initial.length === 0, 'First-visit request on ' + scenario + '/' + tab.id + ': ' + JSON.stringify(initial))
+          if (tab.id === 'sp500') await verifyIncorporationMap(startup)
           if (tab.id === 'news-lite') {
             check(visiblePage(tab.id).querySelector('.news-lite-story')?.textContent.includes('Synthetic readiness headline'),
               'News Lite must render its prepared headline on the first visit')
