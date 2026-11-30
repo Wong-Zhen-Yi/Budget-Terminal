@@ -178,6 +178,14 @@ Failed dependency checks stop startup. There is no interface selection menu, and
 No administrator access is needed. Double-click it again whenever you need to open
 the app. From the checkout, `npm.cmd run setup` runs the Windows checks without opening the app.
 
+To open the app from an exe, run `npm run setup:windows` once from the checkout. It compiles
+`Budget Terminal.exe` into the checkout root from [scripts/windows-app.cs](scripts/windows-app.cs)
+and adds **Budget Terminal 2.0** shortcuts to the Start Menu and desktop. The exe contains no app
+code. Each launch runs the shared launcher, which shows the startup stages, builds the current
+checkout and opens the app, then closes its terminal. Updating the repository therefore updates
+what the exe opens. The exe must stay in the checkout, and it is not a standalone installer. Re-run
+`npm run setup:windows` after moving the checkout.
+
 On macOS, run `sh scripts/launch-posix.sh` from the checkout in Terminal.
 It checks the runtime, installs dependencies, builds the latest source and opens
 the desktop app. Keep its Terminal window open while using the app. Homebrew,

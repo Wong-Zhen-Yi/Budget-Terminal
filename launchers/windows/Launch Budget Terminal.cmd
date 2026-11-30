@@ -1,4 +1,5 @@
 @echo off
+rem The shared build backs Budget Terminal.exe from npm run setup:windows, so the exe always opens current source.
 rem Mark platform-specific build dependencies as development-only in package-lock.json.
 rem The shared build opens Incorporation Map beside S^&P500 with zoomable USGS maps and company dots.
 rem The shared build adds an S^&P 500 incorporation map using SEC filing jurisdictions.

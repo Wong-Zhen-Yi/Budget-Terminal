@@ -211,6 +211,20 @@ assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: tr
   assert(!/--demo|--dev|--mobile-preview/.test(linux), 'Linux double-click launcher must open the production build')
 }
 
+{
+  // setup:windows (the setup:linux counterpart) compiles a git-ignored exe that only runs the shared launcher.
+  const app = readFileSync(join(__dirname, 'windows-app.cs'), 'utf8')
+  assert.match(app, /"scripts\\\\launch-windows\.ps1"/, 'Budget Terminal.exe must run the shared Windows launcher from its checkout')
+  assert(!/-Dev|-Demo|-MobilePreview|-Setup|-Attached/.test(app), 'Budget Terminal.exe must open the production build and close its terminal after launch')
+  assert.match(app, /pause >nul/, 'Budget Terminal.exe keeps launch failures visible')
+  const installer = readFileSync(join(__dirname, 'install-windows-app.ps1'), 'utf8')
+  assert.match(installer, /windows-app\.cs/)
+  assert.match(installer, /install-bt\.ps1/, 'setup:windows installs btd, like setup:linux')
+  assert(!installer.includes("'Budget Terminal.lnk'"), 'The app owns Start Menu\\Programs\\Budget Terminal.lnk for notifications')
+  assert.match(require('../package.json').scripts['setup:windows'], /install-windows-app\.ps1/)
+  assert.match(readFileSync(resolve(__dirname, '../.gitignore'), 'utf8'), /^\/Budget Terminal\.exe$/m, 'The compiled exe must stay out of Git')
+}
+
 for (const [file, command] of [
   ['Launch Budget Terminal.cmd', /powershell\.exe[^\r\n]*launch-windows\.ps1" -Attached\n/],
 ]) {

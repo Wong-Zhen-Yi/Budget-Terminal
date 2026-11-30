@@ -17,6 +17,8 @@ apps/desktop/AppData/
 **/budget-terminal-cloud-export*.json
 # Generated captures and local experiments; curated designs belong in docs/.
 /output/
+# Compiled locally by npm run setup:windows from scripts/windows-app.cs.
+/Budget Terminal.exe
 plugins/budget-terminal/server/
 
 # Local credentials, browser captures, and machine-specific configuration.
