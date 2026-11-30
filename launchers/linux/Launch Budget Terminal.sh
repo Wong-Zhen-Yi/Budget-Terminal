@@ -1,4 +1,5 @@
 #!/bin/sh
+# Mark platform-specific build dependencies as development-only in package-lock.json.
 # Linux double-click launcher. It runs the shared install, build (including MCP) and verify path in scripts/launch-posix.sh.
 # The shared build opens Incorporation Map beside S&P500 with zoomable USGS maps and company dots.
 # The shared build adds an S&P 500 incorporation map using SEC filing jurisdictions.
