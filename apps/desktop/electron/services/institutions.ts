@@ -10,13 +10,13 @@ import type {
   InstitutionTickerActivityPayload,
   InstitutionTickerActivityRequest,
 } from '../shared/contract.js'
-import { formatInstitutionMoney } from '../shared/institutions.js'
+import { formatInstitutionMoney, summarizeInstitutionQuarter } from '../shared/institutions.js'
 
 const BASE_URL = 'https://www.dataroma.com'
 const MOBILE_URL = `${BASE_URL}/m`
 const REQUEST_TIMEOUT_MS = 24_000
 const CACHE_TTL_MS = 4 * 60 * 60_000
-const CACHE_VERSION = 2
+const CACHE_VERSION = 3
 const MAX_WORKERS = 8
 
 const HTML_ENTITIES: Record<string, string> = {
@@ -557,12 +557,15 @@ async function loadActivityLive(limit: number, quarter: string, force: boolean):
     .sort((left, right) => right.changeToPortfolioPct - left.changeToPortfolioPct)
     .slice(0, limit)
   await enrichFlows([...buyRows, ...sellRows], force)
+  const consensus = summarizeInstitutionQuarter(selected)
   return {
     periods,
     activePeriod,
     buyRows,
     sellRows,
     managerRows: managerSummary(summary.managers, selected, activePeriod),
+    symbolRows: consensus.symbolRows,
+    totals: consensus.totals,
     sourceUrls: { activity: sourceUrl },
     warnings: managerActivity.warnings,
     fetchedAt: new Date().toISOString().slice(0, 19),

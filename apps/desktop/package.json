@@ -153,6 +153,7 @@
     "probe:technical-screen-ui": "tsx scripts/probe-technical-screen-ui.ts",
     "probe:youtube": "tsx scripts/probe-youtube.ts",
     "probe:institutions": "tsx scripts/probe-institutions.ts",
+    "probe:institutions-ui": "tsx scripts/probe-institutions-ui.ts",
     "patterns:png": "tsx scripts/render-pattern-images.ts",
     "probe:sp500": "tsx scripts/probe-sp500.ts",
     "generate:mcp": "tsx mcp/generate-schemas.ts",

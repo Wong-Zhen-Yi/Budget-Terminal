@@ -29,7 +29,22 @@ import {
   IPO_NASDAQ_SOURCE_NAME,
   IPO_YAHOO_SOURCE_NAME,
   upcomingIpoClipboard,
+  isSpacIpo,
+  matchesIpoDealType,
+  ipoPriceBand,
+  ipoShareCount,
+  ipoImpliedRaise,
+  ipoReturnValue,
+  ipoReturnBin,
+  ipoClassSummary,
+  ipoPipelineStage,
+  ipoDaysBetween,
+  ipoWeekStart,
+  ipoFilingsByWeek,
+  formatIpoAmount,
+  formatIpoReturn,
 } from '../electron/shared/ipo.js'
+import type { CompletedIpoRow, UpcomingIpoRow } from '../electron/shared/contract.js'
 import {
   parseCompletedHtml, parseUpcomingHtml, parseIpoFilingsHtml, parseNasdaqUpcoming,
   liveUpcoming, getUpcomingIpos, clearIpoCache,
@@ -396,6 +411,70 @@ async function checkFallbacksAndCache(): Promise<void> {
   }
 }
 
+/** The rebuilt page's summaries: SPAC tagging, number parsing, class stats, pipeline stages. */
+function checkAnalytics(): void {
+  assert(isSpacIpo('Compute AI Acquisition Corp.', '$10.00'), 'acquisition corp is a SPAC')
+  assert(isSpacIpo('Spirit SPAC Europa Acquisition Corporation', '$10.00'), 'SPAC in the name')
+  assert(isSpacIpo('Research Alliance Corporation V', '$10.00'), 'numbered $10.00 series is a SPAC')
+  assert(!isSpacIpo('Research Alliance Corporation V', '$4.00 - $6.00'), 'a series name alone is not enough')
+  assert(!isSpacIpo('Anthropic, PBC', '$83.00'), 'operating company is not a SPAC')
+  assert(matchesIpoDealType('Anthropic, PBC', '$83.00', 'operating') && !matchesIpoDealType('Anthropic, PBC', '$83.00', 'spac'), 'deal type filter')
+
+  const band = ipoPriceBand('$4.00 - $6.00')
+  assert(band?.low === 4 && band.high === 6, 'price band parses both ends')
+  equal(ipoPriceBand('$10.00')?.high, 10, 'fixed price is a one-point band')
+  equal(ipoPriceBand('-'), null, 'a dash has no band')
+  equal(ipoPriceBand('--'), null, 'a double dash has no band')
+  equal(ipoShareCount('15,000,000'), 15_000_000, 'share count')
+  equal(ipoShareCount('-'), null, 'missing share count stays missing')
+  equal(ipoImpliedRaise({ priceRange: '$4.00 - $6.00', sharesOffered: '4,000,000' }), 20_000_000, 'implied raise uses the band midpoint')
+  equal(ipoImpliedRaise({ priceRange: '-', sharesOffered: '4,000,000' }), null, 'no band, no raise')
+  equal(ipoReturnValue('-30.12%'), -30.12, 'negative return')
+  equal(ipoReturnValue('--'), null, 'missing return is not zero')
+  equal(ipoReturnBin(-50).id, 'down-big', 'bins are lower-inclusive')
+  equal(ipoReturnBin(0).id, 'up', 'break-even sits with at-or-above issue')
+  equal(ipoReturnBin(250).id, 'moon', 'open-ended top bin')
+  equal(formatIpoAmount(20_000_000), '$20.0M', 'amount formatting')
+  equal(formatIpoReturn(-5), '−5.0%', 'return uses a real minus sign')
+  equal(formatIpoReturn(null), '--', 'missing return prints as a dash')
+
+  const priced = (date: string, symbol: string, returnPct: string): CompletedIpoRow => ({
+    date, dateDisplay: date, symbol, company: `${symbol} Inc.`, ipoPrice: '$10.00', currentPrice: '$10.00', returnPct,
+  })
+  const summary = ipoClassSummary([
+    priced('2026-01-05', 'AAA', '20%'),
+    priced('2026-01-20', 'BBB', '-10%'),
+    priced('2026-03-02', 'CCC', '0%'),
+    priced('2026-03-09', 'DDD', '--'),
+    priced('2026-03-10', 'EEE', '150%'),
+  ])
+  equal(summary.count, 5, 'class count includes rows without a return')
+  equal(summary.withReturn, 4, 'missing returns are left out of the stats')
+  equal(summary.aboveIssue, 3, 'break-even counts as at or above issue')
+  equal(summary.medianReturn, 10, 'median of an even count averages the middle pair')
+  equal(summary.best?.row.symbol, 'EEE', 'best performer')
+  equal(summary.worst?.row.symbol, 'BBB', 'worst performer')
+  const march = summary.months[2]
+  assert(march.count === 3 && march.above === 2 && march.unknown === 1 && march.below === 0, 'monthly stacks')
+  equal(summary.bins.reduce((sum, entry) => sum + entry.count, 0), 4, 'every readable return lands in one bin')
+
+  const pending = (filingDate: string, priceRange: string): UpcomingIpoRow => ({
+    date: '', filingDate, dateDisplay: 'TBD', symbol: 'X', company: 'X Inc.', exchange: '--', priceRange,
+    sharesOffered: '--', dealSize: '--', marketCap: '--', revenue: '--',
+  })
+  equal(ipoPipelineStage({ ...pending('2026-11-01', '-'), date: '2026-12-10' }), 'scheduled', 'dated row is scheduled')
+  equal(ipoPipelineStage(pending('2026-11-01', '$4.00 - $6.00')), 'terms', 'price band means terms are set')
+  equal(ipoPipelineStage(pending('2026-11-01', '-')), 'filed', 'no band means filing only')
+  equal(ipoDaysBetween('2026-11-27', '2026-12-01'), 4, 'days across a month end')
+  equal(ipoWeekStart('2026-12-01'), '2026-11-30', 'weeks start on Monday')
+  equal(ipoWeekStart('2026-11-29'), '2026-11-23', 'Sunday belongs to the previous week')
+  const weeks = ipoFilingsByWeek([pending('2026-11-30', '-'), pending('2026-11-27', '-'), pending('2026-01-01', '-')], '2026-12-01', 4)
+  equal(weeks.length, 4, 'requested number of weeks')
+  equal(weeks[3].start, '2026-11-30', 'last week holds today')
+  assert(weeks[3].count === 1 && weeks[2].count === 1, 'filings land in their own week')
+  equal(weeks.reduce((sum, week) => sum + week.count, 0), 2, 'filings outside the window are ignored')
+}
+
 async function runOffline(): Promise<void> {
   checkDates()
   checkWindowsAndDedupe()
@@ -404,10 +483,11 @@ async function runOffline(): Promise<void> {
   checkCacheText()
   checkStatusStrings()
   checkParsers()
+  checkAnalytics()
   await checkFallbacksAndCache()
   console.log(
     'offline checks passed: dates, windows, dedupe, Yahoo formatters, sort keys, cache text, ' +
-      'status, parsers, pending filings, source fallback and isolated disk cache',
+      'status, parsers, page analytics, pending filings, source fallback and isolated disk cache',
   )
 }
 

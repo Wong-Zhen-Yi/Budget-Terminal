@@ -17,7 +17,7 @@ const reloadReadMethods = new Set([
   'defeatbetaTerminal', 'chart', 'options', 'quotes', 'targets', 'news',
   'fundamentals', 'returns', 'optionQuotes', 'cardsPerformance', 'fx', 'globalMarkets',
   'polymarket', 'preMarket', 'upDown', 'calendarMonth', 'politicsPage', 'earningsCalendar', 'money',
-  'economic', 'ipoUpcoming', 'ipoCompleted', 'institutionActivity', 'stocks', 'fundamentalsPage',
+  'economic', 'ipoUpcoming', 'ipoCompleted', 'institutionActivity', 'institutionTickerActivity', 'stocks', 'fundamentalsPage',
   'oil', 'newsPage', 'forexQuotes', 'forexHistory', 'forexNews', 'crypto',
   'etfAum', 'etfHoldings', 'anthropic', 'googl', 'nvda', 'amzn', 'mu', 'avgo', 'semiconductors', 'homebuilders',
   'vst', 'sofi', 'hims', 'hood', 'bmnr', 'gold',

@@ -207,9 +207,7 @@
   [data-terminal-mobile] .options-chain-field > span { margin: 0; }
   [data-terminal-mobile] .technical-scan-toolbar > select { flex: 1 1 7rem; }
   [data-terminal-mobile] .technical-scan-toolbar > [role='status'] { flex-basis: 100%; text-align: left; margin-left: 0; }
-  [data-terminal-mobile] .trading-volumes-toolbar > [role='status'],
-  [data-terminal-mobile] .institutions-toolbar > p { flex-basis: 100%; margin-left: 0; padding-left: 0; text-align: left; }
-  [data-terminal-mobile] .institutions-toolbar > select { flex: 1 1 5rem; }
+  [data-terminal-mobile] .trading-volumes-toolbar > [role='status'] { flex-basis: 100%; margin-left: 0; padding-left: 0; text-align: left; }
   [data-terminal-mobile] [data-page-id='technical-screen'] > div > :first-child { flex-wrap: wrap; gap: 4px 8px; }
   [data-terminal-mobile] .quant-overview { grid-auto-rows: minmax(130px, auto); }
   [data-terminal-mobile] .quant-card-value { min-width: 0; }
@@ -274,10 +272,6 @@
   [data-terminal-mobile] [data-page-id='oil'] .terminal-panel p { white-space: normal; }
   [data-terminal-mobile] .macro-header nav button { min-height: 36px; }
 
-  [data-terminal-mobile] [data-page-id='ipo'] > div { overflow-y: auto; }
-  [data-terminal-mobile] [data-page-id='ipo'] > div > header { flex-wrap: wrap; }
-  [data-terminal-mobile] .ipo-panes { flex: none; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(245px, auto); }
-  [data-terminal-mobile] [data-page-id='institutions'] .grid > .flex-col { min-width: 0; }
   /* The page scrolls as one column, so its header and filters leave the screen with the markets. */
   [data-terminal-mobile] .poly-page { overflow-y: auto; padding: 8px 12px 16px; }
   [data-terminal-mobile] .poly-workspace { flex: none; overflow: visible; }

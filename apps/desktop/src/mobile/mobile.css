@@ -261,7 +261,6 @@
   [data-terminal-mobile] .backtest-workspace { flex-direction: column; gap: 8px; }
   [data-terminal-mobile] .backtest-workspace > section { width: 100% !important; min-height: 360px; flex: none; }
   [data-terminal-mobile] .backtest-workspace > [role="separator"] { display: none; }
-  [data-terminal-mobile] [data-page-id="institutions"] > div > .grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(240px, auto); grid-template-rows: none; }
 }
 
 /* Keep primary controls on one row; long tab groups pan within the available space. */

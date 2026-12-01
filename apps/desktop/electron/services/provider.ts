@@ -1602,6 +1602,8 @@ const providerImplementation: MarketDataProvider = {
       buyRows: [],
       sellRows: [],
       managerRows: [],
+      symbolRows: [],
+      totals: { managers: 0, buys: 0, sells: 0, newPositions: 0, exits: 0, symbols: 0 },
       sourceUrls: { activity: '' },
       warnings: [],
       fetchedAt: '',

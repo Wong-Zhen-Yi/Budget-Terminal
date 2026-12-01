@@ -474,12 +474,47 @@ export interface InstitutionManagerRow {
   sourceUrl: string
 }
 
+/**
+ * One stock's activity across every superinvestor that filed in the quarter. Counts are
+ * distinct managers, so a manager who both trimmed and re-added is one buyer or seller.
+ */
+export interface InstitutionSymbolRow {
+  symbol: string
+  company: string
+  buyers: number
+  sellers: number
+  /** Buyers opening a position they did not hold last quarter. */
+  newPositions: number
+  /** Sellers closing the whole position. */
+  exits: number
+  /** Sum of the buyers' change-to-portfolio percentages. */
+  buyWeight: number
+  /** Sum of the sellers' change-to-portfolio percentages. */
+  sellWeight: number
+  buyerNames: string[]
+  sellerNames: string[]
+  sourceUrl: string
+}
+
+/** Whole-quarter totals across every loaded manager, not just the ranked rows. */
+export interface InstitutionQuarterTotals {
+  managers: number
+  buys: number
+  sells: number
+  newPositions: number
+  exits: number
+  symbols: number
+}
+
 export interface InstitutionActivityPayload {
   periods: string[]
   activePeriod: string
   buyRows: InstitutionActivityRow[]
   sellRows: InstitutionActivityRow[]
   managerRows: InstitutionManagerRow[]
+  /** Stocks ranked by how many managers traded them in the active quarter. */
+  symbolRows: InstitutionSymbolRow[]
+  totals: InstitutionQuarterTotals
   sourceUrls: { activity: string }
   warnings: string[]
   fetchedAt: string
@@ -503,7 +538,7 @@ export interface InstitutionActivityRequest extends BackgroundRequest {
   force?: boolean
 }
 
-export interface InstitutionTickerActivityRequest {
+export interface InstitutionTickerActivityRequest extends BackgroundRequest {
   symbol: string
   force?: boolean
 }

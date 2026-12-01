@@ -3,6 +3,8 @@ rem The shared build backs Budget Terminal.exe from npm run setup:windows, so th
 rem Mark platform-specific build dependencies as development-only in package-lock.json.
 rem The shared build opens Incorporation Map beside S^&P500 with zoomable USGS maps and company dots.
 rem The shared build adds an S^&P 500 incorporation map using SEC filing jurisdictions.
+rem The shared build rebuilds Institutions around quarter consensus, conviction moves, a preloaded stock dossier and active managers.
+rem The shared build rebuilds IPO around the year's class (median return, monthly pricings, return spread), a filterable aftermarket and a pipeline split into scheduled, terms-set and filed deals, with a SPAC filter.
 rem The shared build keeps the incorporation map loaded, fetches only U.S. tiles and spreads company dots inside each state.
 rem The shared build generates identical MCP schemas on Windows and Linux checkouts, and keeps this file in CRLF line endings.
 rem The shared build adds a Linux double-click launcher (launchers/linux) that installs a private Node.js runtime when none is found.

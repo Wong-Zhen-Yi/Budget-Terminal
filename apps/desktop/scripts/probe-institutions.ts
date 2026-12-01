@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 
 import type { InstitutionActivityPayload } from '../electron/shared/contract.js'
+import type { InstitutionActivityRow } from '../electron/shared/contract.js'
 import {
+  institutionActionKind,
   institutionActivityClipboard,
+  institutionConsensus,
   institutionManagersClipboard,
+  summarizeInstitutionQuarter,
 } from '../electron/shared/institutions.js'
 import {
   parseAllInstitutionActivity,
@@ -61,25 +65,58 @@ function offlineChecks(): void {
   managerRows[0].holdPrice = holdPrice.text
   managerRows[0].approxFlowValue = managerRows[0].shareChangeValue * holdPrice.value
   managerRows[0].approxFlow = '$134.0K'
+  // Consensus counts each manager once per side, and tells new buys and full exits apart.
+  const move = (managerId: string, symbol: string, activity: string, side: 'buy' | 'sell', change: number): InstitutionActivityRow => ({
+    ...managerRows[0], managerId, manager: `Manager ${managerId}`, symbol, company: `${symbol} Inc`, activity,
+    action: activity.split(' ', 1)[0] ?? '', side, changeToPortfolioPct: change,
+  })
+  const quarter = summarizeInstitutionQuarter([
+    move('A', 'AAA', 'Buy', 'buy', 3),
+    move('A', 'AAA', 'Add 10.00%', 'buy', 1),
+    move('B', 'AAA', 'Add 5.00%', 'buy', 2),
+    move('C', 'AAA', 'Sell 100.00%', 'sell', 4),
+    move('C', 'BBB', 'Reduce 20.00%', 'sell', 1.5),
+  ])
+  assert.equal(institutionActionKind({ action: 'Sell', activity: 'Sell 100.00%' }), 'exit')
+  assert.equal(institutionActionKind({ action: 'Reduce', activity: 'Reduce 20.00%' }), 'reduce')
+  assert.deepEqual(quarter.totals, { managers: 3, buys: 3, sells: 2, newPositions: 1, exits: 1, symbols: 2 })
+  assert.equal(quarter.symbolRows[0]?.symbol, 'AAA')
+  assert.equal(quarter.symbolRows[0]?.buyers, 2)
+  assert.equal(quarter.symbolRows[0]?.sellers, 1)
+  assert.equal(quarter.symbolRows[0]?.newPositions, 1)
+  assert.equal(quarter.symbolRows[0]?.exits, 1)
+  assert.equal(quarter.symbolRows[0]?.buyWeight, 6)
+  assert.deepEqual(quarter.symbolRows[0]?.buyerNames, ['Manager A', 'Manager B'])
+  assert.equal(summarizeInstitutionQuarter([move('A', 'AAA', 'Buy', 'buy', 1)], 0).symbolRows.length, 0)
+
+  const consensus = summarizeInstitutionQuarter(managerRows)
   const payload: InstitutionActivityPayload = {
     periods: ['Q1 2026'],
     activePeriod: 'Q1 2026',
     buyRows: managerRows,
     sellRows: [],
     managerRows: summary.managers,
+    symbolRows: consensus.symbolRows,
+    totals: consensus.totals,
     sourceUrls: { activity: 'https://www.dataroma.com/m/allact.php?typ=a' },
     warnings: [],
     fetchedAt: '2026-01-01T00:00:00',
   }
+  // A payload persisted before consensus existed is summarized from its ranked rows.
+  const legacy = { ...payload } as Partial<InstitutionActivityPayload>
+  delete legacy.symbolRows
+  delete legacy.totals
+  assert.equal(institutionConsensus(legacy as InstitutionActivityPayload).symbolRows[0]?.symbol, 'AAA')
   const activityExport = institutionActivityClipboard(payload, new Date('2026-01-01T00:00:00Z'))
   assert.match(activityExport, /# Institutions Buys\/Sells Export/)
   assert.match(activityExport, /Alpha \/ Beta/)
   assert.match(activityExport, /\$134\.0K/)
+  assert.match(activityExport, /## Manager Consensus/)
   const managerExport = institutionManagersClipboard(payload, new Date('2026-01-01T00:00:00Z'))
   assert.match(managerExport, /# Institutions Superinvestors Export/)
   assert.match(managerExport, /Example Manager \| EXM \| Q1 2026/)
 
-  console.log('Institutions offline checks passed: DATAROMA summary, manager and ticker parsing, malformed row repair, numeric fields, hold price, and exports.')
+  console.log('Institutions offline checks passed: DATAROMA summary, manager and ticker parsing, malformed row repair, numeric fields, hold price, quarter consensus, and exports.')
 }
 
 async function liveChecks(symbol: string): Promise<void> {
@@ -90,6 +127,8 @@ async function liveChecks(symbol: string): Promise<void> {
   assert.ok(activity.data.sellRows.length)
   assert.ok(activity.data.managerRows.length)
   assert.ok(activity.data.buyRows.some((row) => row.approxFlow))
+  assert.ok(activity.data.symbolRows.length)
+  assert.ok(activity.data.totals.managers > 0 && activity.data.totals.buys + activity.data.totals.sells > 0)
 
   const alternatePeriod = activity.data.periods[1]
   const alternate = alternatePeriod

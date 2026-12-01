@@ -492,3 +492,268 @@ export function completedIpoClipboard(rows: CompletedIpoRow[]): string {
   }
   return lines.join('\n')
 }
+
+/* ---------------------------------------------------------------- analytics */
+
+/*
+ * The page reads the scraped strings as numbers for its summaries. Everything below
+ * returns `null` for a missing figure ('--', '-', blank), so a missing value is never
+ * counted as zero.
+ */
+
+export type IpoDealType = 'all' | 'operating' | 'spac'
+
+const SPAC_NAME = /\bacquisition\b|\bspac\b|blank[- ]check|\bmerger corp/i
+/** "Research Alliance Corporation V": a numbered shell series with no business name. */
+const SERIES_SUFFIX = /\b(corp(oration)?|company|co|limited|ltd|inc|holdings?)\.?,?\s+[IVX]{1,4}\.?$/i
+const TEN_DOLLAR_UNIT = /^\$?10(\.0{1,2})?$/
+
+/**
+ * Name-based SPAC test. StockAnalysis does not label blank-check companies, so this reads
+ * the name, and also treats a fixed $10.00 unit price with a numbered series suffix as a SPAC.
+ */
+export function isSpacIpo(company: string, price: string): boolean {
+  if (SPAC_NAME.test(company)) return true
+  return TEN_DOLLAR_UNIT.test(price.trim()) && SERIES_SUFFIX.test(company.trim())
+}
+
+export function matchesIpoDealType(company: string, price: string, dealType: IpoDealType): boolean {
+  if (dealType === 'all') return true
+  return isSpacIpo(company, price) === (dealType === 'spac')
+}
+
+function plainNumber(text: string): number | null {
+  const cleaned = text.replace(/[$,\s]/g, '')
+  if (!/^\d+(\.\d+)?$/.test(cleaned)) return null
+  const value = Number(cleaned)
+  return Number.isFinite(value) ? value : null
+}
+
+/** "$83.00" → 83. A price at or below zero is missing, as it is in the Yahoo fallback. */
+export function ipoPriceValue(text: string): number | null {
+  const value = plainNumber(text)
+  return value !== null && value > 0 ? value : null
+}
+
+/** "$4.00 - $6.00" → {4, 6}; "$10.00" → {10, 10}; "-" → null. */
+export function ipoPriceBand(text: string): { low: number; high: number } | null {
+  const parts = text.trim().split(/\s*[-–]\s+|\s+[-–]\s*/)
+  if (parts.length > 2) return null
+  const low = ipoPriceValue(parts[0] ?? '')
+  const high = parts.length === 2 ? ipoPriceValue(parts[1]) : low
+  if (low === null || high === null) return null
+  return { low: Math.min(low, high), high: Math.max(low, high) }
+}
+
+/** "15,000,000" → 15000000. */
+export function ipoShareCount(text: string): number | null {
+  const value = plainNumber(text)
+  return value !== null && value > 0 ? Math.round(value) : null
+}
+
+/** Midpoint of the price band times shares offered: an estimate, not a reported deal size. */
+export function ipoImpliedRaise(row: Pick<UpcomingIpoRow, 'priceRange' | 'sharesOffered'>): number | null {
+  const band = ipoPriceBand(row.priceRange)
+  const shares = ipoShareCount(row.sharesOffered)
+  if (!band || shares === null) return null
+  return ((band.low + band.high) / 2) * shares
+}
+
+/** "28.25%" → 28.25, "-30.12%" → -30.12. */
+export function ipoReturnValue(text: string): number | null {
+  const cleaned = text.replace(/[%,\s]/g, '').replace('−', '-')
+  if (!/^[+-]?\d+(\.\d+)?$/.test(cleaned)) return null
+  const value = Number(cleaned)
+  return Number.isFinite(value) ? value : null
+}
+
+function median(values: number[]): number | null {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+export interface IpoReturnBin {
+  id: string
+  label: string
+  /** Inclusive lower bound. */
+  min: number
+  /** Exclusive upper bound. */
+  max: number
+}
+
+export const IPO_RETURN_BINS: readonly IpoReturnBin[] = [
+  { id: 'crash', label: '< −50%', min: Number.NEGATIVE_INFINITY, max: -50 },
+  { id: 'down-big', label: '−50 to −25', min: -50, max: -25 },
+  { id: 'down', label: '−25 to 0', min: -25, max: 0 },
+  { id: 'up', label: '0 to 25', min: 0, max: 25 },
+  { id: 'up-big', label: '25 to 50', min: 25, max: 50 },
+  { id: 'double', label: '50 to 100', min: 50, max: 100 },
+  { id: 'moon', label: '≥ 100%', min: 100, max: Number.POSITIVE_INFINITY },
+]
+
+export function ipoReturnBin(value: number): IpoReturnBin {
+  return IPO_RETURN_BINS.find((bin) => value >= bin.min && value < bin.max) ?? IPO_RETURN_BINS[0]
+}
+
+export interface IpoMonthStat {
+  /** 1–12. */
+  month: number
+  count: number
+  /** At or above the IPO price. */
+  above: number
+  below: number
+  /** Rows with no readable return. */
+  unknown: number
+  medianReturn: number | null
+}
+
+export interface IpoClassSummary {
+  count: number
+  withReturn: number
+  /** At or above the IPO price (return ≥ 0). */
+  aboveIssue: number
+  belowIssue: number
+  medianReturn: number | null
+  meanReturn: number | null
+  best: { row: CompletedIpoRow; value: number } | null
+  worst: { row: CompletedIpoRow; value: number } | null
+  months: IpoMonthStat[]
+  bins: Array<{ bin: IpoReturnBin; count: number }>
+}
+
+/** One year's priced IPOs read as a class: breadth, central return, cadence and spread. */
+export function ipoClassSummary(rows: CompletedIpoRow[]): IpoClassSummary {
+  const returns: number[] = []
+  const monthReturns: number[][] = Array.from({ length: 12 }, () => [])
+  const months: IpoMonthStat[] = Array.from({ length: 12 }, (_, index) => ({
+    month: index + 1,
+    count: 0,
+    above: 0,
+    below: 0,
+    unknown: 0,
+    medianReturn: null,
+  }))
+  const binCounts = new Map(IPO_RETURN_BINS.map((bin) => [bin.id, 0]))
+  let best: IpoClassSummary['best'] = null
+  let worst: IpoClassSummary['worst'] = null
+
+  for (const row of rows) {
+    const month = Number(row.date.slice(5, 7))
+    const stat = month >= 1 && month <= 12 ? months[month - 1] : null
+    if (stat) stat.count += 1
+    const value = ipoReturnValue(row.returnPct)
+    if (value === null) {
+      if (stat) stat.unknown += 1
+      continue
+    }
+    returns.push(value)
+    const binId = ipoReturnBin(value).id
+    binCounts.set(binId, (binCounts.get(binId) ?? 0) + 1)
+    if (stat) {
+      if (value >= 0) stat.above += 1
+      else stat.below += 1
+      monthReturns[month - 1].push(value)
+    }
+    if (!best || value > best.value) best = { row, value }
+    if (!worst || value < worst.value) worst = { row, value }
+  }
+
+  months.forEach((stat, index) => {
+    stat.medianReturn = median(monthReturns[index])
+  })
+  const aboveIssue = returns.filter((value) => value >= 0).length
+  return {
+    count: rows.length,
+    withReturn: returns.length,
+    aboveIssue,
+    belowIssue: returns.length - aboveIssue,
+    medianReturn: median(returns),
+    meanReturn: returns.length ? returns.reduce((sum, value) => sum + value, 0) / returns.length : null,
+    best,
+    worst,
+    months,
+    bins: IPO_RETURN_BINS.map((bin) => ({ bin, count: binCounts.get(bin.id) ?? 0 })),
+  }
+}
+
+/**
+ * How far a listing has moved toward pricing: a date on the calendar, terms (a price band)
+ * in the filing, or only a filing.
+ */
+export type IpoPipelineStage = 'scheduled' | 'terms' | 'filed'
+
+export function ipoPipelineStage(row: UpcomingIpoRow): IpoPipelineStage {
+  if (row.date) return 'scheduled'
+  return ipoPriceBand(row.priceRange) ? 'terms' : 'filed'
+}
+
+function civilDays(isoDate: string): number | null {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
+  if (!parts) return null
+  return Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])) / 86_400_000
+}
+
+function isoFromDays(days: number): string {
+  const date = new Date(days * 86_400_000)
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
+}
+
+/** Whole days from `from` to `to`; null when either date is unreadable. */
+export function ipoDaysBetween(from: string, to: string): number | null {
+  const start = civilDays(from)
+  const end = civilDays(to)
+  return start === null || end === null ? null : Math.round(end - start)
+}
+
+/** The Monday on or before an ISO date. */
+export function ipoWeekStart(isoDate: string): string {
+  const days = civilDays(isoDate)
+  if (days === null) return ''
+  const offset = (new Date(days * 86_400_000).getUTCDay() + 6) % 7
+  return isoFromDays(days - offset)
+}
+
+/** New filings per week for the `weeks` weeks ending with the week that holds `today`. */
+export function ipoFilingsByWeek(
+  rows: UpcomingIpoRow[],
+  today: string,
+  weeks = 12,
+): Array<{ start: string; count: number }> {
+  const current = civilDays(ipoWeekStart(today))
+  if (current === null) return []
+  const starts = Array.from({ length: weeks }, (_, index) => isoFromDays(current - (weeks - 1 - index) * 7))
+  const counts = new Map(starts.map((start) => [start, 0]))
+  for (const row of rows) {
+    if (!row.filingDate) continue
+    const week = ipoWeekStart(row.filingDate)
+    if (counts.has(week)) counts.set(week, (counts.get(week) ?? 0) + 1)
+  }
+  return starts.map((start) => ({ start, count: counts.get(start) ?? 0 }))
+}
+
+/** "Nov 19" from an ISO date, for dense lists where the year is already on the page. */
+export function ipoShortDate(isoDate: string): string {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
+  return parts ? `${MONTH_ABBR[Number(parts[2]) - 1]} ${Number(parts[3])}` : ''
+}
+
+export function ipoMonthLabel(month: number): string {
+  return MONTH_ABBR[month - 1] ?? ''
+}
+
+/** $1.2B / $84.0M / $950K for estimates the page computes itself. */
+export function formatIpoAmount(value: number | null): string {
+  if (value === null || !Number.isFinite(value) || value <= 0) return '--'
+  if (value >= 1e9) return `$${(value / 1e9).toFixed(value >= 1e10 ? 0 : 1)}B`
+  if (value >= 1e6) return `$${(value / 1e6).toFixed(value >= 1e8 ? 0 : 1)}M`
+  return `$${Math.round(value / 1e3)}K`
+}
+
+/** Signed percentage with a real minus sign, as the page prints returns. */
+export function formatIpoReturn(value: number | null, digits = 1): string {
+  if (value === null || !Number.isFinite(value)) return '--'
+  const text = Math.abs(value).toFixed(digits)
+  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${text}%`
+}

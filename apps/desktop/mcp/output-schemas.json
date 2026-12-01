@@ -30593,6 +30593,16 @@
               "$ref": "#/definitions/McpOutputInstitutionManagerRow"
             }
           },
+          "symbolRows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/McpOutputInstitutionSymbolRow"
+            },
+            "description": "Stocks ranked by how many managers traded them in the active quarter."
+          },
+          "totals": {
+            "$ref": "#/definitions/McpOutputInstitutionQuarterTotals"
+          },
           "sourceUrls": {
             "type": "object",
             "properties": {
@@ -30621,6 +30631,8 @@
           "buyRows",
           "sellRows",
           "managerRows",
+          "symbolRows",
+          "totals",
           "sourceUrls",
           "warnings",
           "fetchedAt"
@@ -30748,6 +30760,102 @@
           "sourceUrl"
         ],
         "additionalProperties": false
+      },
+      "McpOutputInstitutionSymbolRow": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "buyers": {
+            "type": "number"
+          },
+          "sellers": {
+            "type": "number"
+          },
+          "newPositions": {
+            "type": "number",
+            "description": "Buyers opening a position they did not hold last quarter."
+          },
+          "exits": {
+            "type": "number",
+            "description": "Sellers closing the whole position."
+          },
+          "buyWeight": {
+            "type": "number",
+            "description": "Sum of the buyers' change-to-portfolio percentages."
+          },
+          "sellWeight": {
+            "type": "number",
+            "description": "Sum of the sellers' change-to-portfolio percentages."
+          },
+          "buyerNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sellerNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sourceUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "company",
+          "buyers",
+          "sellers",
+          "newPositions",
+          "exits",
+          "buyWeight",
+          "sellWeight",
+          "buyerNames",
+          "sellerNames",
+          "sourceUrl"
+        ],
+        "additionalProperties": false,
+        "description": "One stock's activity across every superinvestor that filed in the quarter. Counts are distinct managers, so a manager who both trimmed and re-added is one buyer or seller."
+      },
+      "McpOutputInstitutionQuarterTotals": {
+        "type": "object",
+        "properties": {
+          "managers": {
+            "type": "number"
+          },
+          "buys": {
+            "type": "number"
+          },
+          "sells": {
+            "type": "number"
+          },
+          "newPositions": {
+            "type": "number"
+          },
+          "exits": {
+            "type": "number"
+          },
+          "symbols": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "managers",
+          "buys",
+          "sells",
+          "newPositions",
+          "exits",
+          "symbols"
+        ],
+        "additionalProperties": false,
+        "description": "Whole-quarter totals across every loaded manager, not just the ranked rows."
       },
       "McpOutputEnvelopeMeta": {
         "type": "object",

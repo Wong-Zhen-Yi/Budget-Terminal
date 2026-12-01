@@ -2,6 +2,8 @@
 # The shared build backs the Windows Budget Terminal.exe from npm run setup:windows, the counterpart of setup:linux.
 # Mark platform-specific build dependencies as development-only in package-lock.json.
 # Linux double-click launcher. It runs the shared install, build (including MCP) and verify path in scripts/launch-posix.sh.
+# The shared build rebuilds Institutions around quarter consensus, conviction moves, a preloaded stock dossier and active managers.
+# The shared build rebuilds IPO around the year's class (median return, monthly pricings, return spread), a filterable aftermarket and a pipeline split into scheduled, terms-set and filed deals, with a SPAC filter.
 # The shared build opens Incorporation Map beside S&P500 with zoomable USGS maps and company dots.
 # The shared build adds an S&P 500 incorporation map using SEC filing jurisdictions.
 # The shared build keeps the incorporation map loaded, fetches only U.S. tiles and spreads company dots inside each state.

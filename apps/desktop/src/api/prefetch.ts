@@ -15,6 +15,8 @@ import { useDataHealth } from '@/stores/dataHealth'
 import { calendarToday, earningsDateRange } from '@shared/calendar'
 import { useCalendarPage } from '@/stores/calendar'
 import { useIpoPage } from '@/stores/ipo'
+import { useInstitutionsPage } from '@/stores/institutions'
+import { INSTITUTION_ACTIVITY_LIMIT, institutionDossierSymbol } from './institutionQueries'
 import { useFundamentalsStore } from '@/stores/fundamentals'
 import { useScorecard } from '@/stores/scorecard'
 import { loadScorecardCompany } from './scorecardQueries'
@@ -597,16 +599,24 @@ export function buildTasks(
       }, onSnapshot),
   })
 
-  // The empty quarter is the latest one, which is what the page opens on.
+  // The empty quarter is the latest one, which is what the page opens on. The dossier
+  // follows the saved symbol, else the quarter's most-traded stock, exactly as the page does.
   tasks.push({
     tab: 'institutions',
     label: 'Institutions',
-    run: (client, backgroundOrder, onSnapshot) =>
-      warmStartupQuery(client, {
+    run: async (client, backgroundOrder, onSnapshot) => {
+      const activity = await warmStartupQuery(client, {
         queryKey: queryKeys.institutionActivity(''),
-        queryFn: () => api.institutionActivity({ quarter: '', limit: 50, background: true, backgroundOrder }),
+        queryFn: () => api.institutionActivity({ quarter: '', limit: INSTITUTION_ACTIVITY_LIMIT, background: true, backgroundOrder }),
         staleTime: queryFreshness(queryKeys.institutionActivity('')),
-      }, onSnapshot),
+      }, onSnapshot)
+      const symbol = institutionDossierSymbol(useInstitutionsPage.getState().symbol, activity.data)
+      if (symbol) await warmStartupQuery(client, {
+        queryKey: queryKeys.institutionTickerActivity(symbol),
+        queryFn: () => api.institutionTickerActivity({ symbol, background: true, backgroundOrder }),
+        staleTime: queryFreshness(queryKeys.institutionTickerActivity(symbol)),
+      }, onSnapshot)
+    },
   })
 
   if (symbols.stocks) {
