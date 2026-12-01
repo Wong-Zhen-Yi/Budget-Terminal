@@ -50,7 +50,7 @@ export function IncorporationMap({ data, source }: { data?: Sp500Incorporation; 
       </header>
       <UsCompanyMap companies={groups} selection={selection} onSelect={selectJurisdiction} />
       <footer className="sp-incorporation-map-footer">
-        <p id="incorporation-map-key"><i aria-hidden="true" /> One dot per company, grouped at its state’s representative point. Dots show jurisdictions.</p>
+        <p id="incorporation-map-key"><i aria-hidden="true" /> One dot per company, placed inside its state of incorporation. Circles count crowded states until you zoom in far enough to separate their dots.</p>
         <div className="sp-incorporation-source">
           {source && data && <><a href={source} target="_blank" rel="noreferrer">SEC EDGAR</a> · Baseline {data.baselineAsOf} · </>}
           <a href="https://www.usgs.gov/the-national-map-data-delivery" target="_blank" rel="noreferrer">Map services and data available from U.S. Geological Survey, National Geospatial Program</a>

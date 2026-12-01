@@ -130,7 +130,15 @@ try {
       page.querySelector('button[aria-label="Delaware, 1 company"]').click()
       await wait()
       check(page.querySelectorAll('.sp-incorporation-list li').length === 1, 'Selecting a dot must filter the directory')
-      check(page.querySelector('[data-company="0000000001"]'), 'The map must show a dot for the issuer')
+      check(page.querySelector('button[aria-label="Delaware, 1 company"][data-mode="dots"][aria-pressed="true"]'), 'The selected state must show its company dots')
+      check(page.querySelector('.leaflet-overlay-pane canvas'), 'Company dots must draw on the shared canvas')
+      const leaflet = page.querySelector('.sp-incorporation-leaflet')
+      const zoomBefore = zoom()
+      await selectPage(TABS.find(tab => tab.id === 'sp500'))
+      await selectPage(TABS.find(tab => tab.id === 'sp500-map'))
+      const returned = visiblePage('sp500-map')
+      check(returned.querySelector('.sp-incorporation-leaflet') === leaflet, 'Returning to the map must reuse the loaded map')
+      check(returned.querySelector('output[aria-label="Zoom level"]').textContent === zoomBefore, 'Returning to the map must keep its view')
     }
     const book = { id: 'main', name: 'Fixture', readOnly: false, tickers: ['AAPL'],
       holdings: { AAPL: { ticker: 'AAPL', shares: 1, avgPrice: 50, includeInWeight: true } },
@@ -688,7 +696,7 @@ try {
             (call.request?.background && call.request.backgroundOrder >= TABS.filter(tab => tab.implemented).length)
           const initial = calls.slice(before).filter(call => !maintenance(call) && !['startupPriority', 'mcpStatus', 'apiUsage', 'appMetrics', 'mutateSettings', 'browserViewport', 'notificationsStatus'].includes(call.method))
           check(initial.length === 0, 'First-visit request on ' + scenario + '/' + tab.id + ': ' + JSON.stringify(initial))
-          if (tab.id === 'sp500-map') check(visiblePage(tab.id).querySelector('[data-company]'), 'The warmed incorporation dots must render on first visit')
+          if (tab.id === 'sp500-map') check(visiblePage(tab.id).querySelector('.sp-map-state[data-state="DE"]'), 'The warmed incorporation dots must render on first visit')
           if (tab.id === 'news-lite') {
             check(visiblePage(tab.id).querySelector('.news-lite-story')?.textContent.includes('Synthetic readiness headline'),
               'News Lite must render its prepared headline on the first visit')

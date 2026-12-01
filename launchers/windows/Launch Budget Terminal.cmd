@@ -3,6 +3,7 @@ rem The shared build backs Budget Terminal.exe from npm run setup:windows, so th
 rem Mark platform-specific build dependencies as development-only in package-lock.json.
 rem The shared build opens Incorporation Map beside S^&P500 with zoomable USGS maps and company dots.
 rem The shared build adds an S^&P 500 incorporation map using SEC filing jurisdictions.
+rem The shared build keeps the incorporation map loaded, fetches only U.S. tiles and spreads company dots inside each state.
 rem The shared build generates identical MCP schemas on Windows and Linux checkouts, and keeps this file in CRLF line endings.
 rem The shared build adds a Linux double-click launcher (launchers/linux) that installs a private Node.js runtime when none is found.
 rem The shared build serves the phone UI from the Vite dev server in development runs, with hot reload in the phone preview, and names the Vite version in development output.

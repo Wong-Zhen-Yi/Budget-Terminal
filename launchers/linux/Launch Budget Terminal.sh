@@ -4,6 +4,7 @@
 # Linux double-click launcher. It runs the shared install, build (including MCP) and verify path in scripts/launch-posix.sh.
 # The shared build opens Incorporation Map beside S&P500 with zoomable USGS maps and company dots.
 # The shared build adds an S&P 500 incorporation map using SEC filing jurisdictions.
+# The shared build keeps the incorporation map loaded, fetches only U.S. tiles and spreads company dots inside each state.
 # The shared build bootstraps a private Node.js runtime on Linux when none is installed.
 # The shared build trusts the desktop shortcut on GNOME (Ubuntu) and XFCE and generates the same MCP schemas as Windows.
 # The shared build gives Linux the same btd commands as Windows, including restart and mobile.

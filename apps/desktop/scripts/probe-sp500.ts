@@ -187,6 +187,26 @@ try {
   assert.equal(fallback.meta.freshness, 'partial')
   assert.ok(fallback.data.warnings.some(message => message.includes('bundled')))
 } finally { globalThis.fetch = realFetch; cache.clear() }
+// Incorporation map placement: every company gets its own dot inside its state's outline.
+{
+  const { placeCompanies, project, tileTouchesStates } = await import('../src/components/sp500/incorporationPlacement.js')
+  const delaware = placeCompanies('DE', 314)
+  assert.equal(delaware.points.length, 314)
+  assert.equal(new Set(delaware.points.map(point => point.join())).size, 314, 'Delaware dots must not stack')
+  for (const [lat, lng] of delaware.points) assert.ok(lat > 38.4 && lat < 39.9 && lng > -75.8 && lng < -75, 'Delaware dots must stay inside Delaware')
+  assert.ok(delaware.revealZoom > 6 && delaware.revealZoom < 9, 'Crowded states reveal dots only when zoomed in')
+  const texas = placeCompanies('TX', 8)
+  assert.equal(texas.revealZoom, 4, 'Small groups read at the national view')
+  assert.ok(texas.points.every(([lat, lng]) => Math.abs(lat - texas.anchor[0]) < 3 && Math.abs(lng - texas.anchor[1]) < 3), 'Small groups stay compact')
+  assert.equal(placeCompanies('DE', 314), delaware, 'Placements are cached')
+  const tile = (lat: number, lng: number, z: number) => {
+    const [x, y] = project(lat, lng)
+    return tileTouchesStates(Math.floor(x * 2 ** z / 256), Math.floor(y * 2 ** z / 256), z)
+  }
+  assert.ok(tile(39, -98, 6) && tile(39, -75.5, 9) && tile(61, -150, 6) && tile(20, -156, 7), 'U.S. tiles load')
+  assert.ok(!tile(30, -50, 6) && !tile(56, -100, 6) && !tile(23, -102, 7) && !tile(50, 10, 5), 'Ocean and other countries are not requested')
+}
+
 console.log('PASS: S&P 500 parsing, risk, breadth, incorporation coverage, company deduplication, SEC filing precedence and cached/offline map reads')
 if (process.argv.includes('--live-incorporation')) {
   const issuer = await fetchSecIncorporation('0000006951')
