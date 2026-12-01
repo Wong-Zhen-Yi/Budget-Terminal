@@ -12,6 +12,23 @@ reference for pre-market changes, rather than the older `pc` field. New York dat
 handle daylight saving time and gaps between sessions. Periodic REST refreshes
 update the reference but cannot overwrite a newer trade with an older close.
 
+## Session coverage and fallback
+
+Finnhub supplies a stock's price only while it has data from the session in
+progress: a trade from today's pre-market or regular session (from 04:00 New York
+time), or a post-market trade after 16:00. Before the open, after the close,
+overnight, at weekends and on weekday holidays, REST repeats the last regular
+close. Until a current trade arrives, the stock uses the providers that apply
+without a key: Hyperliquid equity perp marks for mapped stocks (24-hour change
+basis), then Yahoo. Screen marks follow the same rule, Hyperliquid stream marks
+reach the app for those stocks, and Finnhub does not push its repeated close over
+them. When a current Finnhub trade arrives, Finnhub takes over again. This is
+expected routing, not a failure, so it adds no diagnostic.
+
+During regular hours, a failed Finnhub refresh still keeps the last Finnhub quote
+(marked stale) or a Yahoo stock quote rather than a perp mark. Outside regular
+hours, a failure with no saved Finnhub quote uses perps, then Yahoo.
+
 Saved stock tickers across every portfolio are loaded before scheduling startup
 quotes. Portfolio edits, imports, cloud restores and external store changes refresh
 these priorities automatically. Ticker aliases share one priority and subscription;

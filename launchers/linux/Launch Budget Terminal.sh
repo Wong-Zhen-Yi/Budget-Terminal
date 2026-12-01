@@ -28,6 +28,7 @@
 # The shared build labels agent tool calls with rejected arguments as correctable and stops counting them as lost coverage once the agent retries successfully.
 # The shared build stops agents refetching the same tool: oversized results list their collections and fields, and Claude Code accepts the full result budget.
 # The shared build starts each agent conversation and its Budget Terminal MCP session only when a prompt is sent, so connecting and New chat use no tokens.
+# The shared build uses Hyperliquid perps, then Yahoo, for stocks whose Finnhub quote only repeats the last close, such as pre-market before Finnhub streams a trade.
 # Repository guidelines clarify startup verification and temporary Electron profiles.
 # The shared launcher checks that the new Budget Terminal icons and wordmark are present before opening.
 here=$(cd "$(dirname "$0")" && pwd) || exit 1

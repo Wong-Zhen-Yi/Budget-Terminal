@@ -36,7 +36,7 @@ export class FinnhubQuotes {
   // so one poll's symbol scan shares a single New York clock reading.
   private session?: { minute: number; minutes: number; weekday: boolean }
 
-  private sessionTime(): { minutes: number; weekday: boolean } {
+  private sessionTime(): { minute: number; minutes: number; weekday: boolean } {
     const minute = Math.floor(this.now() / 60_000)
     if (this.session?.minute !== minute) {
       const parts = sessionClock.formatToParts(this.now())
@@ -44,6 +44,28 @@ export class FinnhubQuotes {
       this.session = { minute, minutes: Number(part('hour')) * 60 + Number(part('minute')), weekday: !['Sat', 'Sun'].includes(part('weekday')) }
     }
     return this.session
+  }
+
+  /** New York regular hours by the clock; holidays conservatively follow weekday hours. */
+  regularSession(): boolean {
+    const { minutes, weekday } = this.sessionTime()
+    return weekday && minutes >= 570 && minutes < 960
+  }
+
+  /**
+   * Whether a Finnhub price belongs to the session in progress. Before the open, after
+   * the close and overnight, REST repeats the last regular close, so a quote counts only
+   * when it reflects a trade from today's pre-market or regular session (from 04:00) or,
+   * after the close, a post-market trade. Otherwise callers use the providers they use
+   * without Finnhub: Hyperliquid equity perps, then Yahoo. A weekday holiday's last trade
+   * predates today, which also defers to those providers.
+   */
+  isCurrent(quote: Pick<Quote, 'asOf'>): boolean {
+    const { minute, minutes, weekday } = this.sessionTime()
+    if (!weekday || minutes < 240 || minutes >= 1200 || !quote.asOf) return false
+    // Measured from the window start, which no DST change (02:00) falls inside.
+    const opensAt = (minute - minutes + (minutes >= 960 ? 961 : 240)) * 60_000
+    return quote.asOf >= opensAt
   }
 
   private refreshInterval(symbol: string): number {
@@ -152,8 +174,11 @@ export class FinnhubQuotes {
     // Keep the request budget across key changes; saving a key must not bypass it.
   }
 
+  /** Finnhub replaces other live marks only while it has a current-session price. */
   prefers(symbol: string): boolean {
-    return this.enabled && Boolean(finnhubSymbol(symbol))
+    if (!this.enabled || !finnhubSymbol(symbol)) return false
+    const saved = this.quotes.get(symbol)?.value
+    return saved ? this.isCurrent(saved) : this.regularSession()
   }
 
   subscribe(listener: (quote: Quote) => void): () => void {

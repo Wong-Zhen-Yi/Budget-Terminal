@@ -54,6 +54,8 @@ export function registerIpcHandlers(
   })
   finnhubQuotes.start()
   const stopFinnhubUpdates = finnhubQuotes.subscribe(quote => {
+    // A repeated prior close must not overwrite the perp/Yahoo price shown outside its coverage.
+    if (!finnhubQuotes.isCurrent(quote)) return
     broadcastMobile(CHANNELS.equityMarketChanged, { quotes: [quote], candles: [] })
     for (const window of BrowserWindow.getAllWindows()) {
       if (!window.webContents.isDestroyed()) window.webContents.send(CHANNELS.equityMarketChanged, { quotes: [quote], candles: [] })

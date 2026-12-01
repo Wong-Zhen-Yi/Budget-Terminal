@@ -269,7 +269,8 @@ export async function getPreferredQuoteOverlay(symbol: string, force = false): P
   const result = await captureSources(async () => {
     if (await finnhubQuotes.configured(symbol)) {
       const quote = await finnhubQuotes.resolve(symbol, force)
-      return quote && !quote.stale ? quote.value : undefined
+      // Outside Finnhub's session coverage, mapped stocks use their perp mark.
+      if (quote && finnhubQuotes.isCurrent(quote.value)) return quote.stale ? undefined : quote.value
     }
     if (equityMarket(symbol)) return hyperliquidEquities.getQuote(symbol, force)
   }).catch(() => undefined)
@@ -282,11 +283,19 @@ async function resolveQuote(symbol: string, force = false): Promise<CachedResult
   symbol = symbol.trim().toUpperCase()
   if (isCryptoQuoteSymbol(symbol)) return resolveCryptoQuote(symbol)
   let finnhubFailure: string | undefined
-  try {
-    const quote = await finnhubQuotes.resolve(symbol, force)
-    if (quote) return quote
-  } catch (error) { finnhubFailure = error instanceof Error ? error.message : 'Finnhub quote unavailable.' }
-  const result = await resolveExistingQuote(symbol, force, await finnhubQuotes.configured(symbol))
+  let finnhub: Awaited<ReturnType<typeof finnhubQuotes.resolve>> = null
+  try { finnhub = await finnhubQuotes.resolve(symbol, force) }
+  catch (error) { finnhubFailure = error instanceof Error ? error.message : 'Finnhub quote unavailable.' }
+  if (finnhub) {
+    if (finnhubQuotes.isCurrent(finnhub.value)) return finnhub
+    // Before the open, after the close and overnight Finnhub repeats the last close
+    // until it streams a trade. Use the providers that apply without Finnhub; this is
+    // expected routing, not a failure, so it adds no diagnostic.
+    try { return await resolveExistingQuote(symbol, force) } catch { return finnhub }
+  }
+  // During regular hours a failed Finnhub refresh keeps a stock quote rather than a perp mark.
+  const result = await resolveExistingQuote(symbol, force,
+    await finnhubQuotes.configured(symbol) && finnhubQuotes.regularSession())
   if (!finnhubFailure) return result
   const reason = `${finnhubFailure} Using ${result.value.source ?? 'existing market data provider'}.`
   observeSource({ fetchedAt: Date.now(), stale: result.stale, fromCache: result.fromCache, failures: [reason] })

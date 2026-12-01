@@ -153,6 +153,8 @@ Budget Terminal exposes MCP tools for service operations, page screenshots,
 and connection status. Research tools use the same caches and provider rate gate as the app.
 When Finnhub is configured, saved portfolio stock tickers take priority for REST
 refreshes and live subscriptions, including pre-market trades when supplied.
+A Finnhub quote that only repeats the last close (pre-market before a trade,
+after hours, overnight, weekends) gives way to Hyperliquid equity perps, then Yahoo.
 Background page and MCP requests share the remaining capacity; a requested ticker
 does not gain portfolio priority unless it is saved in a portfolio. Portfolios that
 fit within the 50-symbol stream limit stay subscribed while spare slots rotate;

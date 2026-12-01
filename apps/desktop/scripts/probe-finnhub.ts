@@ -104,6 +104,33 @@ async function probeRefreshPolicy(): Promise<void> {
   console.log('PASS: streaming reference cadence, visible/background priorities, stream fallback, minimized, weekend and extended-hours/DST policies')
 }
 
+function probeSessionCoverage(): void {
+  let now = 0
+  const client = new FinnhubQuotes(async () => undefined, fetch, () => now)
+  // [clock, quote time, current]: November is EST (UTC-5), July is EDT (UTC-4).
+  const cases: Array<[string, string, boolean, string]> = [
+    ['2026-11-13T15:00:00Z', '2026-11-13T14:59:00Z', true, 'regular-session trade'],
+    ['2026-11-13T15:00:00Z', '2026-11-12T21:00:00Z', false, 'holiday or pre-open repeated close'],
+    ['2026-11-13T12:00:00Z', '2026-11-12T21:00:00Z', false, 'pre-market repeated close'],
+    ['2026-11-13T12:00:00Z', '2026-11-13T09:05:00Z', true, 'pre-market trade'],
+    ['2026-11-13T12:00:00Z', '2026-11-13T08:59:00Z', false, 'trade before 04:00'],
+    ['2026-11-13T21:30:00Z', '2026-11-13T21:00:00Z', false, 'regular close during post-market'],
+    ['2026-11-13T21:30:00Z', '2026-11-13T21:10:00Z', true, 'post-market trade'],
+    ['2026-11-14T02:00:00Z', '2026-11-14T00:59:00Z', false, 'overnight'],
+    ['2026-11-14T15:00:00Z', '2026-11-13T21:00:00Z', false, 'weekend'],
+    ['2026-07-14T08:30:00Z', '2026-07-14T08:05:00Z', true, 'DST pre-market trade'],
+    ['2026-07-14T08:30:00Z', '2026-07-14T07:55:00Z', false, 'DST trade before 04:00'],
+  ]
+  for (const [clock, asOf, current, label] of cases) {
+    now = Date.parse(clock)
+    assert.equal(client.isCurrent({ asOf: Date.parse(asOf) }), current, `Session coverage: ${label}`)
+  }
+  now = Date.parse('2026-11-13T15:00:00Z')
+  assert(client.regularSession())
+  now = Date.parse('2026-11-13T12:00:00Z')
+  assert(!client.regularSession())
+}
+
 async function probeStream(): Promise<void> {
   let now = Date.parse('2026-11-13T10:00:00Z')
   let reference = { c: 110, pc: 100, t: Date.parse('2026-11-12T21:00:00Z') / 1_000 }
@@ -127,8 +154,10 @@ async function probeStream(): Promise<void> {
     const socket = sockets[0]
     socket.open()
     assert.deepEqual(socket.sent, [{ type: 'subscribe', symbol: 'AAPL' }])
+    assert(!client.prefers('AAPL'), 'Repeated pre-market close suppressed perp marks')
     socket.message({ type: 'trade', data: [{ s: 'AAPL', p: 121, t: now - 100 }] })
     const pre = await client.resolve('AAPL')
+    assert(client.prefers('AAPL') && client.isCurrent(pre!.value), 'Pre-market trade was not current Finnhub data')
     assert.equal(pre?.value.price, 121)
     assert.equal(pre?.value.asOf, now - 100)
     assert(Math.abs(pre!.value.change - 10) < 1e-9, 'Pre-market used the day-before-yesterday close')
@@ -371,6 +400,7 @@ try {
   assert.deepEqual(visibleIndex.symbolsFor([['stocks', 'AAPL']]), [])
   visibleIndex.stop()
   visibleClient.clear()
+  probeSessionCoverage()
   await probeRefreshPolicy()
   await probeStream()
   await probePortfolioPriority()
@@ -514,7 +544,11 @@ try {
     fallbackCalls += 1
     return { symbol, price: 90, change: 0, absChange: 0, source: 'Hyperliquid fixture', priceBasis: 'equity-perp-mark' }
   }
-  globalThis.fetch = async () => Response.json({ c: 110, pc: 100, t: Date.now() / 1_000 })
+  // Pin the shared client to a regular session; pre-market routing is checked below.
+  let sessionOffset = Date.parse('2026-11-13T16:00:00Z') - Date.now()
+  const sessionNow = () => Date.now() + sessionOffset
+  Object.assign(finnhubQuotes, { now: sessionNow })
+  globalThis.fetch = async () => Response.json({ c: 110, pc: 100, t: sessionNow() / 1_000 })
   finnhubQuotes.setCredentialLoader(async () => 'fixture-only-key')
   assert.equal((await getQuote(' aapl ', true)).source, 'Finnhub')
   assert.equal(fallbackCalls, 0, 'Finnhub did not take precedence over mapped equity provider')
@@ -536,7 +570,7 @@ try {
   assert.equal(heatmapRequests, 0)
   assert.deepEqual(overlay.holdings.map(row => [row.price, row.priceSource]), [[90, 'Hyperliquid fixture'], [95, undefined]])
   assert.equal(overlay.holdings[0].changes, heatmap.holdings[0].changes, 'Current marks must preserve Yahoo historical returns')
-  globalThis.fetch = async () => Response.json({ c: 110, pc: 100, t: Date.now() / 1_000 })
+  globalThis.fetch = async () => Response.json({ c: 110, pc: 100, t: sessionNow() / 1_000 })
   const { applyEquityMarketUpdate } = await import('../src/api/equityStream.js')
   const { retainedLoader } = await import('../src/api/snapshotResult.js')
   const renderer = new QueryClient()
@@ -596,9 +630,33 @@ try {
   assert.equal(missingScreenPrice.rows[0].price, 105)
   assert.match(missingScreenPrice.errors[0]?.reason ?? '', /Finnhub/, 'An actual fallback for a missing price keeps its diagnostic')
   assert.equal(fallbackCalls, 1, 'Only the independent Heatmap used the perpetual provider')
+
+  // 07:00 New York with no Finnhub trade yet: REST repeats Thursday's close, so mapped
+  // stocks use their perp mark and others use Yahoo, without failure diagnostics.
+  sessionOffset = Date.parse('2026-11-13T12:00:00Z') - Date.now()
+  const priorClose = { c: 110, pc: 100, t: Date.parse('2026-11-12T21:00:00Z') / 1_000 }
+  globalThis.fetch = async () => Response.json(priorClose)
+  finnhubQuotes.setCredentialLoader(async () => 'fixture-only-key')
+  const preMarket = await getQuotes(['AAPL', 'TEST'], true)
+  assert.equal(preMarket.quotes.AAPL.source, 'Hyperliquid fixture', 'Pre-market kept a repeated Finnhub close over the perp mark')
+  assert.equal(preMarket.quotes.TEST.source, 'Yahoo Finance', 'Unmapped pre-market stock did not use Yahoo')
+  assert.deepEqual(preMarket.errors, [], 'Expected pre-market routing reported a failure')
+  assert(!finnhubQuotes.prefers('AAPL'), 'Repeated close still suppressed perp stream marks')
+  const preMarketScreen = await markEquityScreenRows([{ ticker: 'AAPL', price: 100 }, { ticker: 'TEST', price: 105 }], true)
+  assert.deepEqual(preMarketScreen.rows.map(row => [row.price, row.priceSource]), [[90, 'Hyperliquid fixture'], [105, 'Yahoo Finance']])
+  // A trade from today's pre-market is current Finnhub data again.
+  globalThis.fetch = async () => Response.json({ ...priorClose, c: 112, t: sessionNow() / 1_000 - 60 })
+  assert.equal((await getQuote('AAPL', true)).source, 'Finnhub', 'Current pre-market Finnhub trade was not preferred')
+  assert(finnhubQuotes.prefers('AAPL'))
+  // Outside regular hours a Finnhub failure with nothing saved also uses the perp mark.
+  globalThis.fetch = async () => new Response('', { status: 401 })
+  finnhubQuotes.setCredentialLoader(async () => 'fixture-only-key')
+  const preMarketFailure = await getQuote('AAPL', true)
+  assert.equal(preMarketFailure.source, 'Hyperliquid fixture')
+  assert.match(preMarketFailure.fallbackReason ?? '', /Finnhub/)
   finnhubQuotes.setCredentialLoader(async () => undefined)
   assert.equal((await getQuote('AAPL', true)).source, 'Hyperliquid fixture')
-  console.log('PASS: Finnhub precedence, large portfolio queuing, stale stock retention, perp overwrite protection, stock-only fallback, key removal/replacement, automatic updates, provenance, coalescing, budget/cooldown and secret redaction')
+  console.log('PASS: Finnhub precedence, large portfolio queuing, stale stock retention, perp overwrite protection, stock-only fallback, pre-market perp/Yahoo fallback, key removal/replacement, automatic updates, provenance, coalescing, budget/cooldown and secret redaction')
 
   if (process.argv.includes('--live')) {
     const entry = join(directory, 'live.cjs')
