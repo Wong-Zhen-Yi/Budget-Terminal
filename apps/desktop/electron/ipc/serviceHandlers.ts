@@ -12,6 +12,7 @@ import { getArticles, saveArticles } from '../services/articlesStore.js'
 import type { ArticlesMutation } from '../shared/articles.js'
 import { getBitcoin } from '../services/bitcoin.js'
 import { getEth } from '../services/eth.js'
+import { getMemoryPrices } from '../services/memory.js'
 import { getDefeatBetaTerminal } from '../services/defeatbeta/terminal.js'
 import type { DefeatBetaTerminalRequest } from '../shared/defeatbetaTerminal.js'
 import type { SofiRequest } from '../shared/sofi.js'
@@ -265,6 +266,7 @@ export function registerServiceHandlers(registerRoute: RegisterService): void {
 
   handle(CHANNELS.bitcoin, getBitcoin)
   handle(CHANNELS.eth, getEth)
+  handle(CHANNELS.memoryPrices, getMemoryPrices)
   handle(CHANNELS.bmnr, (request: BmnrRequest) => provider.bmnr(request))
   handle(CHANNELS.sofi, (request: SofiRequest) => provider.sofi(request))
   handle(CHANNELS.hood, (request: HoodRequest) => provider.hood(request))

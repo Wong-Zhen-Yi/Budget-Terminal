@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build adds a Memory Focus page: DRAM, module, NAND and card spot prices per GB, an interactive all-memory $/GB history and its MCP tool.
 # The shared build backs the Windows Budget Terminal.exe from npm run setup:windows, the counterpart of setup:linux.
 # Mark platform-specific build dependencies as development-only in package-lock.json.
 # Linux double-click launcher. It runs the shared install, build (including MCP) and verify path in scripts/launch-posix.sh.

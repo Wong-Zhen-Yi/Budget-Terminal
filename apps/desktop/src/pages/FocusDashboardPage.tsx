@@ -36,6 +36,7 @@ const topics: Record<string, { category: Exclude<Filter, 'all'>; summary: string
   gold: { category: 'macro', summary: 'Bullion, yields & the dollar' },
   macro: { category: 'macro', summary: 'Growth, inflation & rates' },
   oil: { category: 'macro', summary: 'Crude, inventories & demand', keywords: 'WTI Brent' },
+  memory: { category: 'macro', summary: 'DRAM & NAND price per GB', keywords: 'DRAM NAND flash RAM SSD storage DDR5 DRAMeXchange' },
 }
 
 export function FocusDashboardPage({ tabs, onSelectTab, obscuredPages }: {

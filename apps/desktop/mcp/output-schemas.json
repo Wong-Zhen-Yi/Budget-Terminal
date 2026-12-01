@@ -27475,6 +27475,342 @@
       }
     }
   },
+  "memoryPrices": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$ref": "#/definitions/Output_memoryPrices",
+    "definitions": {
+      "Output_memoryPrices": {
+        "$ref": "#/definitions/McpOutputEnvelope%3CMemoryPricesPayload%3E"
+      },
+      "McpOutputEnvelope<MemoryPricesPayload>": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/definitions/MemoryPricesPayload"
+          },
+          "meta": {
+            "$ref": "#/definitions/McpOutputEnvelopeMeta"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/McpOutputEnvelopeError"
+            }
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
+      "MemoryPricesPayload": {
+        "type": "object",
+        "properties": {
+          "quotes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/MemoryQuote"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/MemoryHistoryPoint"
+            }
+          },
+          "longRun": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/MemoryLongRunPoint"
+            }
+          },
+          "archive": {
+            "$ref": "#/definitions/MemoryArchiveStatus"
+          }
+        },
+        "required": [
+          "quotes",
+          "history",
+          "longRun",
+          "archive"
+        ],
+        "additionalProperties": false
+      },
+      "MemoryQuote": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/definitions/MemoryCategory"
+          },
+          "capacityGb": {
+            "type": "number",
+            "description": "Capacity of one quoted unit (chip, die equivalent, module or card) in gigabytes."
+          },
+          "average": {
+            "type": "number",
+            "description": "Session average in USD per unit."
+          },
+          "high": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "changePct": {
+            "type": "number",
+            "description": "Session (or average) change in percent as published."
+          },
+          "perGb": {
+            "type": "number"
+          },
+          "ett": {
+            "type": "boolean",
+            "description": "Effectively tested parts trade at a discount and are excluded from category medians."
+          },
+          "cadence": {
+            "$ref": "#/definitions/MemoryCadence"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "Board's \"Last Update\" time in epoch ms."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "capacityGb",
+          "average",
+          "perGb",
+          "ett",
+          "cadence",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "description": "One DRAMeXchange line, normalized to US dollars per gigabyte."
+      },
+      "MemoryCategory": {
+        "type": "string",
+        "enum": [
+          "dram",
+          "module",
+          "lpddr",
+          "gddr",
+          "flash",
+          "wafer",
+          "emmc",
+          "card",
+          "usb"
+        ]
+      },
+      "MemoryCadence": {
+        "type": "string",
+        "enum": [
+          "daily",
+          "weekly",
+          "biweekly",
+          "monthly"
+        ]
+      },
+      "MemoryHistoryPoint": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "YYYY-MM-DD of the newest board update in the observation (Taipei time)."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "archive",
+              "live"
+            ]
+          },
+          "categories": {
+            "$ref": "#/definitions/Partial%3CRecord%3CMemoryCategory%2Cnumber%3E%3E"
+          },
+          "items": {
+            "$ref": "#/definitions/Record%3Cstring%2Cnumber%3E",
+            "description": "USD per GB keyed by quote id."
+          }
+        },
+        "required": [
+          "date",
+          "source",
+          "categories",
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "A dated set of per-gigabyte observations; categories hold the capacity-weighted basket of graded (non-eTT) lines."
+      },
+      "Partial<Record<MemoryCategory,number>>": {
+        "type": "object",
+        "properties": {
+          "dram": {
+            "type": "number"
+          },
+          "module": {
+            "type": "number"
+          },
+          "lpddr": {
+            "type": "number"
+          },
+          "gddr": {
+            "type": "number"
+          },
+          "flash": {
+            "type": "number"
+          },
+          "wafer": {
+            "type": "number"
+          },
+          "emmc": {
+            "type": "number"
+          },
+          "card": {
+            "type": "number"
+          },
+          "usb": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Record<string,number>": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "number"
+        }
+      },
+      "MemoryLongRunPoint": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number"
+          },
+          "dram": {
+            "type": "number"
+          },
+          "flash": {
+            "type": "number"
+          },
+          "ssd": {
+            "type": "number"
+          },
+          "hdd": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "year"
+        ],
+        "additionalProperties": false,
+        "description": "Inflation-adjusted (constant 2020 US$) price per gigabyte by year."
+      },
+      "MemoryArchiveStatus": {
+        "type": "object",
+        "properties": {
+          "captures": {
+            "type": "number",
+            "description": "Monthly public archive captures known for the price board."
+          },
+          "examined": {
+            "type": "number",
+            "description": "Captures already read (including those without usable tables)."
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "captures",
+          "examined",
+          "running"
+        ],
+        "additionalProperties": false
+      },
+      "McpOutputEnvelopeMeta": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "MCP saved-domain revision for compare-and-swap edits; omitted on ordinary research."
+          },
+          "source": {
+            "type": "string"
+          },
+          "freshness": {
+            "$ref": "#/definitions/McpOutputFreshness"
+          },
+          "fetchedAt": {
+            "type": "number"
+          },
+          "asOf": {
+            "type": "number",
+            "description": "Provider observation timestamp, distinct from successful retrieval time."
+          },
+          "expiresAt": {
+            "type": "number",
+            "description": "Earliest source cache expiry, including dependencies of a derived payload."
+          },
+          "cacheAgeSeconds": {
+            "type": "number"
+          },
+          "failureReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "freshness",
+          "fetchedAt"
+        ],
+        "additionalProperties": false
+      },
+      "McpOutputFreshness": {
+        "type": "string",
+        "enum": [
+          "fresh",
+          "cached",
+          "stale",
+          "partial",
+          "failed"
+        ]
+      },
+      "McpOutputEnvelopeError": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "The symbol the failure belongs to — or, on the pages whose panels share one envelope, the block label that panel looks itself up by (`warningOf` on Pre-Market and News)."
+          }
+        },
+        "required": [
+          "source",
+          "reason",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
   "heatmap": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "$ref": "#/definitions/Output_heatmap",

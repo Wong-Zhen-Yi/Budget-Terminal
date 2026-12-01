@@ -126,6 +126,8 @@
     "probe:pltr-ui": "tsx scripts/probe-pltr-ui.ts",
     "probe:gold": "tsx scripts/probe-gold.ts",
     "probe:oil": "tsx scripts/probe-oil.ts",
+    "probe:memory": "tsx scripts/probe-memory.ts",
+    "probe:memory-ui": "tsx scripts/probe-memory-ui.ts",
     "probe:forex": "tsx scripts/probe-forex.ts",
     "probe:crypto": "tsx scripts/probe-crypto.ts",
     "probe:crypto-ui": "tsx scripts/probe-crypto-ui.ts",

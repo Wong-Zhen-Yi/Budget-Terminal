@@ -229,6 +229,11 @@ try {
               { seriesId: 'CPIAUCSL', available: true, latest: 2.64, latestDate: asOf },
               { seriesId: 'GDPC1', available: true, latest: 3.2, latestDate: '2026-07-01' },
             ] }, '2.64%', '3.20%'],
+            ['Memory', queryKeys.memoryPrices, { quotes: [
+              { category: 'dram', average: 59.433, capacityGb: 2, ett: false, updatedAt: timestamp },
+              { category: 'dram', average: 5.26, capacityGb: 1, ett: true, updatedAt: timestamp },
+              { category: 'wafer', average: 13.786, capacityGb: 64, ett: false, updatedAt: timestamp },
+            ] }, '$29.72', '$0.215'],
             ['MU', queryKeys.mu, { earnings: { period, metrics: [
               { id: 'revenue', value: 9e9 }, { id: 'nonGaapGrossMargin', value: 45 },
             ] } }, '$9.0B', '45.0%'],

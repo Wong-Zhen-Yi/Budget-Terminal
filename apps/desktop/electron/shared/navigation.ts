@@ -21,7 +21,7 @@ export function resolveMainPage(mainPage: string | undefined, order: readonly st
 export const FOCUS_WORKSPACE = {
   id: 'focus',
   label: 'Focus',
-  pages: [FOCUS_DASHBOARD_TAB_ID, 'macro', 'bmnr', 'bitcoin', 'eth', 'pltr', 'hood', 'hims', 'sofi', 'mu', 'googl', 'anthropic', 'amzn', 'avgo', 'nvda', 'semiconductors', 'homebuilders', 'vst', 'gold', 'oil'],
+  pages: [FOCUS_DASHBOARD_TAB_ID, 'macro', 'bmnr', 'bitcoin', 'eth', 'pltr', 'hood', 'hims', 'sofi', 'mu', 'googl', 'anthropic', 'amzn', 'avgo', 'nvda', 'semiconductors', 'homebuilders', 'vst', 'gold', 'oil', 'memory'],
 }
 
 /** Stable workspace membership for navigation. */

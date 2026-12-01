@@ -24,6 +24,15 @@ separate snapshot times and distinguish rolling burn from completed UTC
 issuance. Keep partial coverage and stale-data warnings.
 Screenshot page `eth`.
 
+Use `budget_terminal_memory_prices` for the Memory Focus page. Prices are USD
+per GB. Keep the three sources distinct: DRAMeXchange spot boards (`quotes`, with
+each board's `updatedAt` and cadence), dated history from Internet Archive
+captures and the app's own readings (`history`, capacity-weighted category
+baskets of graded parts), and the annual inflation-adjusted Our World in Data
+series (`longRun`). Spot quotes are not retail prices. eTT parts are lower grade.
+Mention `archive` progress when the history is still being backfilled.
+Screenshot page `memory`.
+
 `budget_terminal_hood` includes Robinhood's reviewed November 2026 investor
 presentation and Q3 2026 earnings deck alongside market, financial and operating
 reports. History covers five individual quarters from Q3 2025 through Q3 2026.

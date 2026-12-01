@@ -1,4 +1,5 @@
 @echo off
+rem The shared build adds a Memory Focus page: DRAM, module, NAND and card spot prices per GB, an interactive all-memory $/GB history and its MCP tool.
 rem The shared build backs Budget Terminal.exe from npm run setup:windows, so the exe always opens current source.
 rem Mark platform-specific build dependencies as development-only in package-lock.json.
 rem The shared build opens Incorporation Map beside S^&P500 with zoomable USGS maps and company dots.

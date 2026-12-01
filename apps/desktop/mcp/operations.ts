@@ -70,6 +70,7 @@ export const operations = {
   sp500Breadth: 'Get S&P 500 market breadth.',
   gold: 'Get gold market research. Market quote asOf fields carry the provider observation time when available.',
   oil: 'Get oil market research. Market quote asOf fields carry the provider observation time when available.',
+  memoryPrices: 'Get memory and storage prices normalized to USD per GB. quotes are the public DRAMeXchange spot boards (DRAM chips, modules, GDDR, NAND flash, NAND wafers, memory cards and others as published) with session average, high/low, change and the board update time; eTT parts are lower-grade. history holds dated per-GB lines and capacity-weighted category baskets: archived monthly captures from the Internet Archive plus readings saved by this app (archive.examined/captures reports backfill progress). longRun holds annual inflation-adjusted (constant 2020 US$) DRAM, flash, SSD and disk prices per GB from Our World in Data. Spot chip prices are not retail prices; keep each source and date distinct.',
   heatmap: 'Get equity heatmap data with daily Yahoo close history for historical replay. Uncached history batches are paced. Replay uses current issuer holdings and weights. Current prices can use labelled Hyperliquid equity perpetual marks for mapped symbols.',
   etfHoldings: 'Get ETF holdings and coverage.',
   etfArbitrage: 'Analyze an ETF basket and pricing.',

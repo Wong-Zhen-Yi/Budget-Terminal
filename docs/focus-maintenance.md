@@ -12,7 +12,7 @@ The command derives coverage from the Focus topic pages and fails if any topic l
 Run deterministic calculation/parser/cache checks with:
 
 ```sh
-npm run probe:maintenance -- --only=bitcoin,bmnr,pltr,hood,hims,sofi,mu,amzn,avgo,semiconductors,vst,loading
+npm run probe:maintenance -- --only=bitcoin,bmnr,pltr,hood,hims,sofi,mu,amzn,avgo,semiconductors,vst,memory,loading
 ```
 
 After building, run renderer checks with:
@@ -20,6 +20,8 @@ After building, run renderer checks with:
 ```sh
 npm run probe:maintenance -- --ui --only=bitcoin-ui,pltr-ui,hood-ui,hims-ui,sofi-ui,mu-ui,amzn-ui,avgo-ui,semiconductors-ui,vst-ui
 ```
+
+Memory reads the public DRAMeXchange spot boards, monthly Internet Archive captures of those boards since 2014 and Our World in Data's long-run series. `npm run probe:memory -- --offline` covers unit parsing (bits on chip boards, bytes on module and card boards), eTT exclusion from the capacity-weighted baskets, archive backfill order and retry, and saved-history reloads. Without `--offline` it also reads each live source. If DRAMeXchange changes its homepage tables, update `parseDramExchangeBoards` in `apps/desktop/electron/shared/memory.ts` and its fixture in `apps/desktop/scripts/fixtures/memory.ts`.
 
 Renderer probes exercise the existing explicit refresh hooks, retained snapshots, diagnostics, chart/layout behavior and warmed revisits. They must not restore removed refresh controls or global diagnostics banners.
 

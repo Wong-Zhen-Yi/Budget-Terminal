@@ -351,6 +351,7 @@
               "hims",
               "gold",
               "oil",
+              "memory",
               "backtest",
               "ipo",
               "institutions",
@@ -2953,6 +2954,23 @@
         "$ref": "#/definitions/OilRequest"
       },
       "OilRequest": {
+        "type": "object",
+        "properties": {
+          "force": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "memoryPrices": {
+    "$ref": "#/definitions/Input_memoryPrices",
+    "definitions": {
+      "Input_memoryPrices": {
+        "$ref": "#/definitions/MemoryPricesRequest"
+      },
+      "MemoryPricesRequest": {
         "type": "object",
         "properties": {
           "force": {

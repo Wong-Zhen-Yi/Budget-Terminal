@@ -71,6 +71,7 @@
     "probe:sp500": "npm run --workspace budget-terminal-desktop probe:sp500 --",
     "probe:gold": "npm run --workspace budget-terminal-desktop probe:gold --",
     "probe:oil": "npm run --workspace budget-terminal-desktop probe:oil --",
+    "probe:memory": "npm run --workspace budget-terminal-desktop probe:memory --",
     "probe:crypto": "npm run --workspace budget-terminal-desktop probe:crypto --",
     "probe:cards": "npm run --workspace budget-terminal-desktop probe:cards --",
     "probe:price": "npm run --workspace budget-terminal-desktop probe:price --",

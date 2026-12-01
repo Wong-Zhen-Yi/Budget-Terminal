@@ -86,6 +86,7 @@ export function queryFreshness(queryKey: QueryKey): number {
   if (root === 'hims') return FRESHNESS.hims
   if (root === 'gold') return FRESHNESS.goldMarket
   if (root === 'oil') return FRESHNESS.oilMarket
+  if (root === 'memoryPrices') return FRESHNESS.memorySpot
   if (root === 'calendarMonth' || root === 'earningsCalendar') return FRESHNESS.calendar
   if (root === 'economic' || root === 'money') return FRESHNESS.economic
   if (root === 'institutions') return FRESHNESS.institutions

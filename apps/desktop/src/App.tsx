@@ -57,6 +57,7 @@ import { BondsPage } from '@/pages/BondsPage'
 import { ForexPage } from '@/pages/ForexPage'
 import { GoldPage } from '@/pages/GoldPage'
 import { OilPage } from '@/pages/OilPage'
+import { MemoryPage } from '@/pages/MemoryPage'
 import { CryptoPage } from '@/pages/CryptoPage'
 import { DictionaryPage } from '@/pages/DictionaryPage'
 import { FundamentalsPage } from '@/pages/FundamentalsPage'
@@ -718,6 +719,8 @@ function renderPage({
       <GoldPage onStatusChange={onStatusChange} />
     ) : tabId === 'oil' ? (
       <OilPage onStatusChange={onStatusChange} />
+    ) : tabId === 'memory' ? (
+      <MemoryPage onStatusChange={onStatusChange} />
     ) : tabId === 'dictionary' ? (
       <DictionaryPage onStatusChange={onStatusChange} />
     ) : tabId === 'money' ? (

@@ -14,6 +14,8 @@ import type { ArticlePdfRequest, ArticlePdfResult } from './articles.js'
 export type { Article, ArticlesPayload, ArticlesMutation } from './articles.js'
 import type { BitcoinPayload, BitcoinRequest } from './bitcoin.js'
 import type { EthPayload, EthRequest } from './eth.js'
+import type { MemoryPricesPayload, MemoryPricesRequest } from './memory.js'
+export type { MemoryPricesPayload, MemoryPricesRequest } from './memory.js'
 export type { EthRequest } from './eth.js'
 import type { SofiPayload, SofiRequest } from './sofi.js'
 export type { SofiPayload, SofiRequest } from './sofi.js'
@@ -1450,6 +1452,7 @@ export const TABS: ReadonlyArray<{ id: string; label: string; implemented: boole
   { id: 'hims', label: 'HIMS', implemented: true },
   { id: 'gold', label: 'Gold', implemented: true },
   { id: 'oil', label: 'Oil', implemented: true },
+  { id: 'memory', label: 'Memory', implemented: true },
   { id: 'backtest', label: 'Backtest', implemented: true },
   { id: 'ipo', label: 'IPO', implemented: true },
   { id: 'institutions', label: 'Institutions', implemented: true },
@@ -3684,6 +3687,7 @@ export const CHANNELS = {
   sp500Breadth: 'sp500:breadth',
   gold: 'gold:read',
   oil: 'oil:read',
+  memoryPrices: 'memoryPrices:read',
   heatmap: 'heatmap:read',
   pageProgress: 'page:progress',
   heatmapProgress: 'heatmap:progress',
@@ -3953,6 +3957,7 @@ export interface DesktopApi {
   sp500Breadth(request: Sp500BreadthRequest): Promise<Envelope<Sp500Breadth>>
   gold(request: GoldRequest): Promise<Envelope<GoldPayload>>
   oil(request: OilRequest): Promise<Envelope<OilPayload>>
+  memoryPrices(request: MemoryPricesRequest): Promise<Envelope<MemoryPricesPayload>>
   heatmap(request: HeatmapRequest): Promise<Envelope<HeatmapPayload>>
   /** In-memory preview only; never starts provider work. */
   pageProgress(key: string): Promise<Envelope<unknown> | null>

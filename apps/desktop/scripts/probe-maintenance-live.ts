@@ -21,6 +21,7 @@ delete process.env.ELECTRON_RUN_AS_NODE
 const { yahooProvider: provider } = await import('../electron/services/provider.js')
 const { getBitcoin } = await import('../electron/services/bitcoin.js')
 const { getEth } = await import('../electron/services/eth.js')
+const { createMemoryService, memoryFetchers } = await import('../electron/services/memory.js')
 const { getForexQuotes, getForexHistory, getForexNews } = await import('../electron/services/forex.js')
 const { cache } = await import('../electron/services/cache.js')
 const { yahoo, paced } = await import('../electron/services/yahoo/client.js')
@@ -107,6 +108,12 @@ const tasks: Task[] = [
     }
     if (!benchmarks?.opec) return 'Optional OPEC Reference Basket unavailable from the official archive.'
   } },
+  { name: 'memoryPrices', pages: ['memory'], check: result => {
+    const { quotes, longRun } = (result as Awaited<ReturnType<ReturnType<typeof createMemoryService>['getMemoryPrices']>>).data
+    assert.ok(quotes.some(quote => quote.category === 'dram' && !quote.ett && quote.perGb > 0), 'DRAM spot board unavailable')
+    assert.ok(quotes.some(quote => quote.category === 'wafer' || quote.category === 'flash'), 'NAND spot board unavailable')
+    if (!longRun.length) return 'Optional long-run price history unavailable.'
+  }, run: () => createMemoryService({ ...memoryFetchers, storePath: () => join(scratch, 'memory-prices.json') }, { backfill: false }).getMemoryPrices({}) },
   { name: 'pltrMarket', pages: ['pltr'], run: () => provider.stocks({ symbol: 'PLTR', force: true }), check: result => {
     const data = result.data as Awaited<ReturnType<typeof provider.stocks>>['data']
     assert.equal(data.symbol, 'PLTR')

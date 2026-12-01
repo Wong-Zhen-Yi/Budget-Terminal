@@ -659,6 +659,16 @@ export function buildTasks(
         staleTime: queryFreshness(queryKeys.oil),
       }, onSnapshot),
   })
+  tasks.push({
+    tab: 'memory',
+    label: 'Memory prices per GB',
+    run: (client, backgroundOrder, onSnapshot) =>
+      warmStartupQuery(client, {
+        queryKey: queryKeys.memoryPrices,
+        queryFn: () => api.memoryPrices({ background: true, backgroundOrder }),
+        staleTime: queryFreshness(queryKeys.memoryPrices),
+      }, onSnapshot),
+  })
 
   const newsKey = queryKeys.newsPage(every)
   const newsOptions = (backgroundOrder?: number) => ({

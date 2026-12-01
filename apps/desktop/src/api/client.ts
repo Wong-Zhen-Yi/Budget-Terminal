@@ -22,7 +22,7 @@ const reloadReadMethods = new Set([
   'etfAum', 'etfHoldings', 'anthropic', 'googl', 'nvda', 'amzn', 'mu', 'avgo', 'semiconductors', 'homebuilders',
   'vst', 'sofi', 'hims', 'hood', 'bmnr', 'gold',
   'youtube', 'heatmap', 'tradingVolumes', 'chartsHistory', 'valuation',
-  'projections', 'optionsExpirations', 'optionsChain', 'bitcoin', 'eth', 'sp500', 'sp500Breadth',
+  'projections', 'optionsExpirations', 'optionsChain', 'bitcoin', 'eth', 'memoryPrices', 'sp500', 'sp500Breadth',
   'marketCap', 'marketCapSales', 'priceScreen', 'discovery',
 ])
 
@@ -87,6 +87,7 @@ export const queryKeys = {
   crypto: ['crypto', 'hyperliquid-coingecko-v3'] as const,
   bitcoin: ['bitcoin'] as const,
   eth: ['eth', 'protocol'] as const,
+  memoryPrices: ['memoryPrices'] as const,
   bmnr: ['bmnr'] as const,
   sofi: ['sofi'] as const,
   mu: ['mu'] as const,

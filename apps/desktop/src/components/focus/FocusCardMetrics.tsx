@@ -11,6 +11,7 @@ import type { GooglPayload } from '@shared/googl'
 import type { HimsPayload } from '@shared/hims'
 import type { HomebuildersPayload } from '@shared/homebuilders'
 import type { HoodPayload } from '@shared/hood'
+import { basketPerGb, type MemoryPricesPayload } from '@shared/memory'
 import type { MuPayload } from '@shared/mu'
 import type { NvdaPayload } from '@shared/nvda'
 import { pltrHistory } from '@shared/pltr'
@@ -175,6 +176,14 @@ const metrics: Record<string, ReturnType<typeof metricPair> | undefined> = {
     }
     return [rate('CPIAUCSL', date => shortMonth.format(date)),
       rate('GDPC1', date => `Q${Math.floor(date.getUTCMonth() / 3) + 1} ${date.getUTCFullYear()}`)]
+  }),
+  memory: metricPair<MemoryPricesPayload>(queryKeys.memoryPrices, ['DRAM chip / GB', 'NAND wafer / GB'], ({ quotes }) => {
+    const basket = (category: string) => {
+      const lines = quotes.filter(quote => quote.category === category)
+      return reading(basketPerGb(lines), value => value >= 1 ? currency(value) : `$${value.toPrecision(3)}`,
+        lines.length ? dated(Math.max(...lines.map(quote => quote.updatedAt))) : undefined)
+    }
+    return [basket('dram'), basket('wafer')]
   }),
   mu: metricPair<MuPayload>(queryKeys.mu, ['Qtr. revenue', 'Adj. gross mgn'], ({ earnings }) => [
     reading(earnings?.metrics.find(item => item.id === 'revenue')?.value, compactCurrency, earnings?.period),

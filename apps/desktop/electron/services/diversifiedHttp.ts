@@ -8,6 +8,9 @@ export const DIVERSIFIED_BUDGETS = {
   growthepie: { label: 'growthepie', minute: 10, day: 10 * 60 * 24 },
   'coin-metrics': { label: 'Coin Metrics', minute: 6, day: 1_000 },
   ultrasound: { label: 'ultrasound.money', minute: 10, day: 1_000 },
+  dramexchange: { label: 'DRAMeXchange', minute: 6, day: 500 },
+  'internet-archive': { label: 'Internet Archive', minute: 25, day: 1_500 },
+  owid: { label: 'Our World in Data', minute: 6, day: 200 },
 } as const
 export type DiversifiedProvider = keyof typeof DIVERSIFIED_BUDGETS
 const publicHosts: Record<DiversifiedProvider, string[]> = {
@@ -18,6 +21,9 @@ const publicHosts: Record<DiversifiedProvider, string[]> = {
   growthepie: ['api.growthepie.com', 'sse.growthepie.com'],
   'coin-metrics': ['community-api.coinmetrics.io'],
   ultrasound: ['ultrasound.money'],
+  dramexchange: ['www.dramexchange.com'],
+  'internet-archive': ['web.archive.org'],
+  owid: ['ourworldindata.org'],
 }
 
 /** Fail over immediately under pressure, without queueing the whole startup behind one provider. */

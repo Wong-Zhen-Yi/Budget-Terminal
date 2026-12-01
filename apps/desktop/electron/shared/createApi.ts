@@ -115,6 +115,7 @@ export function createApi(invoke: Invoke, subscribe: Subscribe, platform: NodeJS
     sp500Breadth: (request) => invoke(CHANNELS.sp500Breadth, request),
     gold: (request) => invoke(CHANNELS.gold, request),
     oil: (request) => invoke(CHANNELS.oil, request),
+    memoryPrices: (request) => invoke(CHANNELS.memoryPrices, request),
     heatmap: (request) => invoke(CHANNELS.heatmap, request),
     pageProgress: (key) => invoke(CHANNELS.pageProgress, key),
     heatmapProgress: (etf) => invoke(CHANNELS.heatmapProgress, etf),

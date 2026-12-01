@@ -1,0 +1,130 @@
+/*
+ * Memory: what a gigabyte costs on each public spot board, where that sits in its
+ * recorded range, every board on one $/GB timeline, the board itself, and six decades
+ * of inflation-adjusted context. Colours come from the locked theme tokens; the five
+ * series hues are the validated categorical slots used only for chart identity.
+ */
+.mem-page {
+  container: memory / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  color: var(--color-text);
+  font-size: 13px;
+}
+.mem-frame {
+  display: grid;
+  flex: 1;
+  grid-template-areas:
+    'header header'
+    'tiles tiles'
+    'history board'
+    'history longrun';
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 0.5fr);
+  grid-template-rows: auto auto minmax(0, 1.35fr) minmax(200px, 1fr);
+  gap: 8px;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: 8px 10px 10px;
+}
+.mem-page button:focus-visible,
+.mem-chart:focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 1px; }
+.mem-dim { color: var(--color-text-dim); }
+.mem-up { color: var(--color-up); }
+.mem-down { color: var(--color-down); }
+.mem-empty { margin: auto; padding: 16px; color: var(--color-text-dim); font-size: 12px; text-align: center; }
+.mem-swatch { display: inline-block; flex-shrink: 0; inline-size: 16px; block-size: 0; margin-right: 6px; border-top-width: 2px; vertical-align: middle; }
+
+/* Header ------------------------------------------------------------- */
+.mem-header { grid-area: header; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.mem-header h1 { font-family: var(--font-mono); font-size: 20px; font-weight: 700; letter-spacing: .04em; }
+.mem-header h1 span { color: var(--color-text-muted); font-weight: 400; letter-spacing: 0; }
+.mem-header p { color: var(--color-text-muted); font-size: 12px; }
+.mem-sources { display: flex; align-items: center; gap: 6px; }
+.mem-sources button { min-block-size: 26px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: 6px; color: var(--color-text-muted); font-size: 12px; }
+.mem-sources button:hover { color: var(--color-text); background: var(--color-surface-hover); }
+.mem-sources span { color: var(--color-down); font-size: 12px; }
+
+/* Gigabyte tiles ------------------------------------------------------ */
+.mem-tiles { grid-area: tiles; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.mem-tile { display: flex; flex-direction: column; gap: 3px; min-inline-size: 0; padding: 9px 12px 8px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); }
+.mem-tile h2 { color: var(--color-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.mem-tile__value { font-family: var(--font-mono); font-size: 24px; font-weight: 700; line-height: 1.15; }
+.mem-tile__change { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mem-tile__caption { overflow: hidden; color: var(--color-text-dim); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.mem-range { margin-top: 3px; }
+.mem-range__track { position: relative; block-size: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--color-border) 0%, var(--color-border-strong) 100%); }
+.mem-range__track span { position: absolute; top: 50%; inline-size: 10px; block-size: 10px; border: 2px solid var(--color-surface); border-radius: 50%; background: var(--color-text); transform: translate(-50%, -50%); }
+.mem-range__ends { display: flex; justify-content: space-between; gap: 6px; margin-top: 3px; color: var(--color-text-dim); font-family: var(--font-mono); font-size: 10px; white-space: nowrap; }
+
+/* Panels -------------------------------------------------------------- */
+.mem-history, .mem-board, .mem-longrun {
+  display: flex; flex-direction: column; min-block-size: 0; min-inline-size: 0;
+  padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface);
+}
+.mem-history { grid-area: history; }
+.mem-board { grid-area: board; padding-bottom: 4px; }
+.mem-longrun { grid-area: longrun; }
+.mem-panel-head { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 6px; }
+.mem-panel-head h2 { font-size: 13px; font-weight: 600; }
+.mem-panel-head > span { font-size: 11px; }
+.mem-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.mem-seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); }
+.mem-seg button { min-block-size: 24px; padding: 0 9px; border-radius: 4px; color: var(--color-text-muted); font-size: 12px; white-space: nowrap; }
+.mem-seg button:hover { color: var(--color-text); }
+.mem-seg button[aria-pressed='true'] { color: var(--color-text); background: var(--color-accent-dim); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.mem-legend { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 4px; }
+.mem-legend button { display: inline-flex; align-items: center; min-block-size: 24px; padding: 0 8px; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text); font-size: 12px; }
+.mem-legend button[aria-pressed='false'] { color: var(--color-text-dim); border-style: dashed; }
+.mem-legend button[aria-pressed='false'] .mem-swatch { opacity: .35; }
+.mem-legend button:hover { background: var(--color-surface-hover); }
+.mem-coverage { margin-left: auto; color: var(--color-text-dim); font-size: 11px; white-space: nowrap; }
+.mem-note { flex-shrink: 0; margin-top: 4px; color: var(--color-text-dim); font-size: 11px; }
+
+/* Chart --------------------------------------------------------------- */
+.mem-chart { position: relative; flex: 1; min-block-size: 120px; overflow: hidden; outline: none; cursor: crosshair; }
+.mem-chart svg { position: absolute; inset: 0; display: block; }
+.mem-chart--empty { display: flex; align-items: center; justify-content: center; cursor: default; }
+.mem-chart--empty p { color: var(--color-text-dim); font-size: 12px; }
+.mem-chart__grid line { stroke: var(--color-border); stroke-width: 1; }
+.mem-chart__grid text, .mem-chart__axis { fill: var(--color-text-dim); font-family: var(--font-mono); font-size: 10px; }
+.mem-chart__reference { stroke: var(--color-border-strong); stroke-dasharray: 3 3; }
+.mem-chart__line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mem-chart__dot { stroke: var(--color-surface); stroke-width: 2; }
+.mem-chart__end line { stroke-width: 1; opacity: .55; }
+.mem-chart__end text { fill: var(--color-text-muted); font-size: 11px; }
+.mem-chart__cursor line { stroke: var(--color-text-dim); stroke-width: 1; }
+.mem-chart__cursor circle { stroke: var(--color-surface); stroke-width: 2; }
+.mem-chart__tip {
+  position: absolute; z-index: 2; display: grid; gap: 2px; min-inline-size: 150px; padding: 6px 8px;
+  border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-surface-raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-bg) 70%, transparent); pointer-events: none; font-size: 12px;
+}
+.mem-chart__tip strong { margin-bottom: 2px; color: var(--color-text-muted); font-size: 11px; font-weight: 600; }
+.mem-chart__tip span { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 6px; }
+.mem-chart__tip i { inline-size: 14px; border-top-width: 2px; }
+.mem-chart__tip b { font-family: var(--font-mono); font-weight: 600; }
+
+/* Spot board ---------------------------------------------------------- */
+.mem-board__scroll { flex: 1; min-block-size: 0; overflow: auto; }
+.mem-board__table { inline-size: 100%; border-collapse: collapse; font-size: 12px; }
+.mem-board__table thead th { position: sticky; top: 0; z-index: 1; padding: 3px 6px; background: var(--color-surface); color: var(--color-text-dim); font-size: 11px; font-weight: 600; text-align: right; }
+.mem-board__table thead th:first-child { text-align: left; }
+.mem-board__table td { padding: 2px 6px; text-align: right; white-space: nowrap; font-family: var(--font-mono); }
+.mem-board__group th, .mem-board__group td { padding-top: 7px; border-bottom: 1px solid var(--color-border); font-size: 12px; font-weight: 600; }
+.mem-board__group th { text-align: left; }
+.mem-board__group th .mem-dim { font-weight: 400; }
+.mem-board__row th { padding: 0; text-align: left; font-weight: 400; }
+.mem-board__row button { display: flex; align-items: center; gap: 6px; inline-size: 100%; min-block-size: 22px; padding: 0 6px; border-radius: 4px; color: var(--color-text); text-align: left; }
+.mem-board__row button:hover { background: var(--color-surface-hover); }
+.mem-board__row.is-selected button { background: var(--color-accent-dim); box-shadow: inset 2px 0 0 var(--color-accent); }
+.mem-ett { padding: 0 4px; border: 1px solid var(--color-border-strong); border-radius: 3px; color: var(--color-text-dim); font-size: 10px; }
+
+/* Narrow windows stack the panels and let the page scroll. */
+@container memory (max-width: 1080px) {
+  .mem-frame { grid-template-areas: 'header' 'tiles' 'history' 'board' 'longrun'; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 420px 360px 260px; overflow: auto; }
+  .mem-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+}

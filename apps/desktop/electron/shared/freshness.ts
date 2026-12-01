@@ -54,6 +54,8 @@ export const FRESHNESS = {
   oilCurve: 15 * 60_000,
   oilEia: 6 * 60 * 60_000,
   oilOpec: 6 * 60 * 60_000,
+  memorySpot: 30 * 60_000,
+  memoryLongRun: 7 * 24 * 60 * 60_000,
   calendar: 6 * 60 * 60_000,
   economic: 6 * 60 * 60_000,
   institutions: 4 * 60 * 60_000,
