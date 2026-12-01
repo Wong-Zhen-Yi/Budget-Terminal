@@ -1,5 +1,6 @@
 import { progressiveAll, publishPageProgress, readPageProgress, withPageProgress } from '../electron/services/pageProgress.js'
 import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
 import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -14,6 +15,9 @@ import { retryTransientData } from '../electron/shared/dataRetry.js'
 import type { ReloadProgress } from '../src/api/startupScheduler.js'
 import { observeSource } from '../electron/services/sourceHealth.js'
 import { serviceReadKey } from '../electron/shared/serviceReadKey.js'
+
+// Page modules import their stylesheets; these server renders only need markup.
+registerHooks({ load: (url, context, nextLoad) => url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : nextLoad(url, context) })
 
 assert.equal(serviceReadKey('quotes', { holdings: ['AAPL'], background: true, backgroundOrder: 8 }),
   serviceReadKey('quotes', { holdings: ['AAPL'], force: false }), 'Foreground and startup reads must share in-flight work')
@@ -1102,7 +1106,7 @@ assert.doesNotMatch(mentionBadge, /\$/)
 console.log('News attribution renderer checks passed: Yahoo association, macro feed and extracted mention remain distinct.')
 
 const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document')
-Object.defineProperty(globalThis, 'document', { configurable: true, value: { hidden: false } })
+Object.defineProperty(globalThis, 'document', { configurable: true, value: { hidden: false, documentElement: { hasAttribute: () => false } } })
 const cryptoClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 try {
   const { CryptoPage } = await import('../src/pages/CryptoPage.js')
@@ -1115,14 +1119,16 @@ try {
     createElement(CryptoPage, { onStatusChange: () => {} })))
   assert.doesNotMatch(cryptoMarkup, /crypto-notice|Snapshot updated at|stages ready/)
   assert.doesNotMatch(cryptoMarkup, /Snapshot expired/)
-  assert.match(cryptoMarkup, /Snapshot coverage 0\/30 \| stale \| Updated 07:50:45/)
+  assert.match(cryptoMarkup, /Snapshot coverage 0\/30 · Updated 07:50:45/)
+  assert.doesNotMatch(cryptoMarkup, /[·|] (?:stale|fresh)\b|Spot: (?:stale|fresh)/)
   assert.doesNotMatch(cryptoMarkup, /Live data|Live coverage/)
   cryptoClient.setQueryData(['crypto', 'hyperliquid-coingecko-v3'], cryptoEnvelope)
   const freshCryptoMarkup = renderToStaticMarkup(createElement(QueryClientProvider, { client: cryptoClient },
     createElement(CryptoPage, { onStatusChange: () => {} })))
   assert.doesNotMatch(freshCryptoMarkup, /crypto-notice|Snapshot updated at|stages ready/)
-  assert.match(freshCryptoMarkup, /Snapshot 07:50:45 · fresh/)
-  console.log('Crypto renderer expiration checks passed: expired snapshots stop advertising live data or coverage.')
+  assert.match(freshCryptoMarkup, /Snapshot coverage 0\/30 · Updated 07:50:45/)
+  assert.doesNotMatch(freshCryptoMarkup, /[·|] (?:stale|fresh)\b|Spot: (?:stale|fresh)/)
+  console.log('Crypto renderer expiration checks passed: expired snapshots stop advertising live data or coverage, and labels carry no freshness notes.')
   const { BmnrPage } = await import('../src/pages/BmnrPage.js')
   const { emptyBmnrPayload, parseLiveTreasury } = await import('../electron/shared/bmnr.js')
   const bmnrSnapshot = emptyBmnrPayload('2026-10-08T07:51:55')
@@ -1135,9 +1141,10 @@ try {
   cryptoClient.setQueryData(['bmnr'], { ...bmnrEnvelope, meta: { ...bmnrEnvelope.meta, fetchedAt: Date.now() - FRESHNESS.bmnr - 60_000 } })
   const bmnrMarkup = renderToStaticMarkup(createElement(QueryClientProvider, { client: cryptoClient },
     createElement(BmnrPage, { onStatusChange: () => {} })))
-  assert.match(bmnrMarkup, /CoinGecko ETH snapshot 07:51:55 · stale/)
-  assert.match(bmnrMarkup, /CoinGecko · stale snapshot/)
-  assert.match(bmnrMarkup, /Market Snapshot vs SEC Filed/)
+  assert.match(bmnrMarkup, /CoinGecko snapshot/)
+  assert.match(bmnrMarkup, /Basis: market snapshot \+ SEC filed/)
+  assert.match(bmnrMarkup, /<span>SEC filed/)
+  assert.doesNotMatch(bmnrMarkup, /· stale|stale snapshot|· fresh/)
   assert.match(bmnrMarkup, /Market cap \(snapshot\)/)
   assert.doesNotMatch(bmnrMarkup, /Market snapshot expired; refresh to update/)
   assert.doesNotMatch(bmnrMarkup, /Live ETH|marked live|· live|Market cap \(live\)|Basis: live/)

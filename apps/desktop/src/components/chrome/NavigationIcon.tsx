@@ -34,6 +34,7 @@ export const pageIconPaths: Record<string, string> = {
   sp500: 'M3 20h18 M5 17v-5h3v5 M10 17V8h3v9 M15 17V4h4v13 M4 7l5-4',
   'sp500-map': 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15',
   forex: 'M3 7h18 M17 3l4 4-4 4 M21 17H3 M7 13l-4 4 4 4',
+  polymarket: 'M3 18a9 9 0 0 1 18 0 M12 18l4-5 M6.5 12.5l1 1 M12 9v1.5 M17.5 12.5l-1 1 M3 21h18',
   crypto: 'M8 3 3 8v8l5 5h8l5-5V8l-5-5z M16 8a6 6 0 1 0 0 8',
   bitcoin: 'M9 5v14 M7 7h7a3 3 0 0 1 0 6H9 M9 13h6a3 3 0 0 1 0 6H7 M11 3v4 M14 3v4 M11 19v2 M14 19v2',
   eth: 'M12 2l6 10-6 3-6-3 6-10z M6 15l6 7 6-7-6 3-6-3z M12 2v13',

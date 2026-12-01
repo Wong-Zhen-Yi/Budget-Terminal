@@ -110,6 +110,7 @@ rem The shared build labels agent tool calls with rejected arguments as correcta
 rem The shared build stops agents refetching the same tool: oversized results list their collections and fields, and Claude Code accepts the full result budget.
 rem The shared build starts each agent conversation and its Budget Terminal MCP session only when a prompt is sent, so connecting and New chat use no tokens.
 rem The shared build uses Hyperliquid perps, then Yahoo, for stocks whose Finnhub quote only repeats the last close, such as pre-market before Finnhub streams a trade.
+rem The shared build gives Polymarket its own navigation icon, and the loading probe checks pages as they now render, without freshness notes.
 rem Finnhub streaming-first refresh, visible-stock priorities and idle/session savings rebuild through the shared launcher.
 rem Settings dashboard keeps the five slowest pages stable during startup updates; rebuilt through the shared launcher.
 rem Shared snapshot validation, account quotas and typed cloud contracts rebuild through the shared launcher; deploy backend policies separately.
