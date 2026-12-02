@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build fixes review findings in verify, render and the startup, IPO and launch-on-startup checks.
 # The shared build adds npm run verify and npm run render, a page-registry check, decision records and project skills for agents, removes the IPO and Institutions Refresh buttons in favour of F5, preloads Settings > Launch on startup, and repairs the probes that had drifted from the app.
 # The shared build adds a Memory Focus page: DRAM, module, NAND and card spot prices per GB, an interactive all-memory $/GB history and its MCP tool.
 # The shared build backs the Windows Budget Terminal.exe from npm run setup:windows, the counterpart of setup:linux.

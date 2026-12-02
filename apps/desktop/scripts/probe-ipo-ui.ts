@@ -23,6 +23,7 @@ try {
         import { IpoPage } from './src/pages/IpoPage'
         import { api, queryKeys } from './src/api/client'
         import { queryFreshness } from './src/api/queryPersistence'
+        import { markReloadQuery } from './src/api/pageProgress'
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
         const check = (ok, message) => { if (!ok) throw Error(message) }
         const settle = () => new Promise(resolve => setTimeout(resolve, 250))
@@ -79,8 +80,19 @@ try {
 
           // Explicit refreshes go through the global reload (F5), never a page-level button.
           check(!button('Refresh'), 'IPO must not add its own Refresh button')
+          // Same path as the title-bar reload (prefetch.ts): mark each page key, then refetch it.
+          const reload = async () => {
+            const keys = [queryKeys.ipoUpcoming, queryKeys.ipoCompleted(year)]
+            keys.forEach(key => markReloadQuery(key, true))
+            try { await Promise.all(keys.map(key => client.refetchQueries({ queryKey: key, exact: true }))) }
+            finally { keys.forEach(key => markReloadQuery(key, false)) }
+          }
+          window.forcedUpcoming = window.forcedCompleted = undefined
+          await reload()
+          await settle()
+          check(window.forcedUpcoming === true && window.forcedCompleted === true, 'The global reload must force both independent feeds')
           window.fail = true
-          await client.refetchQueries()
+          await reload()
           await settle()
           check(!/stale|refresh failed/i.test(text()), 'Retained IPO rows must not show saved-data warning banners')
           check(text().includes('Waiting Company') && text().includes('Gain Company'), 'Failure erased available rows')
@@ -93,7 +105,7 @@ try {
             check(box.right <= innerWidth && box.bottom <= innerHeight, name + ' panel outside viewport')
           }
           check(panel('Aftermarket').getBoundingClientRect().height >= 300, 'Aftermarket table collapsed')
-          return 'PASS: startup-prefetched page, class summary, pipeline stages, SPAC and month filters, copy, source, no page Refresh button, failed refetch and single-viewport fit'
+          return 'PASS: startup-prefetched page, class summary, pipeline stages, SPAC and month filters, copy, source, forced global reload, no page Refresh button, failed reload and single-viewport fit'
         }
       `,
     },

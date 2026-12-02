@@ -17,7 +17,7 @@
 const { spawn, spawnSync } = require('node:child_process')
 const { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
-const { basename, join, resolve } = require('node:path')
+const { basename, dirname, join, resolve } = require('node:path')
 
 const repo = resolve(__dirname, '..')
 const desktop = join(repo, 'apps/desktop')
@@ -120,11 +120,13 @@ const results = []
 function run(label, command, commandArgs, options = {}) {
   return new Promise(resolveRun => {
     const started = Date.now()
-    const child = spawn(command, commandArgs, { cwd: options.cwd ?? repo, env: options.env ?? process.env, shell: process.platform === 'win32', windowsHide: true })
+    const timeout = options.timeout ?? 120_000
+    // No shell: cmd.exe would split unquoted paths that contain spaces. `command` is node or npm.
+    const child = spawn(command, commandArgs, { cwd: options.cwd ?? repo, env: options.env ?? process.env, windowsHide: true })
     let output = ''
     child.stdout.on('data', data => { output += data })
     child.stderr.on('data', data => { output += data })
-    const timer = setTimeout(() => { output += `\nTimed out after ${options.timeout / 1000}s`; child.kill() }, options.timeout ?? 120_000)
+    const timer = setTimeout(() => { output += `\nTimed out after ${timeout / 1000}s`; killTree(child) }, timeout)
     child.on('error', error => { output += String(error) })
     child.on('close', code => {
       clearTimeout(timer)
@@ -143,24 +145,33 @@ function isolated(name) {
   delete env.ELECTRON_RUN_AS_NODE
   return env
 }
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-const tsx = join(repo, 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx')
+/** Ends a timed-out step and everything it started (tsx's node child, Electron) on both platforms. */
+function killTree(child) {
+  if (process.platform === 'win32') spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true })
+  else child.kill()
+}
+// npm and tsx run through node itself, so Windows needs neither .cmd shims nor a shell.
+const npmCli = [process.env.npm_execpath, join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')]
+  .find(file => file && /npm-cli\.js$/.test(file) && existsSync(file))
+const npmRun = script => npmCli ? [process.execPath, [npmCli, 'run', script]] : ['npm', ['run', script]]
+const tsxCli = join(repo, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+const tsxRun = (file, ...rest) => [process.execPath, [tsxCli, file, ...rest]]
 
 ;(async () => {
   try {
-    await run('typecheck', npm, ['run', 'typecheck'])
-    for (const script of scripts) await run(`npm run ${script}`, npm, ['run', script], { timeout: 300_000 })
+    await run('typecheck', ...npmRun('typecheck'))
+    for (const script of scripts) await run(`npm run ${script}`, ...npmRun(script), { timeout: 300_000 })
     // Offline probes are independent; run a few at a time.
     const queue = [...offline]
     await Promise.all(Array.from({ length: 4 }, async () => {
       while (queue.length) {
         const name = queue.shift()
-        await run(`probe-${name}`, tsx, [join(probeDir, `probe-${name}.ts`), '--offline'], { cwd: desktop, env: isolated(name) })
+        await run(`probe-${name}`, ...tsxRun(join(probeDir, `probe-${name}.ts`), '--offline'), { cwd: desktop, env: isolated(name) })
       }
     }))
     if (electron.length) {
-      if (await run('build', npm, ['run', 'build'], { timeout: 300_000 })) {
-        for (const name of electron) await run(`probe-${name}`, tsx, [join(probeDir, `probe-${name}.ts`), '--offline'], { cwd: desktop, env: isolated(name), timeout: 300_000 })
+      if (await run('build', ...npmRun('build'), { timeout: 300_000 })) {
+        for (const name of electron) await run(`probe-${name}`, ...tsxRun(join(probeDir, `probe-${name}.ts`), '--offline'), { cwd: desktop, env: isolated(name), timeout: 300_000 })
       }
     }
   } finally {

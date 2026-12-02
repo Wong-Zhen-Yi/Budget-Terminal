@@ -503,9 +503,17 @@ try {
             await waitFor(() => !window.isMaximized() && window.getBounds().width < area.width, 'Prepare a restored window for control checks')
             await window.webContents.executeJavaScript('window.api.windowControl("maximize")')
             await waitFor(() => window.isMaximized(), 'Title-bar maximize must work on Steam Deck')
-            // Content bounds: on Linux (XFCE, GNOME) outer bounds include invisible frame margins outside the work area.
-            const maximized = window.getContentBounds()
-            assert(maximized.x >= area.x && maximized.x + maximized.width <= area.x + area.width, 'Maximized window must not shift past the right edge: ' + JSON.stringify({ maximized, area }))
+            // Outer bounds (and, on KWin, sometimes content bounds) include invisible frame margins outside the
+            // work area. Frame margins overhang both edges equally; a shifted window overhangs one edge more.
+            // isMaximized() turns true before the window manager finishes resizing, so wait for settled bounds.
+            const placedInWorkArea = () => {
+              const outer = window.getBounds()
+              const overhangLeft = area.x - outer.x
+              const overhangRight = outer.x + outer.width - (area.x + area.width)
+              return overhangLeft >= 0 && overhangLeft <= 64 && Math.abs(overhangRight - overhangLeft) <= 2
+            }
+            await waitFor(placedInWorkArea, 'Maximized window must fill the work area without shifting past the right edge')
+              .catch(error => { throw new Error(error.message + ': ' + JSON.stringify({ outer: window.getBounds(), content: window.getContentBounds(), area })) })
             await window.webContents.executeJavaScript('window.api.windowControl("maximize")')
             await waitFor(() => !window.isMaximized(), 'Title-bar restore must work on Steam Deck')
             window.setFullScreen(true)

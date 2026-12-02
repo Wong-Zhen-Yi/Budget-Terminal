@@ -14,7 +14,7 @@
  * to apps/desktop/out/renders/. The real window is resized; CDP device emulation is not
  * used because the app sizes its own phone viewport from the window. The window opens on
  * screen while it runs (hidden windows do not paint), and the window manager may enforce a
- * minimum size; the report labels each render with the viewport it actually got.
+ * minimum size; the report names each render by the requested size and records the viewport it actually got.
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -35,7 +35,13 @@ const option = (name: string) => {
 const page = args.find((value, index) => !value.startsWith('--') && !['--sizes', '--wait'].includes(args[index - 1] ?? ''))
 const mobile = flag('mobile')
 const keepGoing = flag('keep-going')
+const usage = 'Usage: npm run render -- <page-id> [--sizes 1600x1000,1280x760] [--mobile] [--wait 25] [--keep-going]'
 const waitSeconds = Number(option('wait') ?? 25)
+if (!Number.isFinite(waitSeconds) || waitSeconds < 0) {
+  console.error(`Bad --wait "${option('wait')}". Give a number of seconds, e.g. --wait 40.`)
+  console.error(usage)
+  process.exit(2)
+}
 const sizes = (option('sizes') ?? (mobile ? '320x568,390x844,844x390' : '1600x1000,1280x760,960x700'))
   .split(',').map(size => {
     const [width, height] = size.split('x').map(Number)
@@ -45,7 +51,7 @@ const sizes = (option('sizes') ?? (mobile ? '320x568,390x844,844x390' : '1600x10
 
 const tab = TABS.find(entry => entry.id === page)
 if (!tab) {
-  console.error(`Usage: npm run render -- <page-id> [--sizes 1600x1000,1280x760] [--mobile] [--wait 25] [--keep-going]`)
+  console.error(usage)
   console.error(`Page ids: ${TABS.filter(entry => entry.implemented).map(entry => entry.id).join(', ')}`)
   process.exit(2)
 }
@@ -99,13 +105,22 @@ async function until<T>(what: string, seconds: number, probe: () => Promise<T | 
 /** Evaluates expressions in Electron's main process through the Node inspector protocol. */
 class MainProcess {
   private next = 1
-  private pending = new Map<number, (message: any) => void>()
+  private pending = new Map<number, { resolve: (message: any) => void; reject: (error: Error) => void }>()
+  private closed: Error | undefined
   private constructor(private socket: WebSocket) {
     socket.addEventListener('message', event => {
       const message = JSON.parse(String(event.data))
       const waiter = message.id ? this.pending.get(message.id) : undefined
-      if (waiter) { this.pending.delete(message.id); waiter(message) }
+      if (waiter) { this.pending.delete(message.id); waiter.resolve(message) }
     })
+    // If the app exits or the socket drops, fail every call still waiting instead of hanging.
+    const fail = (reason: string) => {
+      this.closed ??= new Error(reason)
+      for (const waiter of this.pending.values()) waiter.reject(this.closed)
+      this.pending.clear()
+    }
+    socket.addEventListener('close', () => fail('The inspector connection closed (the app probably exited).'))
+    socket.addEventListener('error', () => fail('The inspector connection failed.'))
   }
   static async connect(url: string): Promise<MainProcess> {
     const socket = new WebSocket(url)
@@ -115,10 +130,20 @@ class MainProcess {
     })
     return new MainProcess(socket)
   }
-  async evaluate<T>(expression: string): Promise<T> {
+  async evaluate<T>(expression: string, seconds = 60): Promise<T> {
+    if (this.closed) throw this.closed
     const id = this.next++
-    this.socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
-    const message = await new Promise<any>(resolveMessage => this.pending.set(id, resolveMessage))
+    const message = await new Promise<any>((resolveMessage, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id)
+        reject(new Error(`An inspector call got no answer within ${seconds}s.`))
+      }, seconds * 1000)
+      this.pending.set(id, {
+        resolve: value => { clearTimeout(timer); resolveMessage(value) },
+        reject: error => { clearTimeout(timer); reject(error) },
+      })
+      this.socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
+    })
     if (message.error) throw new Error(message.error.message)
     if (message.result.exceptionDetails) throw new Error(message.result.exceptionDetails.exception?.description ?? message.result.exceptionDetails.text)
     return message.result.result.value as T
@@ -187,7 +212,7 @@ const scan = String.raw`(() => {
   return [...groups.values()].slice(0, 40).map(({ count, ...issue }) => count > 1 ? { ...issue, detail: issue.detail + ' (+' + (count - 1) + ' similar)' } : issue)
 })()`
 
-const results: Array<{ size: string; screenshot: string; issues: Array<{ kind: string; detail: string }> }> = []
+const results: Array<{ size: string; viewport: string; screenshot: string; issues: Array<{ kind: string; detail: string }> }> = []
 let failed = false
 let main: MainProcess | undefined
 try {
@@ -215,12 +240,14 @@ try {
     if (innerW !== width || innerH !== height) console.log(`NOTE  asked for ${width}x${height}; the window manager or minimum window size gave ${innerW}x${innerH}`)
     const issues = await inPage<Array<{ kind: string; detail: string }>>(scan)
     const png = await app.evaluate<string>(`${WINDOW}.webContents.capturePage().then(image => image.toPNG().toString('base64'))`)
-    const label = `${innerW}x${innerH}`
+    // Name files by the requested size: a clamped window can give two requests the same viewport.
+    const label = `${width}x${height}`
+    const viewport = `${innerW}x${innerH}`
     const file = join(output, `${tab.id}${mobile ? '-mobile' : ''}-${label}.png`)
     await writeFile(file, Buffer.from(png, 'base64'))
-    results.push({ size: label, screenshot: file, issues })
+    results.push({ size: label, viewport, screenshot: file, issues })
     if (issues.length) failed = true
-    console.log(`${issues.length ? 'ISSUES' : 'OK'}  ${tab.id} ${label}  ${file}`)
+    console.log(`${issues.length ? 'ISSUES' : 'OK'}  ${tab.id} ${label}${viewport === label ? '' : ` (viewport ${viewport})`}  ${file}`)
     for (const issue of issues) console.log(`  - ${issue.kind}: ${issue.detail}`)
   }
   await writeFile(join(output, 'report.json'), JSON.stringify({ page: tab.id, mobile, generatedAt: new Date().toISOString(), results }, null, 2) + '\n')
