@@ -48,6 +48,7 @@ const RULES = [
   [/agents|^scripts\/check-private-agent-data|\.githooks\//i, ['npm:probe:agent-privacy']],
   [/src\/api\/(prefetch|startupScheduler|queryPersistence|queries|progressiveQuery|snapshotResult)\.ts$|src\/App\.tsx$|electron\/shared\/navigation\.ts$|src\/stores\/dataHealth/, ['loading', 'readiness-ui', 'navigation']],
   [/src\/components\/chrome\//, ['navigation']],
+  [/electron\/services\/(appUpdates|packagedUpdates)|electron\/shared\/appUpdate|electron\/buildInfo|electron\.vite\.config|^scripts\/update/, ['app-updates']],
   [/src\/components\/settings\/|src\/pages\/SettingsPage/, ['settings', 'settings-ui']],
   [/src\/mobile\//, ['mobile-access']],
   [/electron\/services\/(finnhub|yahoo\/quotes|hyperliquid)/, ['finnhub', 'hyperliquid-equities', 'stocks']],

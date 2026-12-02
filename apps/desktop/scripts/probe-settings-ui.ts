@@ -70,6 +70,14 @@ try {
       await setSearch('check for updates')
       clickText(document.querySelector('.settings-search-destinations'), 'App dashboard'); await wait(80)
       check(visible(document.querySelector('.settings-update')), 'Searching for updates must take you to the update control')
+      check(document.querySelector('.settings-update').textContent === 'Check for updates', 'Without a found update the button checks for one')
+      window.fixtureUpdateListener?.({ channel: 'source', state: 'available', currentCommit: 'a'.repeat(40), latestCommit: 'b'.repeat(40),
+        checkedAt: new Date().toISOString(), message: 'Update bbbbbbb is published. Restart to install it.', canRestart: true })
+      await wait(80)
+      const updateButton = document.querySelector('.settings-update')
+      check(updateButton.textContent === 'Restart to update' && updateButton.title.includes('bbbbbbb'), 'A background update check must turn the button into Restart to update')
+      updateButton.click(); await wait(80)
+      check(window.fixtureRestarts === 1, 'Restart to update must ask the main process to restart')
       choose('labs'); await wait(80)
       const lab = card('labs').querySelector('[role=switch][aria-labelledby="lab-dashboard-lite"]')
       const startupLite = () => card('navigation').querySelector('option[value="dashboard-lite"]')
@@ -379,6 +387,10 @@ try {
       },
       platform: 'win32', settings: async () => envelope(window.fixtureSettings),
       launchOnStartupStatus: async () => ({ ...window.fixtureLaunchOnStartup }),
+      appUpdateStatus: async () => ({ channel: 'source', state: 'current', currentCommit: 'a'.repeat(40), latestCommit: 'a'.repeat(40), checkedAt: null, message: 'Budget Terminal is up to date.', canRestart: false }),
+      onAppUpdateChanged: listener => { window.fixtureUpdateListener = listener; return () => { window.fixtureUpdateListener = undefined } },
+      restartToUpdate: async () => { window.fixtureRestarts = (window.fixtureRestarts ?? 0) + 1 },
+      checkForUpdates: async () => {},
       configureLaunchOnStartup: async enabled => {
         window.fixtureLaunchOnStartup = { ...window.fixtureLaunchOnStartup, enabled }
         return { ...window.fixtureLaunchOnStartup }

@@ -176,6 +176,8 @@ Commands
                 open the viewport without rebuilding.
   update        Check for and apply source updates from the published main branch.
                 Run btd restart afterward to build and use the update.
+                start, restart and mobile apply updates before building.
+                Set BUDGET_TERMINAL_SKIP_UPDATES=1 to turn that off.
 
 Options
   -Dev          Run in development mode on the Vite dev server with hot reload,

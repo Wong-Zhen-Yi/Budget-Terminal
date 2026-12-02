@@ -30,7 +30,7 @@
 ## One workspace, from research to records
 
 On Windows, double-click **Launch Budget Terminal.cmd** in `launchers/windows` to open the desktop app
-directly. You can also type `btd` in a new terminal. To download app updates, use **Settings → App dashboard → Check for updates** or run `btd update`.
+directly. You can also type `btd` in a new terminal. Each launch installs any newer published version first, and the open app offers **Restart to update** in **Settings → App dashboard** when one appears.
 See [Quick start](#quick-start).
 
 Budget Terminal brings public market data and your saved financial records into an
@@ -275,9 +275,13 @@ run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-bt.
 
 ### Update Budget Terminal
 
-Open **Settings → App dashboard** and click **Check for updates**. If an update is available, choose **Install update**. `btd update` checks and applies the same source update from any directory on Windows and Linux. On macOS, run `sh scripts/launch-posix.sh update` from the checkout.
+Budget Terminal updates itself from new commits on the project's published `main` branch:
 
-Updates use the project's published `main` branch and require Git and a clean checkout on `main` that can be fast-forwarded. After updating, close Budget Terminal and reopen it with the launcher to rebuild the app and MCP tools. `btd restart` handles both steps.
+- **Every launch** (both double-click launchers, `btd`, `btd restart` and `btd mobile`) checks for a newer commit and applies it before building. If the update fails to build, the launcher returns to the previous version, opens it, and skips that commit until a newer one is published.
+- **While the app is open**, it checks a few minutes after startup and every four hours. When an update is found, the **Settings → App dashboard** button changes to **Restart to update**, which closes the app after its saves, updates, rebuilds and reopens it.
+- **On request**, click **Check for updates** in the same place, or run `btd update` from any directory on Windows and Linux. On macOS, run `sh scripts/launch-posix.sh update` from the checkout.
+
+Updates need Git and a clean checkout on `main` that can be fast-forwarded. Otherwise the launch opens the version you have and prints why. Set `BUDGET_TERMINAL_SKIP_UPDATES=1` to turn automatic checks off. Packaged builds (an installed .exe or AppImage) download and install a published package instead; [docs/updates.md](docs/updates.md) has the details.
 
 ### Test with demo data
 

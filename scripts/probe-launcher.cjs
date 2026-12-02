@@ -10,7 +10,7 @@ const launch = options => runLaunch({ verifyBuild() {}, linuxSandbox() { return 
 const { tryRun, ensureElectron, versionArgs } = require('./ensure-electron.cjs')
 const { ensureLinuxSandbox, sandboxProfile } = require('./linux-sandbox.cjs')
 const { supportedNodeVersion, supportedNpmVersion, runtimeEnvironment, assertCertificateEnvironment } = require('./runtime.cjs')
-const { createUpdater, updateErrorMessage } = require('./update.cjs')
+const { createUpdater, launchUpdate, rollbackUpdate, readUpdateState, updateErrorMessage } = require('./update.cjs')
 const { version: electronVersion } = require('electron/package.json')
 
 const log = { log() {}, error() {} }
@@ -266,9 +266,9 @@ for (const options of [{ development: true }, { logs: true }, { demo: true }, { 
 function assertCurrentStartupMessages(messages) {
   const plain = messages.map(message => message.replace(/\x1b\[[0-9;]*m/g, ''))
   assert(plain.some(message => message.includes('BUDGET TERMINAL')), 'Show the launcher title')
-  const stages = plain.filter(message => /\[\d\/5\]/.test(message))
-  assert.equal(stages.length, 5, 'Show five startup stages')
-  for (let index = 0; index < 5; index++) assert(stages[index].includes(`[${index + 1}/5]`), 'Stage numbers must follow execution order')
+  const stages = plain.filter(message => /\[\d\/6\]/.test(message))
+  assert.equal(stages.length, 6, 'Show six startup stages')
+  for (let index = 0; index < 6; index++) assert(stages[index].includes(`[${index + 1}/6]`), 'Stage numbers must follow execution order')
   assert(plain.some(message => message.includes('LAUNCH CHECKS PASSED')), 'Report successful checks before opening')
   assert(plain.some(message => message.includes('Keep this terminal open')), 'Explain the attached terminal lifetime')
   assert(plain.length < 40, 'Keep launcher messages concise; do not print a feature changelog')
@@ -578,7 +578,7 @@ async function probeUpdates() {
     await assert.rejects(updater.install(pending), /local changes/)
     assert.equal(readFileSync(join(local, 'app.txt'), 'utf8'), 'local work')
     rmSync(join(local, 'app.txt'))
-    assert.deepEqual(await updater.install(pending), { status: 'updated', revision })
+    assert.deepEqual(await updater.install(pending), { status: 'updated', revision, previous: initial })
     assert.equal(git(local, 'rev-parse', 'HEAD'), revision)
     assert.equal(readFileSync(join(local, 'app.txt'), 'utf8'), 'updated source')
     assert.deepEqual(await updater.check(), { status: 'current', revision })
@@ -593,13 +593,41 @@ async function probeUpdates() {
     git(local, 'switch', '-c', 'work')
     await assert.rejects(updater.check(), /main branch/)
     git(local, 'switch', 'main')
+    rmSync(join(local, 'ignored.txt'))
+    // Launch updates: apply a fast-forward, roll back a failed one and skip it until a newer commit appears.
+    const state = join(directory, 'state')
+    const published = git(source, 'rev-parse', 'HEAD')
+    assert.deepEqual(await launchUpdate({ updater, directory: state, env: {} }), { status: 'updated', revision: published, previous: revision })
+    assert.deepEqual(await launchUpdate({ updater, directory: state, env: {} }), { status: 'current', revision: published })
+    assert.deepEqual(await rollbackUpdate({ revision: published, previous: revision }, { updater, directory: state }), { status: 'rolled-back', revision: published, previous: revision })
+    assert.equal(git(local, 'rev-parse', 'HEAD'), revision, 'Rollback returns to the commit before the update')
+    assert.equal(readUpdateState(state).failed, published, 'Rollback remembers the failed commit')
+    assert.deepEqual(await launchUpdate({ updater, directory: state, env: {} }), { status: 'failed-before', revision: published })
+    assert.equal(git(local, 'rev-parse', 'HEAD'), revision, 'A launch does not retry a commit that failed to build')
+    assert.deepEqual(await launchUpdate({ updater, directory: state, env: { BUDGET_TERMINAL_SKIP_UPDATES: '1' } }), { status: 'skipped', reason: 'Turned off by BUDGET_TERMINAL_SKIP_UPDATES.' })
+    writeFileSync(join(source, 'app.txt'), 'fixed source')
+    const fixed = commit(source, 'Fix the build')
+    assert.deepEqual(await launchUpdate({ updater, directory: state, env: {} }), { status: 'updated', revision: fixed, previous: revision }, 'A newer commit installs after a failed one')
+    writeFileSync(join(local, 'local.txt'), 'uncommitted')
+    writeFileSync(join(source, 'next.txt'), 'next update')
+    commit(source, 'Another update')
+    assert.equal((await launchUpdate({ updater, directory: state, env: {} })).status, 'skipped', 'Local changes skip the launch update instead of failing the launch')
+    assert.equal(git(local, 'rev-parse', 'HEAD'), fixed)
+    rmSync(join(local, 'local.txt'))
+    await assert.rejects(updater.rollback({ revision: published, previous: revision }), /changed after the update/, 'Rollback only moves HEAD when it is still the update')
+
+    git(local, 'merge', '--ff-only', '-q', git(source, 'rev-parse', 'HEAD'))
     writeFileSync(join(local, 'app.txt'), 'local commit')
-    const diverged = commit(local, 'Local work')
+    const ahead = commit(local, 'Unpublished local work')
+    assert.equal((await updater.check()).status, 'ahead', 'Unpublished local commits are not an error')
+    assert.equal((await launchUpdate({ updater, directory: state, env: {} })).status, 'ahead')
+    writeFileSync(join(source, 'app.txt'), 'published elsewhere')
+    commit(source, 'Published work')
     await assert.rejects(updater.check(), /fast-forward/)
-    assert.equal(git(local, 'rev-parse', 'HEAD'), diverged)
+    assert.equal(git(local, 'rev-parse', 'HEAD'), ahead)
     await assert.rejects(createUpdater(directory).check(), /Git clone/)
     assert(!updateErrorMessage(Object.assign(new Error('private path'), { code: 128 })).includes('private path'))
-    console.log('PASS: source updates check and fast-forward through Git, preserve local and ignored files, and reject other branches and diverged histories.')
+    console.log('PASS: source updates check and fast-forward through Git, preserve local and ignored files, reject other branches and diverged histories, roll back failed launch updates and skip them until a newer commit.')
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
@@ -617,7 +645,7 @@ async function probeDetachedLaunch() {
       spawn() { npmCalls++; return { status: 0, stdout: '11.0.0' } },
       async openDetached(env) {
         assert(verified, 'Verify the build before starting the detached desktop app')
-        assert(messages.some(message => message.includes('[5/5]')))
+        assert(messages.some(message => message.includes('[6/6]')))
         assert.equal(env.ELECTRON_RUN_AS_NODE, undefined)
         assert.equal(env.BUDGET_TERMINAL_OPEN_DIAGNOSTICS, '1')
         if (shouldFail) throw new Error('test spawn failure')
@@ -639,7 +667,7 @@ async function probeDetachedLaunch() {
       return 0
     },
   }), 0)
-  console.log('PASS: detached desktop starts after all five visible stages and reports launch failures to the terminal.')
+  console.log('PASS: detached desktop starts after all six visible stages and reports launch failures to the terminal.')
 }
 
 function probeDetachedScope() {
@@ -659,7 +687,74 @@ function probeDetachedScope() {
   console.log('PASS: Linux detached launches own their systemd scope and fall back when systemd is unavailable.')
 }
 
-Promise.all([probeDetachedLaunch(), probeDetachedScope(), probeUpdates()]).catch(error => {
+function probeLaunchUpdates() {
+  const run = (options, { buildFailures = 0, results = {} } = {}) => {
+    const steps = []
+    const messages = []
+    let builds = 0
+    const status = launch({ platform: 'win32', nodeVersion: '24.22.1', environment: {}, update: true,
+      log: { log: message => messages.push(message), error: message => messages.push(message) },
+      updateStep(args) {
+        steps.push(args[0])
+        return results[args[0]] || { status: 'current', revision: 'a'.repeat(40) }
+      },
+      spawn(_command, args) {
+        const command = args.join(' ')
+        if (command.includes('run build')) {
+          steps.push('build')
+          return { status: ++builds <= buildFailures ? 1 : 0, stdout: '' }
+        }
+        if (command.includes('install --')) steps.push('install')
+        return { status: 0, stdout: '11.0.0' }
+      },
+      ...options,
+    })
+    return { status, steps, plain: messages.map(message => message.replace(/\x1b\[[0-9;]*m/g, '')) }
+  }
+  const updated = { status: 'updated', revision: 'b'.repeat(40), previous: 'a'.repeat(40) }
+
+  // Updates are checked before dependencies are installed, so a changed lockfile installs in the same launch.
+  let result = run({}, { results: { '--launch': updated } })
+  assert.equal(result.status, 0)
+  assert.deepEqual(result.steps.slice(0, 3), ['--launch', 'install', 'build'])
+  assert(result.plain.some(line => line.includes('[2/6] Check for updates')))
+  assert(result.plain.some(line => line.includes('Updated aaaaaaa -> bbbbbbb')))
+
+  // A failed build after an update rolls back, reinstalls and rebuilds the previous commit, then opens it.
+  result = run({}, { buildFailures: 1, results: { '--launch': updated, '--rollback': { status: 'rolled-back' } } })
+  assert.equal(result.status, 0, 'The previous version opens after a failed update')
+  assert.deepEqual(result.steps, ['--launch', 'install', 'build', '--rollback', 'install', 'build'])
+  assert(result.plain.some(line => line.includes('did not build. Returning to aaaaaaa')))
+
+  // If the previous version also fails, or the rollback cannot run, the launch reports the build failure.
+  result = run({}, { buildFailures: 2, results: { '--launch': updated, '--rollback': { status: 'rolled-back' } } })
+  assert.equal(result.status, 1)
+  result = run({}, { buildFailures: 1, results: { '--launch': updated, '--rollback': { status: 'failed', reason: 'fixture reason' } } })
+  assert.equal(result.status, 1)
+  assert(result.plain.some(line => line.includes('fixture reason')))
+
+  // A build failure without an update this launch is not rolled back.
+  result = run({}, { buildFailures: 1 })
+  assert.equal(result.status, 1)
+  assert(!result.steps.includes('--rollback'))
+
+  // Problems checking for updates never stop the launch.
+  for (const outcome of [{ status: 'skipped', reason: 'Could not reach the update source.' }, { status: 'failed-before', revision: 'c'.repeat(40) }, { status: 'ahead' }]) {
+    result = run({}, { results: { '--launch': outcome } })
+    assert.equal(result.status, 0)
+    assert(result.steps.includes('build'))
+  }
+
+  // Development, demo, phone preview, setup and direct launch() calls never touch the checkout.
+  for (const options of [{ development: true }, { demo: true }, { mobilePreview: true }, { setupOnly: true }, { update: false }]) {
+    result = run({ ...options, openDetached: async () => 0 })
+    assert(!result.steps.includes('--launch'), JSON.stringify(options))
+    assert(result.plain.some(line => line.includes('Skipped.')))
+  }
+  console.log('PASS: launches apply published updates before installing, roll back an update that fails to build, and never stop on update problems.')
+}
+
+Promise.all([probeDetachedLaunch(), probeDetachedScope(), probeUpdates(), probeLaunchUpdates()]).catch(error => {
   console.error(error)
   process.exitCode = 1
 })

@@ -35,6 +35,8 @@ function platformName(platform) {
   return null
 }
 
+const stageCount = 6
+
 // Use the app's semantic accents, with plain text for redirected logs and NO_COLOR.
 function createLauncherOutput({ log = console, environment = process.env, terminal = Boolean(process.stdout.isTTY), now = Date.now } = {}) {
   const colour = terminal && !('NO_COLOR' in environment) && environment.TERM !== 'dumb'
@@ -54,7 +56,7 @@ function createLauncherOutput({ log = console, environment = process.env, termin
     stage(number, title) {
       stageStarted = now()
       log.log('')
-      log.log(paint('accent', `  [${number}/5]`) + ` ${title}`)
+      log.log(paint('accent', `  [${number}/${stageCount}]`) + ` ${title}`)
     },
     note(message) { log.log(paint('muted', `        ${message}`)) },
     warn(message) { log.log(paint('warn', `  [NOTE] ${message}`)) },
@@ -117,12 +119,53 @@ async function startDetachedDesktop(env, output) {
   return 0
 }
 
+const sandboxFailure = Symbol('linux sandbox')
+const short = revision => String(revision || '').slice(0, 7)
+
+// Runs one scripts/update.cjs step in a child process (the launcher is synchronous) and reads its JSON result.
+function runUpdateStep(args, env) {
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'update.cjs'), ...args], {
+    cwd: root, env, encoding: 'utf8', windowsHide: true, timeout: 120_000,
+  })
+  try { return JSON.parse(result.stdout.trim().split('\n').pop()) } catch {
+    return { status: 'skipped', reason: result.error?.code === 'ETIMEDOUT' ? 'The update check timed out.' : 'The update check could not run.' }
+  }
+}
+
+// Stage 2. Returns the applied update ({ revision, previous }) or null. Never stops the launch.
+function checkForLaunchUpdate({ update, development, sampleData, setupOnly, env, output, updateStep }) {
+  const skip = development ? 'Live development uses the working copy as it is.'
+    : sampleData ? 'Demo and phone-preview launches use the current source.'
+      : setupOnly ? 'Setup checks the current source.'
+        : !update ? 'This launch does not update.' : null
+  if (skip) {
+    output.done(`Skipped. ${skip}`)
+    return null
+  }
+  output.note('Comparing this checkout with the published main branch...')
+  const result = updateStep(['--launch'], env)
+  if (result.status === 'updated') {
+    output.done(`Updated ${short(result.previous)} -> ${short(result.revision)}`)
+    return result
+  }
+  if (result.status === 'current') output.done(`Up to date (${short(result.revision)})`)
+  else if (result.status === 'ahead') output.done('Up to date, with unpublished local commits')
+  else if (result.status === 'failed-before') {
+    output.warn(`Update ${short(result.revision)} failed to build here before.`)
+    output.done('Keeping this version until a newer update is published')
+  } else {
+    output.warn(`Update skipped: ${result.reason || 'the update check did not finish.'}`)
+    output.done('Opening the version on disk')
+  }
+  return null
+}
+
 function viteVersion() {
   try { return require(path.join(root, 'node_modules', 'vite', 'package.json')).version } catch { return '(version unknown)' }
 }
 
 // Every double-click launcher builds the current desktop, mobile and MCP bundles.
-function launch({ development = false, demo = false, mobilePreview = false, mobile = false, logs = false, setupOnly = false, detach = false, platform = process.platform, nodeVersion = process.versions.node, environment = process.env, spawn = spawnSync, verifyBuild = verifyDesktopBuild, openDetached = startDetachedDesktop, linuxSandbox = (options) => require('./linux-sandbox.cjs').ensureLinuxSandbox(options), log = console } = {}) {
+function launch({ development = false, demo = false, mobilePreview = false, mobile = false, logs = false, setupOnly = false, detach = false, update = false, updateStep = runUpdateStep, platform = process.platform, nodeVersion = process.versions.node, environment = process.env, spawn = spawnSync, verifyBuild = verifyDesktopBuild, openDetached = startDetachedDesktop, linuxSandbox = (options) => require('./linux-sandbox.cjs').ensureLinuxSandbox(options), log = console } = {}) {
   const output = createLauncherOutput({ log, environment })
   const os = platformName(platform)
   const sampleData = demo || mobilePreview
@@ -172,49 +215,65 @@ function launch({ development = false, demo = false, mobilePreview = false, mobi
   }
   output.done(`Node.js ${nodeVersion}  /  npm ${npmVersion}`)
 
-  output.stage(2, 'Check and install dependencies')
-  output.note('First launch may take a few minutes. Installation output follows.')
-  const install = npm(['install', '--no-audit', '--no-fund', '--strict-ssl=true'])
-  if (install.error || install.status !== 0) {
-    output.error('Dependency installation failed. See the npm error above.')
-    return 1
-  }
-  output.done('Dependencies ready')
+  output.stage(2, 'Check for updates')
+  const updated = checkForLaunchUpdate({ update, development, sampleData, setupOnly, env, output, updateStep })
 
-  output.stage(3, 'Verify Electron runtime')
-  const electron = npm(['run', 'ensure:electron'])
-  if (electron.error || electron.status !== 0) {
-    output.error('Electron runtime could not start. See the error above.')
-    return 1
-  }
-  // Ubuntu 23.10+ restricts the user namespaces Chromium's sandbox needs; repair it here, where sudo can prompt.
-  if (platform === 'linux' && !linuxSandbox({ output, spawn, environment: env })) return 1
-  output.done('Electron ready')
+  // Stages 3 to 5. Returns a failure message, or null when the app is built and verified.
+  const prepare = (first) => {
+    output.stage(3, 'Check and install dependencies')
+    if (first) output.note('First launch may take a few minutes. Installation output follows.')
+    const install = npm(['install', '--no-audit', '--no-fund', '--strict-ssl=true'])
+    if (install.error || install.status !== 0) return 'Dependency installation failed. See the npm error above.'
+    output.done('Dependencies ready')
 
-  output.stage(4, development ? 'Build local MCP tools' : 'Build desktop app')
-  const build = npm(['run', development ? 'build:mcp' : 'build'])
-  if (build.error || build.status !== 0) {
-    output.error(development ? 'MCP tools could not build. See the error above.' : 'Budget Terminal could not build. See the error above. If an MCP bundle remains locked, close Budget Terminal and disconnect its MCP connection in Codex or other MCP clients, then run this launcher again.')
-    return 1
+    output.stage(4, 'Verify Electron runtime')
+    const electron = npm(['run', 'ensure:electron'])
+    if (electron.error || electron.status !== 0) return 'Electron runtime could not start. See the error above.'
+    // Ubuntu 23.10+ restricts the user namespaces Chromium's sandbox needs; repair it here, where sudo can prompt.
+    if (platform === 'linux' && !linuxSandbox({ output, spawn, environment: env })) return sandboxFailure
+    output.done('Electron ready')
+
+    output.stage(5, development ? 'Build local MCP tools' : 'Build desktop app')
+    const build = npm(['run', development ? 'build:mcp' : 'build'])
+    if (build.error || build.status !== 0) {
+      return development ? 'MCP tools could not build. See the error above.' : 'Budget Terminal could not build. See the error above. If an MCP bundle remains locked, close Budget Terminal and disconnect its MCP connection in Codex or other MCP clients, then run this launcher again.'
+    }
+    if (!development) {
+      output.note('Verifying desktop and mobile files and assets...')
+      try { verifyBuild() } catch (error) { return error.message }
+    }
+    output.done(development ? 'MCP tools built' : 'Desktop build verified')
+    return null
   }
-  if (!development) {
-    output.note('Verifying desktop and mobile files and assets...')
-    try { verifyBuild() } catch (error) {
-      output.error(error.message)
-      return 1
+  let failure = prepare(true)
+  // An update that cannot install or build must not stop the app opening: go back to the previous commit,
+  // remember the failure so later launches skip that commit, and build the version that worked.
+  // The sandbox is a property of this computer, not of the update.
+  if (failure && failure !== sandboxFailure && updated) {
+    output.warn(`Update ${short(updated.revision)} did not build. Returning to ${short(updated.previous)}.`)
+    const rolledBack = updateStep(['--rollback', updated.revision, updated.previous], env)
+    if (rolledBack.status === 'rolled-back') {
+      output.note('Later launches skip this update until a newer one is published.')
+      failure = prepare(false)
+    } else {
+      output.note(`Could not return to the previous version: ${rolledBack.reason || 'unknown error'}`)
     }
   }
-  output.done(development ? 'MCP tools built' : 'Desktop build verified')
+  if (failure === sandboxFailure) return 1
+  if (failure) {
+    output.error(failure)
+    return 1
+  }
   if (development) output.note(`Vite ${viteVersion()} serves the desktop and phone UI with hot reload; its dev server URL prints below.`)
 
   if (setupOnly) {
-    output.stage(5, 'Finish setup check')
+    output.stage(6, 'Finish setup check')
     output.ready('SETUP COMPLETE')
     output.note('All checks passed. Run the launcher to open the desktop app.')
     log.log('')
     return 0
   }
-  output.stage(5, mobile ? 'Open connected mobile window' : mobilePreview ? 'Open mobile preview' : development ? 'Open live development' : 'Open desktop app')
+  output.stage(6, mobile ? 'Open connected mobile window' : mobilePreview ? 'Open mobile preview' : development ? 'Open live development' : 'Open desktop app')
   output.ready('LAUNCH CHECKS PASSED')
   if (mobile) env.BUDGET_TERMINAL_OPEN_MOBILE = '1'
   if (detach && !development && !sampleData) {
@@ -277,6 +336,8 @@ Commands
                 open the viewport without rebuilding.
   update        Check for and apply source updates from the published main branch.
                 Run btd restart afterward to build and use the update.
+                start, restart and mobile apply updates before building.
+                Set BUDGET_TERMINAL_SKIP_UPDATES=1 to turn that off.
 
 Options
   -Dev          Run in development mode on the Vite dev server with hot reload,
@@ -380,7 +441,8 @@ function runCommandLine(argv) {
   }
   // Windows decides detaching in launch-windows.ps1 and passes --detach; elsewhere detach unless -Attached.
   const detach = has('--detach') || (process.platform !== 'win32' && !has('--attached'))
-  return launch({ development: has('--dev'), demo: has('--demo'), mobilePreview: has('--mobile-preview'), mobile: has('--mobile'), logs: has('--logs'), setupOnly: has('--setup'), detach })
+  // start, restart and mobile (and both double-click launchers, which run start) update before building.
+  return launch({ development: has('--dev'), demo: has('--demo'), mobilePreview: has('--mobile-preview'), mobile: has('--mobile'), logs: has('--logs'), setupOnly: has('--setup'), detach, update: true })
 }
 
 if (require.main === module) {

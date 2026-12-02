@@ -295,6 +295,7 @@ try {
         onPortfolioChanged: () => () => {},
         onNotificationClicked: () => () => {},
         onOpenDiagnostics: () => () => {},
+        onAppUpdateChanged: () => () => {},
         onEquityMarketChanged: () => () => {},
         onYouTubePlayerAction: () => () => {},
         onLiveStatusChanged: undefined, // Exercise legacy polling transport compatibility.

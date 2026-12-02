@@ -82,6 +82,7 @@
     "probe:finance": "tsx scripts/probe-finance.ts",
     "probe:finance-ui": "tsx scripts/probe-finance-ui.ts",
     "probe:settings": "tsx scripts/probe-settings.ts",
+    "probe:app-updates": "tsx scripts/probe-app-updates.ts",
     "probe:backup": "tsx scripts/probe-backup.ts",
     "probe:global": "tsx scripts/probe-global.ts",
     "probe:pre-market": "tsx scripts/probe-pre-market.ts",

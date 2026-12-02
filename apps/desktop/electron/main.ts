@@ -427,6 +427,9 @@ if (ownsInstance) app.whenReady().then(async () => {
     stage = 'window-create'
     createWindow()
     void startMobileAccess()
+    stage = 'app-updates'
+    const updates = await import('./services/appUpdates.js')
+    updates.startAppUpdates()
   } catch (error) {
     diagnosticLog.write('error', 'app', 'startup-failed', { stage, code: faultCode(error) })
     dialog.showErrorBox('Budget Terminal could not start', error instanceof Error ? error.message : String(error))

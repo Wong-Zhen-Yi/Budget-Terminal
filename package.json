@@ -100,6 +100,7 @@
     "probe:analytics": "npm run --workspace budget-terminal-desktop probe:analytics --",
     "probe:finance": "npm run --workspace budget-terminal-desktop probe:finance --",
     "probe:settings": "npm run --workspace budget-terminal-desktop probe:settings --",
+    "probe:app-updates": "npm run --workspace budget-terminal-desktop probe:app-updates --",
     "probe:global": "npm run --workspace budget-terminal-desktop probe:global --",
     "probe:pre-market": "npm run --workspace budget-terminal-desktop probe:pre-market --",
     "probe:trading-volumes": "npm run --workspace budget-terminal-desktop probe:trading-volumes --",

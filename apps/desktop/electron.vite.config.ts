@@ -3,6 +3,7 @@ import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { createRequire } from 'node:module'
+import { execFileSync } from 'node:child_process'
 
 const { supportedNodeVersion, assertCertificateEnvironment } = createRequire(import.meta.url)('../../scripts/runtime.cjs')
 if (!supportedNodeVersion(process.versions.node)) throw new Error('Install Node.js 22.23.4+, 24.22.1+, or 26.12.1+ (eMudhra certificate security update).')
@@ -15,8 +16,21 @@ for (const key of Object.keys(process.env)) {
 
 const root = __dirname
 
+// Packaged builds compare this commit with the published one to find updates (docs/updates.md).
+// A release pipeline can set BUDGET_TERMINAL_BUILD_COMMIT; otherwise read the checkout's HEAD.
+function buildCommit(): string {
+  const fromEnvironment = process.env.BUDGET_TERMINAL_BUILD_COMMIT
+  if (fromEnvironment && /^[a-f0-9]{40}$/.test(fromEnvironment)) return fromEnvironment
+  try {
+    return execFileSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch {
+    return ''
+  }
+}
+
 export default defineConfig({
   main: {
+    define: { __BUILD_COMMIT__: JSON.stringify(buildCommit()) },
     build: {
       outDir: 'out/main',
       lib: { entry: {

@@ -3600,6 +3600,9 @@ export interface PoliticsExportRequest {
 
 export const CHANNELS = {
   checkForUpdates: 'system:check-for-updates',
+  appUpdateStatus: 'system:app-update-status',
+  appUpdateChanged: 'system:app-update-changed',
+  restartToUpdate: 'system:restart-to-update',
   cloudSyncStatus: 'cloud-sync:status',
   cloudSyncCommand: 'cloud-sync:command',
   mobileAccessStatus: 'mobile-access:status',
@@ -3846,8 +3849,33 @@ export interface LaunchOnStartupStatus {
   reason?: string
 }
 
+/** A Git checkout updates from the published main branch; a packaged build from its release package. See docs/updates.md. */
+export type AppUpdateChannel = 'source' | 'packaged'
+export type AppUpdateState = 'off' | 'idle' | 'checking' | 'current' | 'ahead' | 'available' | 'downloading' | 'ready' | 'held' | 'failed'
+
+/** What the running app knows about updates. The main process checks at startup and every few hours. */
+export interface AppUpdateStatus {
+  channel: AppUpdateChannel
+  state: AppUpdateState
+  /** The commit this running build came from, when known. */
+  currentCommit: string | null
+  /** The newest published commit the last check found. */
+  latestCommit: string | null
+  /** ISO time of the last finished check. */
+  checkedAt: string | null
+  /** One plain sentence for Settings. */
+  message: string
+  /** Whether Restart to update can install the update now. */
+  canRestart: boolean
+}
+
 export interface DesktopApi {
   checkForUpdates(): Promise<void>
+  /** Desktop only: the background update check's latest result. */
+  appUpdateStatus(): Promise<AppUpdateStatus>
+  onAppUpdateChanged(listener: (status: AppUpdateStatus) => void): () => void
+  /** Desktop only: closes the app, installs the found update and reopens it. */
+  restartToUpdate(): Promise<void>
   cloudSyncStatus(): Promise<Envelope<CloudSyncStatus>>
   cloudSyncCommand(command: CloudSyncCommand): Promise<Envelope<CloudSyncStatus>>
   mobileAccessStatus(): Promise<import('./mobileAccess.js').MobileAccessStatus>

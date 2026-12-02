@@ -1,0 +1,98 @@
+# Updates
+
+Budget Terminal updates from commits on the published `main` branch of
+`github.com/Wong-Zhen-Yi/Budget-Terminal-2.0`. There are two channels, chosen by how the app runs:
+
+| | Source (Git checkout) | Packaged (installed .exe or AppImage) |
+|---|---|---|
+| Detected by | `app.isPackaged` is false | `app.isPackaged` is true |
+| Current version | the checkout's `HEAD` | the commit embedded at build time (`electron/buildInfo.ts`) |
+| Finds updates with | `git ls-remote` on `main` | the release manifest, then GitHub's compare API for ancestry |
+| Installs by | fast-forwarding the checkout, then the launcher's install, build and verify | running the silent installer (Windows) or replacing the AppImage (Linux) |
+| Code | `scripts/update.cjs`, `scripts/launch.cjs` | `electron/services/packagedUpdates.ts` |
+
+`electron/services/appUpdates.ts` runs both channels inside the app. `electron/shared/appUpdate.ts` holds the
+status wording Settings shows.
+
+## Source channel
+
+**On every launch.** `btd start`, `btd restart`, `btd mobile` and both double-click launchers run stage
+**[2/6] Check for updates** before dependencies are installed, so an update that changes `package-lock.json`
+installs in the same launch. The launch:
+
+1. compares `HEAD` with the published `main` (`launchUpdate` in `scripts/update.cjs`);
+2. fast-forwards the checkout when it is on `main`, clean and strictly behind;
+3. continues with install, Electron check, build and verify.
+
+The check never stops a launch. Being offline, local edits, another branch, unpublished local commits or a
+diverged history each print one line and open the version on disk. Live development (`-Dev`), demo, phone
+preview and `-Setup` never update. Set `BUDGET_TERMINAL_SKIP_UPDATES=1` to turn launch and background checks off.
+
+**When an update fails to build.** If install, Electron check or build fails after this launch applied an
+update, the launcher runs `git reset --keep` back to the previous commit, records the failed commit in
+`update.json`, and installs and builds the previous version so the app still opens. Later launches skip that
+commit (`failed-before`) until a newer one is published. `update.json` lives in the per-user launcher folder:
+`%LOCALAPPDATA%\BudgetTerminal` on Windows, `$XDG_STATE_HOME/BudgetTerminal` (default
+`~/.local/state/BudgetTerminal`) on Linux, and `~/Library/Application Support/BudgetTerminal` on macOS.
+
+**While the app runs.** The main process checks three minutes after startup, so startup preloading keeps
+the network first, and every four hours after that. When a newer commit is published, the Settings → App
+dashboard button changes to **Restart to update**. That runs the platform's own `restart` command
+(`scripts/launch-windows.ps1 restart` or `scripts/launch-posix.sh restart`), which closes the app after its
+saves, applies the update, builds and reopens it. Windows shows the restart in a console window. macOS and
+Linux write it to `update-restart-*.log` in the `launcher-logs` folder next to `update.json`. A commit that
+failed to build shows as held instead. The dev server only checks when asked, and **Install update**
+fast-forwards the checkout for the next launch.
+
+**On request.** `btd update` (or `sh scripts/launch-posix.sh update` on macOS) checks and fast-forwards now,
+and **Check for updates** in Settings checks and offers **Restart and update**.
+
+## Packaged channel
+
+A packaged build has no Git or Node.js, so it cannot build itself. It installs a package built by a release
+pipeline instead. This is the contract that pipeline must meet:
+
+- Build every `main` commit with `BUDGET_TERMINAL_BUILD_COMMIT=<full sha>` (or from a checkout, where
+  `electron.vite.config.ts` reads `git rev-parse HEAD`). The commit is compiled into the main bundle as
+  `__BUILD_COMMIT__`.
+- Publish to the rolling GitHub release tagged `latest-build`, replacing its files each time:
+  - one package per platform, such as `Budget-Terminal-Setup.exe` (an electron-builder NSIS installer that
+    accepts `/S --updated --force-run`) and `Budget-Terminal.AppImage`;
+  - `budget-terminal-update.json`, uploaded last:
+
+```json
+{
+  "schema": 1,
+  "commit": "<40-character sha of the build>",
+  "publishedAt": "2026-12-02T00:00:00Z",
+  "assets": {
+    "win32-x64": { "name": "Budget-Terminal-Setup.exe", "kind": "nsis", "sha256": "<64 hex>", "size": 123456789 },
+    "linux-x64": { "name": "Budget-Terminal.AppImage", "kind": "appimage", "sha256": "<64 hex>", "size": 123456789 }
+  }
+}
+```
+
+Asset keys are `${process.platform}-${process.arch}`. `nsis` packages must use a `win32-` key and
+`appimage` packages a `linux-` key. Names may contain only letters, digits, `.`, `_` and `-`.
+
+The app then:
+
+1. fetches the manifest and asks GitHub's compare API whether the manifest commit is ahead of its own. It
+   never offers a commit that is behind its own or on another branch. A build with no embedded commit takes
+   the published one;
+2. downloads the package for its platform in the background into `<userData>/updates/<commit>/`, checks the
+   size while streaming, then checks the SHA-256, and removes packages for older commits. A file that does
+   not match is deleted and the download is retried at the next check;
+3. shows **Restart to update**. On Windows it starts the installer silently and quits. On Linux it copies
+   the AppImage beside the running one (`$APPIMAGE`), renames it into place, and relaunches.
+
+A manifest without a package for the computer shows "has no package for this computer yet". Packaged
+builds have no rollback. Publish a manifest only after the package it names has passed its checks.
+
+## Checks
+
+- `npm run probe:launcher`: Git steps against a fixture repository (fast-forward, ahead, diverged, local
+  changes, rollback, failed-commit memory, `BUDGET_TERMINAL_SKIP_UPDATES`) and the launcher's stage 2,
+  including rolling back and rebuilding after a failed update.
+- `npm run probe:app-updates`: offline packaged channel (manifest validation, ancestry, verified download,
+  install plans) and the Settings status wording.

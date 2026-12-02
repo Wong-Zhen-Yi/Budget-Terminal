@@ -1,4 +1,4 @@
-import type { DesktopApi, EquityMarketUpdate, SavedDataChanged } from './contract.js'
+import type { AppUpdateStatus, DesktopApi, EquityMarketUpdate, SavedDataChanged } from './contract.js'
 import { CHANNELS } from './contract.js'
 import type { ScreenshotCommand } from './screenshot.js'
 import type { YouTubePlayerAction } from './youtubePlayer.js'
@@ -9,6 +9,11 @@ export type Subscribe = <Payload>(channel: string, listener: (payload?: Payload)
 export function createApi(invoke: Invoke, subscribe: Subscribe, platform: NodeJS.Platform): DesktopApi {
   return {
     checkForUpdates: () => invoke(CHANNELS.checkForUpdates),
+    appUpdateStatus: () => invoke(CHANNELS.appUpdateStatus),
+    onAppUpdateChanged: listener => subscribe<AppUpdateStatus>(CHANNELS.appUpdateChanged, payload => {
+      if (payload) listener(payload)
+    }),
+    restartToUpdate: () => invoke(CHANNELS.restartToUpdate),
     cloudSyncStatus: () => invoke(CHANNELS.cloudSyncStatus),
     cloudSyncCommand: command => invoke(CHANNELS.cloudSyncCommand, command),
     mobileAccessStatus: () => invoke(CHANNELS.mobileAccessStatus),

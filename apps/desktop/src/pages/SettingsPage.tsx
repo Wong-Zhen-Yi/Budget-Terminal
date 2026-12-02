@@ -9,7 +9,6 @@ import { DEFAULT_QUANT_PAGE_SETTINGS } from '@shared/quant'
 import { DEFAULT_YOUTUBE_PAGE_SETTINGS } from '@shared/youtube'
 import { usePortfolio } from '@/api/queries'
 import { useMaintenance, useSettings, useSettingsMutation } from '@/api/settingsQueries'
-import { api } from '@/api/client'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
 import { ControllerControls } from '@/components/settings/ControllerControls'
 import { ClockPanel } from '@/components/settings/ClockPanel'
@@ -30,6 +29,7 @@ import { LAUNCH_ON_STARTUP_DESCRIPTION, LAUNCH_ON_STARTUP_LABEL, LaunchOnStartup
 import { downloadMobileBackup, isMobileTerminal } from '@/mobile/client'
 import { useSettingsNavigation } from '@/stores/settingsNavigation'
 import { AppDashboard } from '@/components/settings/AppDashboard'
+import { UpdateButton } from '@/components/settings/UpdateButton'
 import { Panel } from '@/components/ui/Panel'
 import '@/styles/settings.css'
 
@@ -105,7 +105,6 @@ export function SettingsPage({
   const [savingLab, setSavingLab] = useState<LabFeatureId | null>(null)
   const [category, setCategory] = useState<Category>(mobile ? 'workspace' : 'dashboard')
   const [search, setSearch] = useState('')
-  const [updateState, setUpdateState] = useState<'idle' | 'checking' | 'failed'>('idle')
   const [downloading, setDownloading] = useState(false)
   const downloadBackup = async () => {
     setDownloading(true)
@@ -115,15 +114,6 @@ export function SettingsPage({
     } catch {
       setStatus({ text: 'Could not download the backup. Please try again.', tone: 'negative' })
     } finally { setDownloading(false) }
-  }
-  const checkForUpdates = async () => {
-    setUpdateState('checking')
-    try {
-      await api.checkForUpdates()
-      setUpdateState('idle')
-    } catch {
-      setUpdateState('failed')
-    }
   }
   const diagnosticsRequest = useSettingsNavigation(state => state.diagnosticsRequest)
   useEffect(() => {
@@ -347,10 +337,7 @@ export function SettingsPage({
       <header className="settings-toolbar">
         <nav className="settings-tabs" aria-label="Settings categories">{navigation}</nav>
         <div className="settings-toolbar-actions">
-          {showDashboard && <button className="settings-update" type="button" disabled={updateState === 'checking'}
-            onClick={() => void checkForUpdates()}>
-            {updateState === 'checking' ? 'Checking for updates…' : updateState === 'failed' ? 'Retry update check' : 'Check for updates'}
-          </button>}
+          {showDashboard && <UpdateButton />}
           <div className="settings-search" role="search" aria-label="Settings">
             <span aria-hidden="true">⌕</span>
             <input ref={searchRef} type="search" aria-label="Search settings" placeholder="Search settings…" value={search}

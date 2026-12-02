@@ -23,7 +23,7 @@ import { cloudSyncCommand, cloudSyncStatus } from '../services/cloudSyncHost.js'
 import { liveStatusEvents } from '../services/liveStatusEvents.js'
 import { finnhubQuotes } from '../services/finnhubQuotes.js'
 import { marketApiKeys } from '../services/marketApiKeysHost.js'
-import { checkForUpdates } from '../services/appUpdates.js'
+import { appUpdateStatus, checkForUpdates, restartToUpdate } from '../services/appUpdates.js'
 import { configureLaunchOnStartup, launchOnStartupStatus } from '../services/launchOnStartup.js'
 import { broadcastMobile, configureMobileAccess, mobileAccessStatus } from '../services/mobileHost.js'
 import { isMobileViewportId, type MobileViewportId } from '../shared/mobileAccess.js'
@@ -44,6 +44,8 @@ export function registerIpcHandlers(
     const window = BrowserWindow.fromWebContents(event.sender)
     if (window) await checkForUpdates(window)
   })
+  handle(CHANNELS.appUpdateStatus, () => appUpdateStatus())
+  handle(CHANNELS.restartToUpdate, () => restartToUpdate())
   finnhubQuotes.setCredentialLoader(() => marketApiKeys.getForService('finnhub'))
   finnhubQuotes.setPortfolioLoader(async () => (await readPortfolios()).portfolios
     .filter(portfolio => !portfolio.readOnly).flatMap(portfolio => portfolio.tickers))

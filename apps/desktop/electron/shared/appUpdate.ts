@@ -1,0 +1,42 @@
+// Turns update check results into the status Settings shows. Pure, so probe-app-updates checks the wording.
+import type { AppUpdateState } from './contract.js'
+
+export const shortCommit = (commit: string | null | undefined): string => (commit ?? '').slice(0, 7)
+
+export interface UpdateSummary {
+  state: AppUpdateState
+  latestCommit: string | null
+  message: string
+  canRestart: boolean
+}
+
+/** A Git checkout: scripts/update.cjs check() results, plus the commit a launch rolled back after it failed to build. */
+export function describeSourceCheck(result: { status: string; revision?: string }, { failedCommit, canRestart }: { failedCommit?: string; canRestart: boolean }): UpdateSummary {
+  const latestCommit = result.revision ?? null
+  if (result.status === 'current') return { state: 'current', latestCommit, message: 'Budget Terminal is up to date.', canRestart: false }
+  if (result.status === 'ahead') return { state: 'ahead', latestCommit, message: 'This checkout has every published update, plus unpublished commits.', canRestart: false }
+  if (result.status !== 'available') return { state: 'failed', latestCommit, message: 'The update check returned an unknown result.', canRestart: false }
+  if (failedCommit && failedCommit === latestCommit) {
+    return { state: 'held', latestCommit, message: `Update ${shortCommit(latestCommit)} failed to build on this computer. Budget Terminal waits for a newer one.`, canRestart: false }
+  }
+  return {
+    state: 'available', latestCommit, canRestart,
+    message: canRestart
+      ? `Update ${shortCommit(latestCommit)} is published. Restart to install it, or it installs the next time Budget Terminal opens.`
+      : `Update ${shortCommit(latestCommit)} is published. It installs the next time you open Budget Terminal with the launcher.`,
+  }
+}
+
+/** A packaged build: checkPackagedUpdate results before any download. */
+export function describePackagedCheck(result: { status: string; commit: string }): UpdateSummary {
+  const latestCommit = result.commit
+  if (result.status === 'current') return { state: 'current', latestCommit, message: 'Budget Terminal is up to date.', canRestart: false }
+  if (result.status === 'ahead') return { state: 'ahead', latestCommit, message: 'This build is newer than the published one.', canRestart: false }
+  if (result.status === 'diverged') return { state: 'held', latestCommit, message: 'This build is not on the published main branch, so it does not update itself.', canRestart: false }
+  if (result.status === 'unsupported') return { state: 'held', latestCommit, message: `Update ${shortCommit(latestCommit)} has no package for this computer yet.`, canRestart: false }
+  return { state: 'downloading', latestCommit, message: `Downloading update ${shortCommit(latestCommit)}…`, canRestart: false }
+}
+
+export function packagedReady(commit: string): UpdateSummary {
+  return { state: 'ready', latestCommit: commit, message: `Update ${shortCommit(commit)} is downloaded. Restart to install it.`, canRestart: true }
+}

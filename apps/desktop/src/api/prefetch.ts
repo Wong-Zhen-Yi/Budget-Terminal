@@ -165,6 +165,11 @@ export function buildTasks(
       queryKey: ['launchOnStartup'], queryFn: () => api.launchOnStartupStatus(), staleTime: Infinity,
     }, onSnapshot),
   }, {
+    tab: 'settings', label: 'Update status', refresh: false,
+    run: (client, _backgroundOrder, onSnapshot) => warmStartupQuery(client, {
+      queryKey: ['appUpdate'], queryFn: () => api.appUpdateStatus(), staleTime: Infinity,
+    }, onSnapshot),
+  }, {
     tab: 'settings', label: 'MCP diagnostics', refresh: false,
     run: (client, _backgroundOrder, onSnapshot) => warmStartupQuery(client, {
       queryKey: ['mcpStatus'], queryFn: () => api.mcpStatus(), staleTime: Infinity,
