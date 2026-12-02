@@ -68,13 +68,17 @@ Register startup work for new data-backed pages in `apps/desktop/src/api/prefetc
 ## Testing Guidelines
 Most application tests are standalone `tsx` probes using Node assertions or explicit checks. Extend the matching `probe-<area>.ts`. Run typecheck and relevant offline probes for code changes, live probes for provider changes, and a UI smoke test for visible changes. Run `npm run probe:launcher` when launcher behavior changes.
 
+`npm run verify` runs typecheck, the page registry check and the offline probes matching the files you changed; add `--ui` to build and run the matching Electron UI probes, and `--list` to see the plan. For visible changes, `npm run render -- <page-id>` renders the real built app in a demo profile at several window sizes (`--mobile` for phone sizes), saves screenshots to `apps/desktop/out/renders/` and lists page scroll, sideways overflow, clipped text and off-screen controls.
+
+When a probe fails, fix it in the same change, whether the cause is your change or an earlier one: a stale assertion, a missing fixture, or a real bug. Do not leave a probe failing on `main` for the next session to rediscover. If it truly cannot be fixed now, say so in your final report and in the commit message.
+
 Persistence probes must redirect `APPDATA` and `LOCALAPPDATA` to temporary directories before loading persistence modules or launching the app. When starting the real Electron app, also set `BUDGET_TERMINAL_DATA_DIR` to a temporary directory to isolate its instance lock and Chromium profile. Electron fixture apps can explicitly set `userData` and `sessionData` to temporary paths before taking an instance lock or creating a browser session.
 
 ## Commit & Pull Request Guidelines
 Use concise, imperative commit subjects, matching history: `Improve charts load status & refresh behavior`. Keep commits focused. PRs should describe the problem, resulting behavior, validation commands and outcomes, related issues when applicable, and screenshots for UI changes. Preserve unrelated working-tree edits and exclude generated bundles, credentials, and personal data.
 
 ## User notes
-- Update both double-click launchers with a brief change comment for every repository change, including documentation changes. The only double-click launchers are `launchers/windows/Launch Budget Terminal.cmd` and `launchers/linux/Launch Budget Terminal.sh`. Keep build logic on the shared launch path.
+- Update both double-click launchers with a brief change comment for every repository change, including documentation changes. The only double-click launchers are `launchers/windows/Launch Budget Terminal.cmd` and `launchers/linux/Launch Budget Terminal.sh`. Keep build logic on the shared launch path. `npm run launcher-note -- "The shared build ..."` writes the same note to both (with the Windows file's CRLF endings and cmd escaping).
 - Agents start demo and phone-preview builds themselves using `btd -Demo`, `btd -MobilePreview`, or the matching `scripts/launch.cjs` flags.
 This is a public repo make sure that there are no private information like passwords, emails and API keys especially for the browser page
 Focus pages should not look the same nor take inspiration from one another it should all be differentiated based on the topic of the page
@@ -88,3 +92,8 @@ Run `npm run build:mcp` to regenerate schemas and refresh both the standalone ad
 The **Page Loading Status banner** (also called the **startup diagnostics banner**, formerly the `LoadingStatus` component) is the full-width strip above page content showing "Pages X/Y ready", "Page needs attention", "Showing saved content", retrieval timestamps, raw errors, and retry buttons. The user has repeatedly requested its removal. Do not restore it or add an equivalent global diagnostics strip. Keep detailed startup progress, failures, and diagnostics in Settings. Preserve startup preloading for every implemented page. Keep page labels free of readiness status notes such as Ready, Refreshing, Incomplete or Failed; detailed diagnostics belong in Settings. The bottom status strip must also remain hidden.
 
 This applies inside pages and panels too. Changing a timeframe, refreshing, or serving cached data must not insert a status block or move the surrounding controls, charts, or tables. Keep provider diagnostics in Settings and show any necessary empty state within the existing content area.
+
+Pages do not get their own Refresh buttons. Explicit refresh is the global reload in the title bar (F5, ⌘R), which re-runs the active page's startup warm task with `force`; query hooks read `forcing()` so it bypasses fresh caches. Scorecard is the only exception. `probe:readiness-ui` enforces this. See `docs/adr/0002-no-in-page-diagnostics-or-refresh-buttons.md`.
+
+## Parallel Sessions
+Several agent sessions often work in this checkout at once. If `git status` shows changes you did not make, another session is active: leave those files alone, do not run a build that would overwrite the shared `apps/desktop/out/` with their half-finished code, and do your work in a separate git worktree (or ask for a worktree thread). Keep each session's changes in their own commits so they are not mixed with another session's work.

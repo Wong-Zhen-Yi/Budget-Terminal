@@ -40,7 +40,13 @@ The phone UI also comes from Vite in development. See `docs/mobile-access.md` fo
 
 ## Verification
 
-Run from the repository root:
+`npm run verify` is the everyday check: typecheck, `probe:page-registry` and the offline probes for
+the files you changed (`--ui` builds and adds the matching Electron UI probes, `--list` prints the
+plan). `npm run render -- <page-id>` renders a page of the built app in a demo profile at several
+window sizes (`--mobile` for phone sizes) and reports layout overflow; screenshots go to
+`apps/desktop/out/renders/`.
+
+The standard set below is the broader check. Run from the repository root:
 
 ```bash
 npm run typecheck

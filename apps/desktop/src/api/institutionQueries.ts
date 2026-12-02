@@ -1,6 +1,4 @@
-import { fetchRetainedQuery } from './snapshotResult'
-import { useCallback } from 'react'
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useQuery } from '@/api/progressiveQuery'
 
 import type {
@@ -45,17 +43,6 @@ export function useInstitutionActivity(
   })
 }
 
-export function useRefreshInstitutionActivity(): (
-  quarter: string,
-) => Promise<Envelope<InstitutionActivityPayload>> {
-  const queryClient = useQueryClient()
-  return useCallback(async (quarter: string) => {
-    const normalized = normalizeQuarter(quarter)
-    return fetchRetainedQuery(queryClient, queryKeys.institutionActivity(normalized), () =>
-      api.institutionActivity({ quarter: normalized, limit: INSTITUTION_ACTIVITY_LIMIT, force: true }))
-  }, [queryClient])
-}
-
 export function useInstitutionTickerActivity(
   symbol: string,
 ): UseQueryResult<Envelope<InstitutionTickerActivityPayload>> {
@@ -69,11 +56,3 @@ export function useInstitutionTickerActivity(
   })
 }
 
-export function useRefreshInstitutionTickerActivity(): (
-  symbol: string,
-) => Promise<Envelope<InstitutionTickerActivityPayload>> {
-  const queryClient = useQueryClient()
-  return useCallback(async (symbol: string) =>
-    fetchRetainedQuery(queryClient, queryKeys.institutionTickerActivity(symbol), () =>
-      api.institutionTickerActivity({ symbol, force: true })), [queryClient])
-}

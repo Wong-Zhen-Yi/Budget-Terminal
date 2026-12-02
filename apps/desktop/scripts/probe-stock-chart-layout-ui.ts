@@ -103,7 +103,10 @@ try {
           const toggle = () => [...document.querySelectorAll('button')].find(button => button.textContent === '50-day SMA')
           check(toggle()?.getAttribute('aria-pressed') === 'true', 'SMA must be enabled by default')
           check(document.querySelectorAll('canvas').length > 0, 'Real chart canvas must render')
-          check(document.body.innerText.includes('MA50 155.50'), 'Latest daily SMA readout')
+          // The window is visible, so the real mouse pointer may be over the chart; clear its hover so the readout shows the latest bar.
+          for (const element of document.querySelectorAll('canvas, .tv-lightweight-charts, table')) element.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }))
+          await new Promise(resolve => setTimeout(resolve, 150))
+          check(document.body.innerText.includes('MA50 155.50'), 'Latest daily SMA readout: ' + (document.body.innerText.match(/MA50 [0-9.]+/) || ['none'])[0])
           await click('50-day SMA')
           check(toggle()?.getAttribute('aria-pressed') === 'false' && !useChartsStore.getState().indicators.ma50, 'SMA toggles off')
           const saved = JSON.parse(localStorage.getItem('budget-terminal:charts'))

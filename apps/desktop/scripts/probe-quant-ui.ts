@@ -116,8 +116,9 @@ try {
           clipboardFails = true; click('Export to LLM'); await settle()
           check(body().includes('Export failed: Clipboard locked'), 'Clipboard error must be visible')
           clipboardFails = false
-          click('Force universe refresh ↗'); await settle()
-          check(requests[1].forceUniverseRefresh === true && document.querySelectorAll('tbody tr').length === 3, 'Force refresh and pending result retention')
+          // There is no page Refresh button (ADR 0002) and F5 only restores the latest result, so a new scan is the refresh.
+          click('Run scan'); await settle()
+          check(requests.length === 2 && document.querySelectorAll('tbody tr').length === 3, 'A new scan keeps current rows while pending')
           releaseScan(envelope(null, 'failed')); await settle()
           check(body().includes('Research snapshot available.') && !body().includes('Scan failed: Offline') && document.querySelectorAll('tbody tr').length === 3, 'Failed refresh retains snapshot without a saved-data warning')
           check(statuses[0].envelope.meta.freshness === 'failed', 'Failed readiness state must remain visible')
@@ -147,7 +148,7 @@ try {
           check(clipboard.includes('## Inspected pair') && clipboard.includes('MSFT'), 'Export includes pair model')
           check(body().includes('Research snapshot available.') && !body().includes('Scan failed: Offline'), 'Retained snapshot stays neutral after export')
           await window.checkLayout()
-          return 'PASS: startup restore, manual/forced scans, partial coverage, sorting, filters, search, factor inspection, pair validation/model/charts, failures, retained snapshots, settings and export'
+          return 'PASS: startup restore, manual and repeat scans, partial coverage, sorting, filters, search, factor inspection, pair validation/model/charts, failures, retained snapshots, settings and export'
         }
       `,
     },

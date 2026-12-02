@@ -1,0 +1,173 @@
+#!/usr/bin/env node
+/**
+ * One command to check a change before committing it.
+ *
+ *   npm run verify                 typecheck + the page registry + offline probes for the files you changed
+ *   npm run verify -- --ui         also build and run the matching Electron *-ui probes
+ *   npm run verify -- --base main  compare against a ref instead of the working tree vs HEAD
+ *   npm run verify -- --list       print the plan without running it
+ *   npm run verify -- ipo charts   add probes by name (probe-<name>.ts)
+ *
+ * Probes are chosen from the changed paths: a file named IpoPage.tsx, ipoQueries.ts or
+ * shared/ipo.ts selects probe-ipo.ts (and probe-ipo-ui.ts with --ui); shared plumbing such as
+ * prefetch.ts, contract.ts, launchers and MCP selects its own probes (see RULES). Each probe
+ * runs with --offline in its own temporary APPDATA/LOCALAPPDATA/BUDGET_TERMINAL_DATA_DIR, so
+ * nothing touches real data. Exit code is non-zero if anything fails.
+ */
+const { spawn, spawnSync } = require('node:child_process')
+const { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { basename, join, resolve } = require('node:path')
+
+const repo = resolve(__dirname, '..')
+const desktop = join(repo, 'apps/desktop')
+const probeDir = join(desktop, 'scripts')
+const args = process.argv.slice(2)
+const has = name => args.includes(`--${name}`)
+const valueOf = name => { const index = args.indexOf(`--${name}`); return index >= 0 ? args[index + 1] : undefined }
+const ui = has('ui')
+const listOnly = has('list')
+const base = valueOf('base')
+const named = args.filter((value, index) => !value.startsWith('--') && args[index - 1] !== '--base')
+
+const probes = new Set(readdirSync(probeDir).filter(file => /^probe-.+\.ts$/.test(file)).map(file => file.slice(6, -3)))
+/** Needs `npm run build` first: Electron UI probes and anything that reads the built app in out/. */
+const needsBuild = new Map()
+const isUi = name => {
+  if (name.endsWith('-ui') || ['navigation', 'security', 'mac-relaunch'].includes(name)) return true
+  if (!needsBuild.has(name)) needsBuild.set(name, /out\/(main|renderer|mcp)\b|'out', '(main|renderer)'/.test(readFileSync(join(probeDir, `probe-${name}.ts`), 'utf8')))
+  return needsBuild.get(name)
+}
+/** Never picked automatically: live-only probes, the maintenance runners and long benchmarks. */
+const manualOnly = name => name.endsWith('-live') || name.startsWith('maintenance') || name === 'cpu-idle'
+
+/** Path pattern → probes (desktop probe names) or root npm scripts (prefixed with npm:). */
+const RULES = [
+  [/^launchers\/|^scripts\/(launch|install|ensure-electron|runtime|linux-sandbox|update|bootstrap|dev\.cjs|demo-session|verify-desktop-build)|^package(-lock)?\.json$/, ['npm:probe:launcher']],
+  [/^apps\/desktop\/(mcp\/|electron\/mcp\/)|^plugins\/|electron\/shared\/contract\.ts$|electron\/ipc\/serviceHandlers\.ts$|src\/api\/client\.ts$|electron\/shared\/createApi\.ts$/, ['npm:build:mcp', 'npm:probe:mcp']],
+  [/agents|^scripts\/check-private-agent-data|\.githooks\//i, ['npm:probe:agent-privacy']],
+  [/src\/api\/(prefetch|startupScheduler|queryPersistence|queries|progressiveQuery|snapshotResult)\.ts$|src\/App\.tsx$|electron\/shared\/navigation\.ts$|src\/stores\/dataHealth/, ['loading', 'readiness-ui', 'navigation']],
+  [/src\/components\/chrome\//, ['navigation']],
+  [/src\/components\/settings\/|src\/pages\/SettingsPage/, ['settings', 'settings-ui']],
+  [/src\/mobile\//, ['mobile-access']],
+  [/electron\/services\/(finnhub|yahoo\/quotes|hyperliquid)/, ['finnhub', 'hyperliquid-equities', 'stocks']],
+]
+/** Words too generic to name a probe. */
+const STOP = new Set(['index', 'types', 'type', 'utils', 'util', 'main', 'app', 'page', 'pages', 'shared', 'client', 'queries', 'query', 'api',
+  'components', 'component', 'src', 'electron', 'services', 'service', 'lib', 'stores', 'store', 'styles', 'style', 'theme', 'scripts', 'desktop',
+  'apps', 'docs', 'fixtures', 'use', 'panel', 'table', 'chart', 'charts-workstation', 'mobile', 'portrait', 'layout', 'ui', 'contract', 'chrome', 'probe'])
+
+function git(...gitArgs) {
+  const result = spawnSync('git', gitArgs, { cwd: repo, encoding: 'utf8' })
+  if (result.status !== 0) throw new Error(`git ${gitArgs.join(' ')} failed: ${result.stderr}`)
+  return result.stdout.split('\n').map(line => line.trim()).filter(Boolean)
+}
+const changed = [...new Set([
+  ...git('diff', '--name-only', base ?? 'HEAD'),
+  ...(base ? [] : git('ls-files', '--others', '--exclude-standard')),
+])]
+
+/** IpoPage.tsx → ipo; institutionQueries.ts → institution(s); probe-memory-ui.ts → memory-ui. */
+function tokensFor(file) {
+  const name = basename(file).replace(/\.(tsx?|cjs|mjs|js|css|json|html)$/, '')
+  if (name.startsWith('probe-')) return [name.slice(6)]
+  const words = name.replace(/(Page|Queries|Query|Panel|Store|Workspace|Section|View)$/, '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase().split(/[-_.]/).filter(Boolean)
+  const tokens = [words.join('-'), words[0]]
+  const folder = basename(file.slice(0, -basename(file).length - 1))
+  if (folder && !STOP.has(folder.toLowerCase())) tokens.push(folder.toLowerCase())
+  return [...new Set(tokens)].filter(token => token.length >= 3 && !STOP.has(token))
+}
+
+const selected = new Set(['page-registry'])
+const scripts = new Set()
+const reasons = new Map()
+const add = (name, why) => {
+  if (name.startsWith('npm:')) { scripts.add(name.slice(4)); if (!reasons.has(name)) reasons.set(name, why); return }
+  if (!probes.has(name) || manualOnly(name)) return
+  if (isUi(name) && !ui) return
+  selected.add(name)
+  if (!reasons.has(name)) reasons.set(name, why)
+}
+for (const file of changed) {
+  for (const [pattern, targets] of RULES) if (pattern.test(file)) for (const target of targets) add(target, file)
+  if (!/^apps\/desktop\/(src|electron|scripts|mcp)\//.test(file)) continue
+  for (const token of tokensFor(file)) {
+    for (const probe of probes) {
+      const stem = probe.replace(/-ui$/, '')
+      if (probe === token || stem === token || stem === `${token}s` || `${stem}s` === token) add(probe, file)
+    }
+  }
+}
+for (const name of named) {
+  if (!probes.has(name)) { console.error(`No probe named "${name}" (apps/desktop/scripts/probe-${name}.ts).`); process.exit(2) }
+  selected.add(name); reasons.set(name, 'requested')
+}
+
+const offline = [...selected].filter(name => !isUi(name)).sort()
+const electron = [...selected].filter(isUi).sort()
+console.log(`Changed files: ${changed.length}${base ? ` (vs ${base})` : ' (working tree vs HEAD, plus untracked)'}`)
+console.log('Plan:')
+console.log('  typecheck')
+for (const script of scripts) console.log(`  npm run ${script}   ← ${reasons.get(`npm:${script}`)}`)
+for (const name of offline) console.log(`  probe-${name} --offline   ← ${reasons.get(name) ?? 'always'}`)
+if (electron.length) console.log(`  build, then: ${electron.map(name => `probe-${name}`).join(', ')}`)
+if (!ui) console.log('  (add --ui to also build and run the Electron UI probes for these areas)')
+if (listOnly) process.exit(0)
+
+const scratch = mkdtempSync(join(tmpdir(), 'budget-verify-'))
+const results = []
+function run(label, command, commandArgs, options = {}) {
+  return new Promise(resolveRun => {
+    const started = Date.now()
+    const child = spawn(command, commandArgs, { cwd: options.cwd ?? repo, env: options.env ?? process.env, shell: process.platform === 'win32', windowsHide: true })
+    let output = ''
+    child.stdout.on('data', data => { output += data })
+    child.stderr.on('data', data => { output += data })
+    const timer = setTimeout(() => { output += `\nTimed out after ${options.timeout / 1000}s`; child.kill() }, options.timeout ?? 120_000)
+    child.on('error', error => { output += String(error) })
+    child.on('close', code => {
+      clearTimeout(timer)
+      const ok = code === 0
+      results.push({ label, ok, seconds: (Date.now() - started) / 1000, output })
+      console.log(`${ok ? 'PASS' : 'FAIL'}  ${label} (${((Date.now() - started) / 1000).toFixed(1)}s)`)
+      if (!ok) console.log(output.split('\n').filter(line => !/MESA-LOADER|dri_gbm/.test(line)).slice(-25).join('\n').replace(/^/gm, '      '))
+      resolveRun(ok)
+    })
+  })
+}
+function isolated(name) {
+  const directory = join(scratch, name)
+  const env = { ...process.env, APPDATA: join(directory, 'roaming'), LOCALAPPDATA: join(directory, 'local'),
+    BUDGET_TERMINAL_DATA_DIR: join(directory, 'roaming', 'BudgetTerminalElectron') }
+  delete env.ELECTRON_RUN_AS_NODE
+  return env
+}
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+const tsx = join(repo, 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx')
+
+;(async () => {
+  try {
+    await run('typecheck', npm, ['run', 'typecheck'])
+    for (const script of scripts) await run(`npm run ${script}`, npm, ['run', script], { timeout: 300_000 })
+    // Offline probes are independent; run a few at a time.
+    const queue = [...offline]
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      while (queue.length) {
+        const name = queue.shift()
+        await run(`probe-${name}`, tsx, [join(probeDir, `probe-${name}.ts`), '--offline'], { cwd: desktop, env: isolated(name) })
+      }
+    }))
+    if (electron.length) {
+      if (await run('build', npm, ['run', 'build'], { timeout: 300_000 })) {
+        for (const name of electron) await run(`probe-${name}`, tsx, [join(probeDir, `probe-${name}.ts`), '--offline'], { cwd: desktop, env: isolated(name), timeout: 300_000 })
+      }
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  }
+  const failed = results.filter(result => !result.ok)
+  console.log(`\n${results.length - failed.length} passed, ${failed.length} failed.`)
+  if (!existsSync(join(desktop, 'out/main/main.js')) && !ui) console.log('Note: no desktop build yet; UI probes and npm run render need npm run build.')
+  process.exitCode = failed.length ? 1 : 0
+})()

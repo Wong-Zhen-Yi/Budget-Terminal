@@ -45,7 +45,12 @@ try {
       import { startControllerNavigation, performControllerAction, moveControllerFocus, scrollControllerPanel } from './src/input/controllerNavigation'
       import { useControllerNavigation } from './src/input/useControllerNavigation'
       const check = (value, message) => { if (!value) throw Error(message) }
-      const settle = () => new Promise(resolve => setTimeout(resolve, 70))
+      // Gamepad polling runs on animation frames; hidden probe windows can paint at ~20 fps,
+      // so wait for real frames as well as time, or a press can fall between polls.
+      const settle = async () => {
+        await new Promise(resolve => setTimeout(resolve, 70))
+        for (let index = 0; index < 3; index++) await new Promise(resolve => requestAnimationFrame(resolve))
+      }
       const byId = id => document.getElementById(id)
       let page = 0, pickerToggles = 0, clicks = 0, selected = '', focused = true, enabled = true, buttons = [], connected = true
       const options = { enabled: true, stepPage: direction => page += direction, togglePicker: () => pickerToggles++ }

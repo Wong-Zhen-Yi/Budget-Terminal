@@ -692,9 +692,10 @@ try {
           // Expiry maintenance runs throughout navigation and uses a rank behind
           // every initial page. It is independent of a first-visit data request.
           // Quote visibility updates subscriptions. Auth status polls from the shell.
+          // Settings diagnostics (API usage, cache, MCP, metrics) poll on their own timers.
           const maintenance = call => ['setEquityQuoteVisibility', 'cloudSyncStatus'].includes(call.method) ||
             (call.request?.background && call.request.backgroundOrder >= TABS.filter(tab => tab.implemented).length)
-          const initial = calls.slice(before).filter(call => !maintenance(call) && !['startupPriority', 'mcpStatus', 'apiUsage', 'appMetrics', 'mutateSettings', 'browserViewport', 'notificationsStatus'].includes(call.method))
+          const initial = calls.slice(before).filter(call => !maintenance(call) && !['startupPriority', 'mcpStatus', 'apiUsage', 'appMetrics', 'cacheStatus', 'mutateSettings', 'browserViewport', 'notificationsStatus'].includes(call.method))
           check(initial.length === 0, 'First-visit request on ' + scenario + '/' + tab.id + ': ' + JSON.stringify(initial))
           if (tab.id === 'sp500-map') check(visiblePage(tab.id).querySelector('.sp-map-state[data-state="DE"]'), 'The warmed incorporation dots must render on first visit')
           if (tab.id === 'news-lite') {

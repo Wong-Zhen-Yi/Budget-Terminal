@@ -105,27 +105,27 @@ async function probeApiUsage(): Promise<void> {
   for (let index = 0; index < 120; index += 1) {
     await yahooTracker.track('yahoo', async () => undefined)
     if (index >= 59) {
-      const yahoo = yahooTracker.snapshot().providers[0]
+      const yahoo = yahooTracker.snapshot().providers.find(provider => provider.id === 'yahoo')!
       assert.equal(yahoo.requestCount, 60)
       assert.equal(yahoo.percent, 25)
     }
     now += 1_000
   }
   now += 60_000
-  assert.equal(yahooTracker.snapshot().providers[0].percent, 0)
+  assert.equal(yahooTracker.snapshot().providers.find(provider => provider.id === 'yahoo')!.percent, 0)
   const yahoo = getApiUsageSnapshot().providers.find(provider => provider.id === 'yahoo')!
   const gate = rateGate.stats()
   assert.equal(yahoo.queued, gate.waiting.foreground + gate.waiting.background)
   assert.equal(yahoo.backgroundRequestsPerSecond, gate.backgroundRate)
   console.log('API usage rolling-window, steady startup pace, idle decay and throttle checks passed')
   const latency = new ApiUsageTracker(undefined, () => now)
-  assert.equal(latency.snapshot().providers[0].latencyMs, undefined)
+  assert.equal(latency.snapshot().providers.find(provider => provider.id === 'yahoo')!.latencyMs, undefined)
   for (let index = 1; index <= 220; index++) {
     await latency.track('yahoo', async () => { now += index })
   }
-  assert.deepEqual(latency.snapshot().providers[0].latencyMs, { p50: 120, p95: 210, samples: 200 })
+  assert.deepEqual(latency.snapshot().providers.find(provider => provider.id === 'yahoo')!.latencyMs, { p50: 120, p95: 210, samples: 200 })
   await assert.rejects(latency.track('yahoo', async () => { now += 1000; throw Error('fixture failure') }))
-  assert.equal(latency.snapshot().providers[0].latencyMs!.samples, 200, 'Failed calls are measured without growing the buffer')
+  assert.equal(latency.snapshot().providers.find(provider => provider.id === 'yahoo')!.latencyMs!.samples, 200, 'Failed calls are measured without growing the buffer')
   console.log('API latency quantiles and bounded samples passed')
 }
 

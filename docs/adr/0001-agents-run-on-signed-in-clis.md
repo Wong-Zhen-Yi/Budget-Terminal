@@ -1,0 +1,21 @@
+# 0001 Agents run on the user's signed-in Claude Code and Codex CLIs
+
+- Status: Accepted (2026-11-27)
+- Where: `electron/services/agents*.ts`, `docs/agents.md`, `probe:cli-agents`, `probe:agent-privacy`
+
+## Decision
+The Agents page talks to the `claude` and `codex` command-line tools the user has already
+signed in to. No API keys, no bundled agent runtime. The picker offers only each CLI's newest
+low-cost model (latest Claude Haiku, latest GPT Luna); with no saved choice, Agents start on
+Claude Haiku. Both CLIs run isolated (no user settings, plugins, hooks, skills or `CLAUDE.md`;
+only Budget Terminal's MCP tools), and Budget Terminal never reads their credentials.
+
+## Why
+Usage counts against the plan the user already pays for, nothing secret is stored in the app,
+and the repository stays free of provider keys (it is public).
+
+## History
+Between 2026-11-26 and 2026-11-27 this changed four times: Codex/Claude providers, then the
+embedded Pi runtime only, then Pi with the Claude CLI as a model provider, then the two CLIs
+directly. Do not reintroduce Pi or API-key providers without the user asking; Anthropic's terms
+also rule out reading Claude.ai tokens on the user's behalf.

@@ -1,0 +1,22 @@
+# Glossary
+
+Terms used in code, probes, docs and conversations about Budget Terminal. Decisions behind
+several of them are in [docs/adr](docs/adr/README.md).
+
+- **Page / tab**: one entry in `TABS` (`electron/shared/contract.ts`), routed in `src/App.tsx`. `implemented: false` pages are hidden.
+- **Workspace**: a sidebar group of pages (`WORKSPACES` in `electron/shared/navigation.ts`), such as Markets, Research, Focus.
+- **Focus page**: a single-company or single-topic page in the Focus workspace (AMZN, NVDA, Memory, Semiconductors...). Each has its own layout; never copy another Focus page's design.
+- **Envelope**: the `Envelope<T>` every service returns (`data`, `errors`, `meta`), built with `ok`/`partial`/`failed`/`err` in `electron/shared/envelope.ts`. Partial failures degrade one panel, not the page.
+- **Freshness**: `meta.freshness` and retrieval timestamps on an envelope. Shown only in Settings and tooltips, never as status words in page labels (ADR 0002).
+- **Warm task**: a startup preload job in `buildTasks` (`src/api/prefetch.ts`) that fills a page's query cache before it is opened (ADR 0005).
+- **Startup readiness**: the rule that every page's first visit paints without a request once startup finishes. Checked by `probe:page-registry`, `probe:loading` and `probe:readiness-ui`.
+- **Global reload**: the title-bar reload button, F5 or ⌘R. Re-runs the active page's warm task with `force`, then the others. The only explicit refresh control (ADR 0002).
+- **Diagnostics banner**: the removed full-width "Pages X/Y ready" strip. Must not come back in any form.
+- **Perp mark / perps**: Hyperliquid USD equity-perpetual mark prices used for mapped stocks outside Finnhub's current session. Always labelled; percentage change is rolling 24-hour (ADR 0003).
+- **Probe**: a standalone `tsx` check at `apps/desktop/scripts/probe-<area>.ts`. `--offline` avoids live providers.
+- **UI probe**: a `*-ui` probe that renders real components in a hidden Electron window from fixtures. Needs `npm run build` first.
+- **Demo profile**: a temporary copy of `fixtures/demo-user-data.json` used by `btd -Demo`, `npm run render` and screenshots. Never real data.
+- **Phone preview**: the mobile UI in a phone-sized desktop window (`btd -MobilePreview`, `npm run render -- <page> --mobile`).
+- **Launcher note**: the one-line `rem The shared build ...` / `# The shared build ...` comment added to both double-click launchers for every change (`npm run launcher-note`).
+- **Obscure**: privacy mode that masks values on selected pages (`VALUE_MASKED_TABS`).
+- **MCP**: the local Model Context Protocol server (`out/mcp/server.mjs`) exposing app data to Claude and other clients. Every service channel is either allowlisted in `mcp/operations.ts` or listed as desktop-only.

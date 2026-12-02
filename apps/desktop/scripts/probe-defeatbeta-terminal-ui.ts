@@ -98,10 +98,11 @@ try {
         await setTicker('NVDA'); check(calls.filter(request => request.symbol === 'NVDA').length === 12 && body().includes('NVDA company'), 'Ticker search must load every section for the new symbol')
         await setTicker('AAPL'); check(calls.filter(request => request.symbol === 'AAPL').length === 12, 'Returning to cached ticker must reuse sections')
         await setTicker('^BAD'); check(body().includes('Enter a US equity ticker') && calls.length === 24, 'Invalid ticker must keep existing data')
-        failure = true; await click('Refresh dataset'); check(body().includes('Previously loaded data remains visible') && body().includes('125.9'), 'Failed refresh retains data')
+        // Explicit refresh is the global reload (ADR 0002); a failed refetch keeps the loaded data without a warning note.
+        failure = true; await client.refetchQueries(); await settle(); check(body().includes('125.9') && !/stale|previously loaded/i.test(body()), 'Failed refresh retains data')
         check(document.querySelector('[data-candlestick-canvas] canvas').getBoundingClientRect().width > 0 && document.documentElement.scrollWidth <= 1300, 'Visible chart and no page overflow')
         document.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true })); await settle(); check(body().includes('Revenue breakdown'), 'Keyboard tabs')
-        failure = false; await setTicker('AAPL'); await click('Refresh dataset'); await tab(0)
+        failure = false; await setTicker('AAPL'); await client.refetchQueries(); await settle(); await tab(0)
         check(document.querySelector('[role=tab][aria-selected=true]').textContent.includes('Overview'), 'Final overview selection')
         return 'PASS: full-width candlesticks, range presets, MA toggles, crosshair, reset, startup warm-up, ten tabs, navigation and failed refresh'
       }

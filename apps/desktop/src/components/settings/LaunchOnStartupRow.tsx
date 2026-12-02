@@ -9,7 +9,8 @@ export const LAUNCH_ON_STARTUP_DESCRIPTION = 'Open Budget Terminal when you sign
 /** The sign-in entry belongs to the operating system, so the switch shows what it reports rather than a saved preference. */
 export function LaunchOnStartupRow({ onResult }: { onResult: (text: string, ok: boolean) => void }) {
   const client = useQueryClient()
-  const status = useQuery({ queryKey: key, queryFn: () => api.launchOnStartupStatus() })
+  // Startup warms this key (prefetch.ts); only the switch below changes the OS entry, and it writes the result back.
+  const status = useQuery({ queryKey: key, queryFn: () => api.launchOnStartupStatus(), staleTime: Infinity })
   const change = useMutation({
     mutationFn: (enabled: boolean) => api.configureLaunchOnStartup(enabled),
     onSuccess: (state, enabled) => {

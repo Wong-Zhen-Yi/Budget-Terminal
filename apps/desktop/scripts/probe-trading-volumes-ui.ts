@@ -23,6 +23,7 @@ try {
         import { verifyPlotZoom, scrollPlot, resetZoomButton } from './scripts/fixtures/plot-zoom'
         const check = (value, message) => { if (!value) throw Error(message) }
         const settle = () => new Promise(resolve => setTimeout(resolve, 100))
+        const until = async (condition, ms = 3000) => { const end = Date.now() + ms; while (!condition() && Date.now() < end) await settle() }
         const makeRow = (ticker, volume, cap) => ({
           ticker, name: ticker + ' fixture', sector: '', marketCap: cap,
           oneDayDollarVolume: volume, fiveDayAvgDollarVolume: volume,
@@ -74,7 +75,7 @@ try {
         window.checkLayout = async (width) => {
           const state = useTradingVolumesPage.getState()
           const pane = document.querySelector('table').parentElement.parentElement
-          const chart = document.querySelector('svg').parentElement
+          const chart = document.querySelector('svg[role=img]').parentElement
           const scroller = document.querySelector('table').parentElement
           const headers = [...document.querySelectorAll('th')]
           check(headers.length === 5 && headers[4].textContent.includes('YTD ADV ($m)'), 'Only selected volume is shown')
@@ -107,8 +108,8 @@ try {
           useTradingVolumesPage.setState(useTradingVolumesPage.getInitialState())
           check(useTradingVolumesPage.getState().interval === 'ytd' && useTradingVolumesPage.getState().tableWidth === 430, 'Fresh installs use the same default')
           createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><TradingVolumesPage onStatusChange={() => {}} /></QueryClientProvider>)
-          await settle(); await settle()
-          check(calls === 1 && document.querySelector('svg circle'), 'Page loads and plots fixture once')
+          await until(() => document.querySelector('svg[role=img] circle'))
+          check(calls === 1 && document.querySelector('svg[role=img] circle'), 'Page loads and plots fixture once')
           await verifyPlotZoom()
           check(!ring(), 'No hover ring initially')
           check(![...document.querySelectorAll('svg text')].some(label => label.textContent === 'DUP'), 'Collision fixture label initially suppressed')

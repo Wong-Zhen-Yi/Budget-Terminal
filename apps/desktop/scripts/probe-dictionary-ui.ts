@@ -203,12 +203,14 @@ try {
     const { app, BrowserWindow, ipcMain } = require('electron')
     const fs = require('fs'), path = require('path')
     app.setPath('userData', ${JSON.stringify(join(directory, 'userData'))})
+    // Software compositing: capturing GPU-composited canvases fails (UnknownVizError) where the GPU is unavailable, as in agent shells.
+    app.disableHardwareAcceleration()
     app.whenReady().then(async () => {
       const window = new BrowserWindow({ show: false, width: 1600, height: 1000, useContentSize: true, webPreferences: { backgroundThrottling: false, offscreen: true, preload: ${JSON.stringify(join(directory, 'preload.cjs'))} } })
       window.webContents.on('console-message', event => console.log(event.message))
       ipcMain.handle('capture-fixture', async (_event, name) => {
         if (!/^[a-z-]+$/.test(name)) throw Error('Invalid screenshot name')
-        fs.writeFileSync(path.join(${JSON.stringify(screenshots)}, name + '.png'), (await window.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG())
+        fs.writeFileSync(path.join(${JSON.stringify(screenshots)}, name + '.png'), (await window.webContents.capturePage()).toPNG())
       })
       try {
         await window.loadFile(${JSON.stringify(join(directory, 'index.html'))})
@@ -217,7 +219,7 @@ try {
           window.setContentSize(width, height)
           await new Promise(resolve => setTimeout(resolve, 160))
           console.log(await window.webContents.executeJavaScript('window.checkLayout()'))
-          fs.writeFileSync(path.join(${JSON.stringify(screenshots)}, 'dictionary-' + width + '.png'), (await window.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG())
+          fs.writeFileSync(path.join(${JSON.stringify(screenshots)}, 'dictionary-' + width + '.png'), (await window.webContents.capturePage()).toPNG())
         }
         app.exit(0)
       } catch (error) { console.error(error); app.exit(1) }

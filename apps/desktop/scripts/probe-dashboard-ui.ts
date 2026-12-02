@@ -138,7 +138,7 @@ const bundle = await build({
         check([...pie.querySelectorAll('svg title')].map(title => title.textContent).join('|') === 'AAPL 50.0%|CASH 50.0%', 'Pie uses the selected holdings and counted cash')
         const agentPanel = document.querySelector('.dashboard-agents-column')
         const agentButton = text => [...agentPanel.querySelectorAll('button')].find(button => button.textContent === text)
-        agentButton('Connect Codex').click(); await settle()
+        agentButton('Connect').click(); await settle()
         check(agentCommands.at(-1).type === 'connect', 'Embedded Agents can connect explicitly')
         const composer = document.getElementById('dashboard-agent-message')
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(composer, 'Review my portfolio news')

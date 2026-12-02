@@ -1,6 +1,7 @@
 const check = (value: unknown, message: string) => { if (!value) throw Error(message) }
 const settle = () => new Promise(resolve => setTimeout(resolve, 50))
-const svg = () => document.querySelector('svg')!
+// The zoomable plot, not the first icon SVG on the page.
+const svg = () => [...document.querySelectorAll<SVGSVGElement>('svg')].find(element => element.querySelector('clipPath rect'))!
 const dots = () => [...svg().querySelectorAll('circle')].filter(dot => dot.getAttribute('fill') !== 'none')
 const positions = () => dots().map(dot => [Number(dot.getAttribute('cx')), Number(dot.getAttribute('cy'))])
 export const resetZoomButton = () => [...document.querySelectorAll('button')].find(button => button.textContent === 'Reset zoom')!

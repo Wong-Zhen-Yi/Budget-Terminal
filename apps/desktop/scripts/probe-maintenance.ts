@@ -27,6 +27,14 @@ try {
       checks.push({ name, status: 'skipped', durationMs: 0, reason: 'No offline mode; run isolated live validation separately.' })
       continue
     }
+    if (name.endsWith('-live')) {
+      checks.push({ name, status: 'skipped', durationMs: 0, reason: 'Live-only probe; run it directly or through probe:maintenance-live.' })
+      continue
+    }
+    if (name === 'cpu-idle') {
+      checks.push({ name, status: 'skipped', durationMs: 0, reason: 'Benchmark (150 s warm-up plus a minute per state, no default thresholds); run npm run probe:cpu-idle directly.' })
+      continue
+    }
     const directory = join(scratch, name)
     await mkdir(directory, { recursive: true })
     const env: NodeJS.ProcessEnv = { ...process.env, APPDATA: join(directory, 'roaming'), LOCALAPPDATA: join(directory, 'local'),

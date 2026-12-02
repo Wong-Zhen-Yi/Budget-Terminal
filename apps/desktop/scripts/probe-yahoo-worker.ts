@@ -28,7 +28,7 @@ try {
   const burst = await Promise.all(Array.from({ length: 220 }, (_, index) =>
     usage.track('yahoo', () => quote(`burst-${index}`))))
   assert(burst.every((result, index) => result.symbol === `burst-${index}`), 'Concurrent responses must reach their own callers')
-  assert(usage.snapshot().providers[0].percent > 90, 'Exercise the same rolling pressure shown by the footer')
+  assert(usage.snapshot().providers.find(provider => provider.id === 'yahoo')!.percent > 90, 'Exercise the same rolling pressure shown by the footer')
   const started = new SharedArrayBuffer(4)
   const busy = quote('busy', { busy: 400, started, when: new Date(5678) })
   while (!Atomics.load(new Int32Array(started), 0)) await new Promise(resolve => setTimeout(resolve, 5))

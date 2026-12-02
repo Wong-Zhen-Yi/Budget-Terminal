@@ -503,8 +503,9 @@ try {
             await waitFor(() => !window.isMaximized() && window.getBounds().width < area.width, 'Prepare a restored window for control checks')
             await window.webContents.executeJavaScript('window.api.windowControl("maximize")')
             await waitFor(() => window.isMaximized(), 'Title-bar maximize must work on Steam Deck')
-            const maximized = window.getBounds()
-            assert(maximized.x >= area.x && maximized.x + maximized.width <= area.x + area.width, 'Maximized window must not shift past the right edge')
+            // Content bounds: on Linux (XFCE, GNOME) outer bounds include invisible frame margins outside the work area.
+            const maximized = window.getContentBounds()
+            assert(maximized.x >= area.x && maximized.x + maximized.width <= area.x + area.width, 'Maximized window must not shift past the right edge: ' + JSON.stringify({ maximized, area }))
             await window.webContents.executeJavaScript('window.api.windowControl("maximize")')
             await waitFor(() => !window.isMaximized(), 'Title-bar restore must work on Steam Deck')
             window.setFullScreen(true)

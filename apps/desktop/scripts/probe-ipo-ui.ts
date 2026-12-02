@@ -77,11 +77,10 @@ try {
           sources[1].click()
           check(window.opened === 'https://stockanalysis.com/ipos/filings/', 'Wrong source link')
 
-          button('Refresh').click()
-          await settle()
-          check(window.forcedUpcoming && window.forcedCompleted, 'Refresh must force both independent feeds')
+          // Explicit refreshes go through the global reload (F5), never a page-level button.
+          check(!button('Refresh'), 'IPO must not add its own Refresh button')
           window.fail = true
-          button('Refresh').click()
+          await client.refetchQueries()
           await settle()
           check(!/stale|refresh failed/i.test(text()), 'Retained IPO rows must not show saved-data warning banners')
           check(text().includes('Waiting Company') && text().includes('Gain Company'), 'Failure erased available rows')
@@ -94,7 +93,7 @@ try {
             check(box.right <= innerWidth && box.bottom <= innerHeight, name + ' panel outside viewport')
           }
           check(panel('Aftermarket').getBoundingClientRect().height >= 300, 'Aftermarket table collapsed')
-          return 'PASS: startup-prefetched page, class summary, pipeline stages, SPAC and month filters, copy, source, forced refresh, stale failure and single-viewport fit'
+          return 'PASS: startup-prefetched page, class summary, pipeline stages, SPAC and month filters, copy, source, no page Refresh button, failed refetch and single-viewport fit'
         }
       `,
     },

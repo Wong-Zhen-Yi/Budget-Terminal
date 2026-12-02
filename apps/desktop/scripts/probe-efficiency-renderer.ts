@@ -88,6 +88,9 @@ try {
     setItem: (key: string, value: string) => storage.set(key, value),
     removeItem: (key: string) => storage.delete(key),
   } })
+  // The Charts store reads window.localStorage (pop-out windows get a read-only view).
+  const previousWindow = (globalThis as { window?: object }).window
+  Object.assign(globalThis, { window: { ...previousWindow, localStorage: globalThis.localStorage, location: { hash: '' } } })
   const { buildTasks, subscribeStartupRequestInputs } = await import('../src/api/prefetch.js')
   const { useChartsStore } = await import('../src/stores/charts.js')
   useChartsStore.persist.setOptions({ storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } })

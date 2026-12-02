@@ -28,7 +28,7 @@ import {
   type IpoPipelineStage,
 } from '@shared/ipo'
 import { api } from '@/api/client'
-import { useCompletedIpos, useRefreshIpos, useUpcomingIpos } from '@/api/ipoQueries'
+import { useCompletedIpos, useUpcomingIpos } from '@/api/ipoQueries'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type Column } from '@/components/ui/DataTable'
@@ -138,8 +138,6 @@ export function IpoPage({
 
   const upcomingQuery = useUpcomingIpos()
   const completedQuery = useCompletedIpos(completedYear)
-  const refreshIpos = useRefreshIpos()
-  const [refreshing, setRefreshing] = useState(false)
 
   const [month, setMonth] = useState<number | null>(null)
   const [binId, setBinId] = useState<string | null>(null)
@@ -151,18 +149,18 @@ export function IpoPage({
 
   const upcoming = upcomingQuery.data?.data
   const completed = completedQuery.data?.data
-  const busy = refreshing || upcomingQuery.isFetching || completedQuery.isFetching
+  const busy = upcomingQuery.isFetching || completedQuery.isFetching
 
   useEffect(() => {
     onStatusChange(
       [
-        { label: 'Upcoming IPOs', envelope: upcomingQuery.data, error: upcomingQuery.error, enabled: upcomingQuery.isEnabled, loading: upcomingQuery.isFetching || refreshing },
-        { label: 'Completed IPOs', envelope: completedQuery.data, error: completedQuery.error, enabled: completedQuery.isEnabled, loading: completedQuery.isFetching || refreshing },
+        { label: 'Upcoming IPOs', envelope: upcomingQuery.data, error: upcomingQuery.error, enabled: upcomingQuery.isEnabled, loading: upcomingQuery.isFetching },
+        { label: 'Completed IPOs', envelope: completedQuery.data, error: completedQuery.error, enabled: completedQuery.isEnabled, loading: completedQuery.isFetching },
       ],
       // The two JSON caches belong to the main process; no user file sits behind the page.
       '',
     )
-  }, [onStatusChange, upcomingQuery.data, upcomingQuery.error, upcomingQuery.isEnabled, upcomingQuery.isFetching, completedQuery.data, completedQuery.error, completedQuery.isEnabled, completedQuery.isFetching, refreshing])
+  }, [onStatusChange, upcomingQuery.data, upcomingQuery.error, upcomingQuery.isEnabled, upcomingQuery.isFetching, completedQuery.data, completedQuery.error, completedQuery.isEnabled, completedQuery.isFetching])
 
   const today = todayIso()
   const year = completed?.year ?? completedYear
@@ -221,15 +219,6 @@ export function IpoPage({
     clearTimeout(announceTimer.current)
     announceTimer.current = setTimeout(() => setAnnouncement(''), 2000)
   }, [])
-
-  const refresh = useCallback(async () => {
-    setRefreshing(true)
-    try {
-      await refreshIpos(completedYear)
-    } finally {
-      setRefreshing(false)
-    }
-  }, [completedYear, refreshIpos])
 
   const copy = useCallback(async (kind: 'priced' | 'pipeline') => {
     try {
@@ -394,7 +383,6 @@ export function IpoPage({
               </button>
             ))}
           </div>
-          <Button onClick={() => void refresh()} disabled={busy}>Refresh</Button>
           <MobileDisclosure label="Export">
             <Button variant="accent" onClick={() => void copy('priced')} disabled={!completed?.rows.length}>Copy priced</Button>
             <Button variant="accent" onClick={() => void copy('pipeline')} disabled={!upcoming?.rows.length}>Copy pipeline</Button>

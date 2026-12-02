@@ -16,8 +16,6 @@ import {
   institutionDossierSymbol,
   useInstitutionActivity,
   useInstitutionTickerActivity,
-  useRefreshInstitutionActivity,
-  useRefreshInstitutionTickerActivity,
 } from '@/api/institutionQueries'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
 import { Button } from '@/components/ui/Button'
@@ -120,7 +118,6 @@ export function InstitutionsPage({
   const [ledgerSide, setLedgerSide] = useState<LedgerSide>('buy')
   const [dossierPeriod, setDossierPeriod] = useState('')
   const [lookup, setLookup] = useState('')
-  const [refreshing, setRefreshing] = useState(false)
   const [copied, setCopied] = useState<'activity' | 'managers' | null>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -128,12 +125,10 @@ export function InstitutionsPage({
   const payload = activityQuery.data?.data
   const symbol = institutionDossierSymbol(savedSymbol, payload)
   const tickerQuery = useInstitutionTickerActivity(symbol)
-  const refreshActivity = useRefreshInstitutionActivity()
-  const refreshTicker = useRefreshInstitutionTickerActivity()
 
   const tickerPayload = tickerQuery.data?.data
   const tickerReady = Boolean(tickerPayload && tickerPayload.symbol === symbol)
-  const busy = refreshing || activityQuery.isFetching
+  const busy = activityQuery.isFetching
 
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
   useEffect(() => setDossierPeriod(''), [symbol])
@@ -141,12 +136,12 @@ export function InstitutionsPage({
   useEffect(() => {
     onStatusChange(
       [
-        { label: 'Institutions', envelope: activityQuery.data, error: activityQuery.error, enabled: true, loading: activityQuery.isFetching || refreshing },
+        { label: 'Institutions', envelope: activityQuery.data, error: activityQuery.error, enabled: true, loading: activityQuery.isFetching },
         { label: 'Ticker Activity', envelope: tickerQuery.data, error: tickerQuery.error, enabled: Boolean(symbol), loading: tickerQuery.isFetching },
       ],
       '',
     )
-  }, [onStatusChange, activityQuery.data, activityQuery.error, activityQuery.isFetching, refreshing, tickerQuery.data, tickerQuery.error, tickerQuery.isFetching, symbol])
+  }, [onStatusChange, activityQuery.data, activityQuery.error, activityQuery.isFetching, tickerQuery.data, tickerQuery.error, tickerQuery.isFetching, symbol])
 
   const consensus = useMemo(() => (payload ? institutionConsensus(payload) : null), [payload])
   const consensusRows = useMemo(() => consensusOrder(consensus?.symbolRows ?? [], consensusMode), [consensus, consensusMode])
@@ -186,15 +181,6 @@ export function InstitutionsPage({
     setSymbol(next)
     setLookup('')
   }, [lookup, setSymbol])
-
-  const refresh = useCallback(async () => {
-    setRefreshing(true)
-    try {
-      await Promise.allSettled([refreshActivity(quarter), symbol ? refreshTicker(symbol) : Promise.resolve()])
-    } finally {
-      setRefreshing(false)
-    }
-  }, [quarter, refreshActivity, refreshTicker, symbol])
 
   const copy = useCallback(async (kind: 'activity' | 'managers') => {
     if (!payload) return
@@ -287,7 +273,6 @@ export function InstitutionsPage({
           />
           <Button type="submit" disabled={!normalizeInstitutionSymbol(lookup)}>Open</Button>
         </form>
-        <Button onClick={() => void refresh()} disabled={busy}>Refresh</Button>
         <MobileDisclosure label="Export">
           <Button variant="accent" onClick={() => void copy('activity')} disabled={!payload}>
             {copied === 'activity' ? 'Copied' : 'Copy Activity'}

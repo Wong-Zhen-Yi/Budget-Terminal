@@ -20,6 +20,7 @@ try {
     import { DEFAULT_YOUTUBE_PAGE_SETTINGS } from './electron/shared/youtube'
     import { useSettingsNavigation } from './src/stores/settingsNavigation'
     import { useDataHealth } from './src/stores/dataHealth'
+    import { shortcutsForPlatform } from './src/lib/shortcuts'
     import { startControllerNavigation } from './src/input/controllerNavigation'
     const check = (value, message) => { if (!value) throw Error(message) }
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -116,7 +117,7 @@ try {
       await setSearch('')
       check(card('api') === original, 'Filtering remounted diagnostics')
       const shortcutDetails = document.querySelector('.settings-shortcut-details')
-      check(!shortcutDetails.open && document.querySelectorAll('.settings-shortcuts kbd').length === 7, 'Compact shortcut reference missing')
+      check(!shortcutDetails.open && document.querySelectorAll('.settings-shortcuts kbd').length === shortcutsForPlatform(false).length, 'Compact shortcut reference missing')
       shortcutDetails.querySelector('summary').click(); await wait(80)
       check(shortcutDetails.open && visible(shortcutDetails.querySelector('table')), 'Full shortcut explanations inaccessible')
       shortcutDetails.querySelector('summary').click(); await wait(80)
