@@ -1,4 +1,5 @@
 @echo off
+rem The shared build notes that the startup probe's Invalid visible symbols log line is an expected rejection test.
 rem The shared build fixes review findings in verify, render and the startup, IPO and launch-on-startup checks.
 rem The shared build adds npm run verify and npm run render, a page-registry check, decision records and project skills for agents, removes the IPO and Institutions Refresh buttons in favour of F5, preloads Settings ^> Launch on startup, and repairs the probes that had drifted from the app.
 rem The shared build adds a Memory Focus page: DRAM, module, NAND and card spot prices per GB, an interactive all-memory $/GB history and its MCP tool.

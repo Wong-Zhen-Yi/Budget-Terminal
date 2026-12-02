@@ -435,6 +435,8 @@ try {
           const result = await window.webContents.executeJavaScript(
             '(async () => { const cache = await window.api.cacheStatus(); return { sync: await window.api.cloudSyncStatus(), mcp: await window.api.testMcpConnection(), mobile: await window.api.mobileAccessStatus(), cache, configured: await window.api.configureCache(cache.data.settings), progress: await window.api.heatmapProgress("SPY") } })()',
           )
+          // The [42] call is rejected on purpose, so Electron logs "Error occurred in handler for
+          // 'equity:quote-visibility': Error: Invalid visible symbols" once per run. That line is expected.
           assert.equal(await window.webContents.executeJavaScript('(async () => { await window.api.setEquityQuoteVisibility(["AAPL"]); try { await window.api.setEquityQuoteVisibility([42]); return false } catch { return true } })()'), true, 'Visible quote IPC must accept symbols and reject malformed hints')
           assert.equal(result.mcp.available, true, result.mcp.error)
           assert.equal(result.sync.data.signedIn, false)
