@@ -40,7 +40,13 @@ try {
     const key = queryKeys.heatmap('SPY')
     client.setQueryData(key, legacy)
     window.api.heatmapProgress = async () => data
+    const firstSelections = []
     window.api.heatmap = async request => {
+      if (request.etf !== 'SPY') {
+        // A first index selection is user-initiated; the phone client queues unranked background reads last.
+        firstSelections.push(request)
+        return envelope({ ...data, etf: request.etf })
+      }
       check(request.background && !request.force, 'Automatic history loads must use the background lane and reuse caches')
       calls++
       if (calls === 1) {
@@ -129,6 +135,8 @@ try {
       check(calls === 2, 'Replay and timeframe changes must not fetch history again')
       button('Play history').click(); await settle(); button('Dow 30').click(); await settle(600)
       check(!slider(), 'Index change must stop replay')
+      check(firstSelections.length === 1 && firstSelections[0].etf === 'DJI' && !firstSelections[0].background,
+        'A first index selection must load in the foreground, not queue behind startup preloads')
       button('Play history').click(); await settle(); button('Pause').click(); await settle()
       window.verifyLayout = fit => {
         check(document.documentElement.scrollWidth <= innerWidth, 'Horizontal overflow')

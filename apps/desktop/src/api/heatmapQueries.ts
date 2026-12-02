@@ -14,14 +14,19 @@ import { forcing } from './queries'
  * `_p17_results` does and switching back to one already loaded is instant.
  *
  * Startup warms the default SPY map. Other index buttons load their own query on first
- * selection. Replay recovery uses the background lane and stops once history is playable.
+ * selection in the foreground: the user is waiting on it, and the phone client queues
+ * unranked background reads behind every startup preload. Replay recovery and retries
+ * after a failure use the background lane and stop once history is playable.
  */
 export function useHeatmap(etf: HeatmapEtfKey): UseQueryResult<Envelope<HeatmapPayload>> {
+  const queryClient = useQueryClient()
   return useQuery({
     queryKey: queryKeys.heatmap(etf),
     queryFn: () => {
       const force = forcing()
-      return api.heatmap({ etf, force, background: !force })
+      const state = queryClient.getQueryState(queryKeys.heatmap(etf))
+      const retry = Boolean(state?.data || state?.errorUpdatedAt)
+      return api.heatmap({ etf, force, background: !force && retry })
     },
     staleTime: queryFreshness(queryKeys.heatmap(etf)),
     refetchOnMount: query => snapshotNeedsHeatmapReplay(query.queryKey, query.state.data)

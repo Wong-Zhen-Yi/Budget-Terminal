@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build loads Heatmap Nasdaq 100 and Dow 30 selections in the foreground so they no longer stall on mobile.
 # The shared build applies published updates before building, rolls back an update that fails to build, and offers Restart to update in Settings.
 # The shared build notes that the startup probe's Invalid visible symbols log line is an expected rejection test.
 # The shared build fixes review findings in verify, render and the startup, IPO and launch-on-startup checks.
