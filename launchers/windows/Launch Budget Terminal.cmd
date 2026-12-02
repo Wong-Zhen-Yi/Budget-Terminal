@@ -1,4 +1,5 @@
 @echo off
+rem Update checks keep Settings current and recover failed launches without rewriting the lockfile.
 rem The shared build wraps full Polymarket card titles and fits cards to narrow screens.
 rem The shared build loads Heatmap Nasdaq 100 and Dow 30 selections in the foreground so they no longer stall on mobile.
 rem The shared build applies published updates before building, rolls back an update that fails to build, and offers Restart to update in Settings.

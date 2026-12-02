@@ -1,3 +1,4 @@
+import { appUpdateQuery } from './appUpdateQueries'
 import { warmPolymarket } from './polymarketQueries'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { hashKey, useIsRestoring, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -166,9 +167,7 @@ export function buildTasks(
     }, onSnapshot),
   }, {
     tab: 'settings', label: 'Update status', refresh: false,
-    run: (client, _backgroundOrder, onSnapshot) => warmStartupQuery(client, {
-      queryKey: ['appUpdate'], queryFn: () => api.appUpdateStatus(), staleTime: Infinity,
-    }, onSnapshot),
+    run: (client, _backgroundOrder, onSnapshot) => warmStartupQuery(client, appUpdateQuery(client), onSnapshot),
   }, {
     tab: 'settings', label: 'MCP diagnostics', refresh: false,
     run: (client, _backgroundOrder, onSnapshot) => warmStartupQuery(client, {

@@ -78,11 +78,24 @@ export function parseManifest(value: unknown): UpdateManifest {
 }
 
 const headers = { 'User-Agent': 'Budget-Terminal-Updater', Accept: 'application/json' }
+const rateLimitMessage = 'GitHub has reached its update request rate limit. Try again later.'
 
 async function fetchJson(fetcher: Fetcher, url: string, accept?: string): Promise<unknown> {
   const response = await fetcher(url, { headers: accept ? { ...headers, Accept: accept } : headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
     .catch(() => { throw new PackagedUpdateError('Could not reach the Budget Terminal update source. Check your internet connection.') })
-  if (response.status === 404) throw new PackagedUpdateError('No Budget Terminal build has been published yet.')
+  if (response.status === 404) {
+    throw new PackagedUpdateError(url === MANIFEST_URL
+      ? 'No Budget Terminal build has been published yet.'
+      : 'GitHub could not compare the installed and published revisions.')
+  }
+  if (response.status === 429) throw new PackagedUpdateError(rateLimitMessage)
+  if (response.status === 403) {
+    const rateLimited = response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after') ||
+      /rate limit/i.test(await response.text().catch(() => ''))
+    throw new PackagedUpdateError(rateLimited
+      ? rateLimitMessage
+      : 'GitHub denied the update request (HTTP 403). Try again later.')
+  }
   if (!response.ok) throw new PackagedUpdateError(`The update source answered with HTTP ${response.status}. Try again later.`)
   return response.json().catch(() => { throw new PackagedUpdateError('The update source returned unreadable data.') })
 }
@@ -135,10 +148,15 @@ export async function downloadPackagedUpdate({ commit, asset, directory, fetcher
   if (!COMMIT.test(commit) || !ASSET_NAME.test(asset.name)) throw new PackagedUpdateError('The update package is invalid.')
   const folder = join(directory, commit)
   const target = join(folder, asset.name)
-  for (const entry of await readdir(directory).catch(() => [] as string[])) {
-    if (entry !== commit && COMMIT.test(entry)) await rm(join(directory, entry), { recursive: true, force: true })
+  const cleanOldPackages = async () => {
+    for (const entry of await readdir(directory).catch(() => [] as string[])) {
+      if (entry !== commit && COMMIT.test(entry)) await rm(join(directory, entry), { recursive: true, force: true }).catch(() => {})
+    }
   }
-  if (await verified(target, asset)) return target
+  if (await verified(target, asset)) {
+    await cleanOldPackages()
+    return target
+  }
   await mkdir(folder, { recursive: true })
   const partial = `${target}.partial`
   try {
@@ -156,6 +174,7 @@ export async function downloadPackagedUpdate({ commit, asset, directory, fetcher
     await pipeline(Readable.fromWeb(response.body as import('node:stream/web').ReadableStream), limit, createWriteStream(partial, { mode: 0o600 }))
     if (!await verified(partial, asset)) throw new PackagedUpdateError('The downloaded update did not match its published checksum, so it was discarded.')
     await rename(partial, target)
+    await cleanOldPackages()
     return target
   } catch (error) {
     await rm(partial, { force: true })

@@ -132,7 +132,7 @@ function runUpdateStep(args, env) {
   }
 }
 
-// Stage 2. Returns the applied update ({ revision, previous }) or null. Never stops the launch.
+// Stage 2. Returns the applied update or recovery result, or null if the revision did not move.
 function checkForLaunchUpdate({ update, development, sampleData, setupOnly, env, output, updateStep }) {
   const skip = development ? 'Live development uses the working copy as it is.'
     : sampleData ? 'Demo and phone-preview launches use the current source.'
@@ -146,6 +146,10 @@ function checkForLaunchUpdate({ update, development, sampleData, setupOnly, env,
   const result = updateStep(['--launch'], env)
   if (result.status === 'updated') {
     output.done(`Updated ${short(result.previous)} -> ${short(result.revision)}`)
+    return result
+  }
+  if (result.status === 'rolled-back') {
+    output.done(`Recovered the previous version (${short(result.previous)})`)
     return result
   }
   if (result.status === 'current') output.done(`Up to date (${short(result.revision)})`)
@@ -216,19 +220,20 @@ function launch({ development = false, demo = false, mobilePreview = false, mobi
   output.done(`Node.js ${nodeVersion}  /  npm ${npmVersion}`)
 
   output.stage(2, 'Check for updates')
-  const updated = checkForLaunchUpdate({ update, development, sampleData, setupOnly, env, output, updateStep })
+  const updateResult = checkForLaunchUpdate({ update, development, sampleData, setupOnly, env, output, updateStep })
+  const updated = updateResult?.status === 'updated' ? updateResult : null
 
-  // Stages 3 to 5. Returns a failure message, or null when the app is built and verified.
-  const prepare = (first) => {
+  // Stages 3 to 5. Only build and bundle verification failures hold an update.
+  const prepare = (first, locked) => {
     output.stage(3, 'Check and install dependencies')
     if (first) output.note('First launch may take a few minutes. Installation output follows.')
-    const install = npm(['install', '--no-audit', '--no-fund', '--strict-ssl=true'])
-    if (install.error || install.status !== 0) return 'Dependency installation failed. See the npm error above.'
+    const install = npm([locked ? 'ci' : 'install', '--no-audit', '--no-fund', '--strict-ssl=true'])
+    if (install.error || install.status !== 0) return { message: 'Dependency installation failed. See the npm error above.', hold: false }
     output.done('Dependencies ready')
 
     output.stage(4, 'Verify Electron runtime')
     const electron = npm(['run', 'ensure:electron'])
-    if (electron.error || electron.status !== 0) return 'Electron runtime could not start. See the error above.'
+    if (electron.error || electron.status !== 0) return { message: 'Electron runtime could not start. See the error above.', hold: false }
     // Ubuntu 23.10+ restricts the user namespaces Chromium's sandbox needs; repair it here, where sudo can prompt.
     if (platform === 'linux' && !linuxSandbox({ output, spawn, environment: env })) return sandboxFailure
     output.done('Electron ready')
@@ -236,32 +241,37 @@ function launch({ development = false, demo = false, mobilePreview = false, mobi
     output.stage(5, development ? 'Build local MCP tools' : 'Build desktop app')
     const build = npm(['run', development ? 'build:mcp' : 'build'])
     if (build.error || build.status !== 0) {
-      return development ? 'MCP tools could not build. See the error above.' : 'Budget Terminal could not build. See the error above. If an MCP bundle remains locked, close Budget Terminal and disconnect its MCP connection in Codex or other MCP clients, then run this launcher again.'
+      return { hold: true, message: development
+        ? 'MCP tools could not build. See the error above.'
+        : 'Budget Terminal could not build. See the error above. If an MCP bundle remains locked, close Budget Terminal and disconnect its MCP connection in Codex or other MCP clients, then run this launcher again.' }
     }
     if (!development) {
       output.note('Verifying desktop and mobile files and assets...')
-      try { verifyBuild() } catch (error) { return error.message }
+      try { verifyBuild() } catch (error) { return { message: error.message, hold: true } }
     }
     output.done(development ? 'MCP tools built' : 'Desktop build verified')
     return null
   }
-  let failure = prepare(true)
+  let failure = prepare(true, Boolean(updateResult))
   // An update that cannot install or build must not stop the app opening: go back to the previous commit,
-  // remember the failure so later launches skip that commit, and build the version that worked.
+  // hold build failures and retry dependency failures later. Build the previous version before reopening.
   // The sandbox is a property of this computer, not of the update.
   if (failure && failure !== sandboxFailure && updated) {
-    output.warn(`Update ${short(updated.revision)} did not build. Returning to ${short(updated.previous)}.`)
-    const rolledBack = updateStep(['--rollback', updated.revision, updated.previous], env)
+    const reason = failure.hold ? 'did not build' : 'could not prepare its dependencies'
+    output.warn(`Update ${short(updated.revision)} ${reason}. Returning to ${short(updated.previous)}.`)
+    const args = ['--rollback', updated.revision, updated.previous]
+    if (!failure.hold) args.push('--retry')
+    const rolledBack = updateStep(args, env)
     if (rolledBack.status === 'rolled-back') {
-      output.note('Later launches skip this update until a newer one is published.')
-      failure = prepare(false)
+      output.note(failure.hold ? 'Later launches skip this update until a newer one is published.' : 'A later launch can retry this update.')
+      failure = prepare(false, true)
     } else {
       output.note(`Could not return to the previous version: ${rolledBack.reason || 'unknown error'}`)
     }
   }
   if (failure === sandboxFailure) return 1
   if (failure) {
-    output.error(failure)
+    output.error(failure.message)
     return 1
   }
   if (development) output.note(`Vite ${viteVersion()} serves the desktop and phone UI with hot reload; its dev server URL prints below.`)

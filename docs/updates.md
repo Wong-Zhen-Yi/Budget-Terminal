@@ -22,16 +22,18 @@ installs in the same launch. The launch:
 
 1. compares `HEAD` with the published `main` (`launchUpdate` in `scripts/update.cjs`);
 2. fast-forwards the checkout when it is on `main`, clean and strictly behind;
-3. continues with install, Electron check, build and verify.
+3. installs from the committed lockfile with `npm ci` after an update, then checks Electron, builds and verifies.
 
 The check never stops a launch. Being offline, local edits, another branch, unpublished local commits or a
 diverged history each print one line and open the version on disk. Live development (`-Dev`), demo, phone
 preview and `-Setup` never update. Set `BUDGET_TERMINAL_SKIP_UPDATES=1` to turn launch and background checks off.
 
-**When an update fails to build.** If install, Electron check or build fails after this launch applied an
-update, the launcher runs `git reset --keep` back to the previous commit, records the failed commit in
-`update.json`, and installs and builds the previous version so the app still opens. Later launches skip that
-commit (`failed-before`) until a newer one is published. `update.json` lives in the per-user launcher folder:
+**When an update fails.** If dependency installation, the Electron check or the build fails after an
+update, the launcher uses `git reset --keep` to return to the previous revision and rebuild it. The locked
+install leaves the tracked lockfile intact. If local edits prevent rollback, a later launch retries it after
+those edits are put aside. Dependency and Electron setup failures allow a later attempt at the same update.
+Build and bundle verification failures record the revision in `update.json` and hold it until a newer one
+is published. Recovery records and `update.json` live in the per-user launcher folder:
 `%LOCALAPPDATA%\BudgetTerminal` on Windows, `$XDG_STATE_HOME/BudgetTerminal` (default
 `~/.local/state/BudgetTerminal`) on Linux, and `~/Library/Application Support/BudgetTerminal` on macOS.
 
@@ -41,7 +43,7 @@ dashboard button changes to **Restart to update**. That runs the platform's own 
 (`scripts/launch-windows.ps1 restart` or `scripts/launch-posix.sh restart`), which closes the app after its
 saves, applies the update, builds and reopens it. Windows shows the restart in a console window. macOS and
 Linux write it to `update-restart-*.log` in the `launcher-logs` folder next to `update.json`. A commit that
-failed to build shows as held instead. The dev server only checks when asked, and **Install update**
+failed to build shows as held. A checkout with local changes needs to be cleaned up before Settings offers a restart. The dev server only checks when asked, and **Install update**
 fast-forwards the checkout for the next launch.
 
 **On request.** `btd update` (or `sh scripts/launch-posix.sh update` on macOS) checks and fast-forwards now,
@@ -81,8 +83,8 @@ The app then:
    never offers a commit that is behind its own or on another branch. A build with no embedded commit takes
    the published one;
 2. downloads the package for its platform in the background into `<userData>/updates/<commit>/`, checks the
-   size while streaming, then checks the SHA-256, and removes packages for older commits. A file that does
-   not match is deleted and the download is retried at the next check;
+   size while streaming and verifies the SHA-256. A verified package stays available if a later check or
+   download fails. Older packages are removed after a replacement has passed verification;
 3. shows **Restart to update**. On Windows it starts the installer silently and quits. On Linux it copies
    the AppImage beside the running one (`$APPIMAGE`), renames it into place, and relaunches.
 

@@ -40,3 +40,9 @@ export function describePackagedCheck(result: { status: string; commit: string }
 export function packagedReady(commit: string): UpdateSummary {
   return { state: 'ready', latestCommit: commit, message: `Update ${shortCommit(commit)} is downloaded. Restart to install it.`, canRestart: true }
 }
+
+export function describePackagedFailure(message: string, stagedCommit?: string): UpdateSummary {
+  if (!stagedCommit) return { state: 'failed', latestCommit: null, canRestart: false, message }
+  const ready = packagedReady(stagedCommit)
+  return { ...ready, message: `${ready.message} Latest check: ${message}` }
+}

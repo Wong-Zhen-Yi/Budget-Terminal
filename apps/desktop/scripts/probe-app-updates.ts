@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describePackagedCheck, describeSourceCheck, packagedReady } from '../electron/shared/appUpdate.js'
+import { describePackagedCheck, describePackagedFailure, describeSourceCheck, packagedReady } from '../electron/shared/appUpdate.js'
 import {
   MANIFEST_URL, checkPackagedUpdate, downloadPackagedUpdate, installPlan, parseManifest, PackagedUpdateError,
   type Fetcher, type PackageAsset,
@@ -63,6 +63,10 @@ assert.deepEqual(await check(ours, compare('ahead'), 'darwin', 'arm64'), { statu
 await assert.rejects(checkPackagedUpdate({ currentCommit: ours, fetcher: fixtureFetch({}) }), /No Budget Terminal build has been published/)
 await assert.rejects(checkPackagedUpdate({ currentCommit: ours, fetcher: async () => { throw new Error('offline') } }), /Could not reach/)
 await assert.rejects(checkPackagedUpdate({ currentCommit: ours, fetcher: fixtureFetch({ [MANIFEST_URL]: () => new Response('nope', { status: 500 }) }) }), /HTTP 500/)
+await assert.rejects(check(ours, {}), /could not compare/)
+await assert.rejects(check(ours, { 'https://api.github.com/repos/': () => new Response(null, { status: 403, headers: { 'x-ratelimit-remaining': '0' } }) }), /rate limit/)
+await assert.rejects(check(ours, { 'https://api.github.com/repos/': () => new Response('Secondary rate limit', { status: 403 }) }), /rate limit/)
+await assert.rejects(check(ours, { 'https://api.github.com/repos/': () => new Response('Forbidden', { status: 403 }) }), /denied.*403/)
 console.log('PASS: packaged builds offer only published commits that are ahead of their own, with a package for their platform.')
 
 // Downloads are verified before they are kept, and older packages are removed.
@@ -80,6 +84,9 @@ try {
   assert(requests[0].endsWith(`/releases/download/latest-build/${asset.name}`))
   assert.equal(await download(Buffer.from('ignored')), file, 'A verified package is reused without downloading again')
   assert.equal(requests.length, 1)
+  const newer = 'd'.repeat(40)
+  await assert.rejects(downloadPackagedUpdate({ commit: newer, asset, directory, fetcher: fixtureFetch({}) }), /HTTP 404/)
+  assert.deepEqual(readFileSync(file), payload, 'A failed replacement download leaves the verified installer on disk')
   rmSync(file)
   await assert.rejects(download(Buffer.from('tampered installer bytes!')), /larger than published|checksum/)
   await assert.rejects(download(Buffer.from('x'.repeat(payload.length))), /checksum/)
@@ -111,4 +118,9 @@ assert.equal(describeSourceCheck({ status: 'available', revision: theirs }, { ca
 assert.equal(describePackagedCheck({ status: 'available', commit: theirs }).state, 'downloading')
 assert.equal(describePackagedCheck({ status: 'unsupported', commit: theirs }).state, 'held')
 assert.deepEqual([packagedReady(theirs).state, packagedReady(theirs).canRestart], ['ready', true])
+const offlineMessage = 'Could not reach the Budget Terminal update source.'
+assert.equal(describePackagedFailure(offlineMessage).canRestart, false)
+const stagedOffline = describePackagedFailure(offlineMessage, theirs)
+assert.deepEqual([stagedOffline.state, stagedOffline.canRestart, stagedOffline.latestCommit], ['ready', true, theirs])
+assert(stagedOffline.message.includes(offlineMessage), 'A failed check keeps the verified package ready and explains the failure')
 console.log('PASS: Settings shows Restart to update only for an installable update, and holds a commit that failed to build.')

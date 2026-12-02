@@ -5,6 +5,7 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { App } from './App'
 import { api } from './api/client'
 import { refreshSavedData } from './api/mcpChanges'
+import { subscribeAppUpdates } from './api/appUpdateQueries'
 import { subscribeLiveStatus } from './api/liveStatus'
 import { CACHE_SETTING_BOUNDS } from '@shared/cachePolicy'
 import {
@@ -58,6 +59,8 @@ if (import.meta.hot) import.meta.hot.dispose(() => stopLiveStatus?.())
 // the main window owns that cache, and a second writer would replace it.
 const chartSymbol = chartWindowSymbol()
 if (chartSymbol) useChartsStore.getState().setSymbol(chartSymbol)
+const stopAppUpdates = !chartSymbol && !isMobileTerminal() ? subscribeAppUpdates(queryClient) : undefined
+if (import.meta.hot) import.meta.hot.dispose(() => stopAppUpdates?.())
 
 export default function TerminalRoot() {
   if (chartSymbol) return <StrictMode><QueryClientProvider client={queryClient}><ChartWindow /></QueryClientProvider></StrictMode>

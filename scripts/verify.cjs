@@ -122,7 +122,7 @@ function run(label, command, commandArgs, options = {}) {
   return new Promise(resolveRun => {
     const started = Date.now()
     const timeout = options.timeout ?? 120_000
-    // No shell: cmd.exe would split unquoted paths that contain spaces. `command` is node or npm.
+    // Only the Windows npm fallback uses cmd.exe with a fixed npm command.
     const child = spawn(command, commandArgs, { cwd: options.cwd ?? repo, env: options.env ?? process.env, windowsHide: true })
     let output = ''
     child.stdout.on('data', data => { output += data })
@@ -151,10 +151,14 @@ function killTree(child) {
   if (process.platform === 'win32') spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true })
   else child.kill()
 }
-// npm and tsx run through node itself, so Windows needs neither .cmd shims nor a shell.
+// Prefer npm's JS entry point. A standalone Windows launch can still use the npm shim on PATH.
 const npmCli = [process.env.npm_execpath, join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')]
   .find(file => file && /npm-cli\.js$/.test(file) && existsSync(file))
-const npmRun = script => npmCli ? [process.execPath, [npmCli, 'run', script]] : ['npm', ['run', script]]
+function npmRun(script) {
+  if (npmCli) return [process.execPath, [npmCli, 'run', script]]
+  if (process.platform === 'win32') return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `npm run ${script}`]]
+  return ['npm', ['run', script]]
+}
 const tsxCli = join(repo, 'node_modules', 'tsx', 'dist', 'cli.mjs')
 const tsxRun = (file, ...rest) => [process.execPath, [tsxCli, file, ...rest]]
 

@@ -12,6 +12,7 @@ try {
   const bundle = await build({ stdin: { resolveDir: root, loader: 'tsx', contents: `
     import { createRoot } from 'react-dom/client'
     import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+    import { appUpdateQuery, subscribeAppUpdates } from './src/api/appUpdateQueries'
     import { SettingsPage } from './src/pages/SettingsPage'
     import { TABS } from './electron/shared/contract'
     import { DEFAULT_CACHE_SETTINGS } from './electron/shared/cachePolicy'
@@ -42,6 +43,7 @@ try {
       dashboard: { state: 'ready' }, stocks: { state: 'loading' }, calendar: { state: 'failed', reason: 'Provider request timed out' },
     } } })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
+    const stopAppUpdates = subscribeAppUpdates(client)
     const host = createRoot(document.getElementById('root'))
     const render = () => host.render(<QueryClientProvider client={client}><SettingsPage active={true} onStatusChange={() => {}} /></QueryClientProvider>)
     render()
@@ -71,9 +73,21 @@ try {
       clickText(document.querySelector('.settings-search-destinations'), 'App dashboard'); await wait(80)
       check(visible(document.querySelector('.settings-update')), 'Searching for updates must take you to the update control')
       check(document.querySelector('.settings-update').textContent === 'Check for updates', 'Without a found update the button checks for one')
+      await setSearch('gamepad')
+      clickText(document.querySelector('.settings-search-destinations'), 'Controller controls'); await wait(80)
+      check(!document.querySelector('.settings-update'), 'The update button must be unmounted before the background check')
+      // An older snapshot can finish after a newer main-process notification.
+      let finishUpdateRead
+      const snapshot = window.api.appUpdateStatus
+      window.api.appUpdateStatus = () => new Promise(resolve => { finishUpdateRead = () => resolve(snapshot()) })
+      const inFlight = client.fetchQuery({ ...appUpdateQuery(client), staleTime: 0 })
       window.fixtureUpdateListener?.({ channel: 'source', state: 'available', currentCommit: 'a'.repeat(40), latestCommit: 'b'.repeat(40),
         checkedAt: new Date().toISOString(), message: 'Update bbbbbbb is published. Restart to install it.', canRestart: true })
-      await wait(80)
+      finishUpdateRead()
+      await inFlight
+      window.api.appUpdateStatus = snapshot
+      await setSearch('check for updates')
+      clickText(document.querySelector('.settings-search-destinations'), 'App dashboard'); await wait(80)
       const updateButton = document.querySelector('.settings-update')
       check(updateButton.textContent === 'Restart to update' && updateButton.title.includes('bbbbbbb'), 'A background update check must turn the button into Restart to update')
       updateButton.click(); await wait(80)
@@ -350,7 +364,7 @@ try {
       check(document.querySelector('.controller-diagram').getBoundingClientRect().height > 200, 'Diagram collapsed')
       return 'PASS: controller layout at ' + innerWidth + 'x' + innerHeight
     }
-    window.finish = () => { host.unmount(); client.clear() }
+    window.finish = () => { stopAppUpdates(); host.unmount(); client.clear() }
   ` }, bundle: true, jsx: 'automatic', write: false, format: 'iife', loader: { '.css': 'empty' }, alias: { '@': join(root, 'src'), '@shared': join(root, 'electron/shared') }, define: { 'process.env.NODE_ENV': '"production"' } })
   const assets = join(root, 'out/renderer/assets')
   const css = (await readdir(assets)).find(file => file.endsWith('.css'))

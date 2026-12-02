@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
-import type { AppUpdateStatus } from '@shared/contract'
+import { appUpdateQuery } from '@/api/appUpdateQueries'
 import { api } from '@/api/client'
-
-export const APP_UPDATE_KEY = ['appUpdate'] as const
 
 /**
  * Settings → App dashboard toolbar button. The main process checks for updates in the background
@@ -13,13 +11,12 @@ export const APP_UPDATE_KEY = ['appUpdate'] as const
 export function UpdateButton() {
   const client = useQueryClient()
   // Startup warms this key (prefetch.ts); the main process pushes every later change.
-  const query = useQuery({ queryKey: APP_UPDATE_KEY, queryFn: () => api.appUpdateStatus(), staleTime: Infinity })
-  useEffect(() => api.onAppUpdateChanged(next => client.setQueryData<AppUpdateStatus>(APP_UPDATE_KEY, next)), [client])
-  const [action, setAction] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const query = useQuery(appUpdateQuery(client))
+  const [action, setAction] = useState<'idle' | 'checking' | 'restarting' | 'failed'>('idle')
   const update = query.data
   const restart = Boolean(update?.canRestart && (update.state === 'available' || update.state === 'ready'))
   const run = async () => {
-    setAction('busy')
+    setAction(restart ? 'restarting' : 'checking')
     try {
       await (restart ? api.restartToUpdate() : api.checkForUpdates())
       setAction('idle')
@@ -27,12 +24,13 @@ export function UpdateButton() {
       setAction('failed')
     }
   }
-  const label = update?.state === 'checking' || (action === 'busy' && !restart) ? 'Checking for updates…'
+  const label = action === 'restarting' ? 'Restarting…'
     : update?.state === 'downloading' ? 'Downloading update…'
-      : restart ? (action === 'busy' ? 'Restarting…' : 'Restart to update')
-        : action === 'failed' ? 'Retry update check' : 'Check for updates'
+      : update?.state === 'checking' || action === 'checking' ? 'Checking for updates…'
+        : restart ? 'Restart to update'
+          : action === 'failed' ? 'Retry update check' : 'Check for updates'
   return <button className="settings-update" type="button" data-update-state={update?.state ?? 'idle'}
-    disabled={action === 'busy' || update?.state === 'checking' || update?.state === 'downloading'}
+    disabled={action === 'restarting' || action === 'checking' || update?.state === 'checking' || update?.state === 'downloading'}
     title={update?.message} onClick={() => void run()}>
     {label}
   </button>

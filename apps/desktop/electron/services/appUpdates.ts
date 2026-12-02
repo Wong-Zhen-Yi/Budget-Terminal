@@ -5,13 +5,14 @@
 //   background and installs it on Restart to update.
 // It checks a few minutes after startup, so startup preloading keeps the network first, then every four hours.
 import { app, BrowserWindow, dialog } from 'electron'
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
 import { chmod, copyFile, mkdir, open, rename } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
 import { BUILD_COMMIT } from '../buildInfo.js'
-import { describePackagedCheck, describeSourceCheck, packagedReady, type UpdateSummary } from '../shared/appUpdate.js'
+import { describePackagedCheck, describePackagedFailure, describeSourceCheck, packagedReady, type UpdateSummary } from '../shared/appUpdate.js'
 import { CHANNELS, type AppUpdateStatus } from '../shared/contract.js'
 import { checkPackagedUpdate, downloadPackagedUpdate, installPlan, PackagedUpdateError, type PackageAsset } from './packagedUpdates.js'
 
@@ -45,6 +46,7 @@ let status: AppUpdateStatus = {
   message: 'Budget Terminal has not checked for updates yet.', canRestart: false,
 }
 let running: Promise<AppUpdateStatus> | null = null
+let restarting = false
 let staged: { commit: string; asset: PackageAsset; file: string } | null = null
 let timers: Array<ReturnType<typeof setTimeout>> = []
 
@@ -78,18 +80,21 @@ async function checkPackaged(): Promise<AppUpdateStatus> {
       staged = null
       return finished(describePackagedCheck(result))
     }
-    if (staged?.commit === result.commit) return finished(packagedReady(result.commit))
+    if (staged?.commit === result.commit && staged.asset.sha256 === result.asset.sha256 &&
+        staged.asset.name === result.asset.name && staged.asset.size === result.asset.size) return finished(packagedReady(result.commit))
     publish(describePackagedCheck(result))
     const file = await downloadPackagedUpdate({ commit: result.commit, asset: result.asset, directory: join(app.getPath('userData'), 'updates') })
     staged = { commit: result.commit, asset: result.asset, file }
     return finished(packagedReady(result.commit))
   } catch (error) {
-    return failure(error instanceof PackagedUpdateError ? error.message : 'The update check did not finish. It will run again later.')
+    const message = error instanceof PackagedUpdateError ? error.message : 'The update check did not finish. It will run again later.'
+    return finished(describePackagedFailure(message, staged?.commit))
   }
 }
 
 /** Runs one check; concurrent callers share it. */
 export function checkAppUpdates(): Promise<AppUpdateStatus> {
+  if (restarting) return Promise.resolve(status)
   if (demo) return Promise.resolve(publish({ state: 'off', message: 'Demo profiles do not update.', canRestart: false }))
   running ??= (async () => {
     publish({ state: 'checking', message: 'Checking for updates…', canRestart: false })
@@ -121,17 +126,32 @@ export function startAppUpdates(): () => void {
   }
 }
 
+// Wait for failures that happen before the launcher closes this window, including spawn errors.
+async function waitForLauncher(child: ChildProcess): Promise<void> {
+  const [code] = await once(child, 'exit').catch(() => {
+    throw new Error('The launcher could not start. Check the launcher installation and try again.')
+  })
+  // On a successful restart the launcher waits for this process to exit before building.
+  throw new Error(code === 0
+    ? 'The launcher exited before closing Budget Terminal. Try checking for updates again.'
+    : 'The launcher could not restart Budget Terminal. See the launcher output and try again.')
+}
+
 // Runs the platform's restart command, which closes this app after its saves, applies the update, builds
 // and reopens it. Windows shows its console so build output stays visible; elsewhere it writes a log.
 async function restartThroughLauncher(): Promise<void> {
   const updater = updateScripts()
   if (!updater) throw new Error('The launcher scripts are missing from this checkout.')
+  await updater.createUpdater(checkoutRoot).assertClean()
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('BUDGET_TERMINAL_OPEN_') && key !== 'ELECTRON_RUN_AS_NODE'))
+  // The user explicitly requested an update, even if automatic checks are disabled.
+  delete env[updater.skipVariable]
   if (process.platform === 'win32') {
     const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(checkoutRoot, 'scripts', 'launch-windows.ps1'), 'restart'], {
       cwd: checkoutRoot, env, detached: true, stdio: 'ignore', windowsHide: false,
     })
     child.unref()
+    await waitForLauncher(child)
     return
   }
   const logs = join(updater.updateStateDirectory(), 'launcher-logs')
@@ -142,6 +162,7 @@ async function restartThroughLauncher(): Promise<void> {
       cwd: checkoutRoot, env, detached: true, stdio: ['ignore', log.fd, log.fd],
     })
     child.unref()
+    await waitForLauncher(child)
   } finally {
     await log.close()
   }
@@ -151,7 +172,9 @@ async function installPackaged(): Promise<void> {
   if (!staged) throw new PackagedUpdateError('No downloaded update is ready. Check for updates again.')
   const plan = installPlan({ kind: staged.asset.kind, file: staged.file, appImage: process.env.APPIMAGE })
   if (plan.type === 'run') {
-    spawn(plan.command, plan.args, { detached: true, stdio: 'ignore' }).unref()
+    const installer = spawn(plan.command, plan.args, { detached: true, stdio: 'ignore' })
+    await once(installer, 'spawn')
+    installer.unref()
     app.quit()
     return
   }
@@ -165,19 +188,25 @@ async function installPackaged(): Promise<void> {
 }
 
 export async function restartToUpdate(): Promise<void> {
-  if (!status.canRestart) throw new Error('No update is ready to install.')
+  if (!status.canRestart || restarting) throw new Error('No update is ready to install.')
+  restarting = true
+  const previous = status
   publish({ message: 'Closing Budget Terminal to install the update…', canRestart: false })
   try {
     if (channel === 'packaged') await installPackaged()
     else await restartThroughLauncher()
   } catch (error) {
-    publish({ state: 'failed', canRestart: false, message: error instanceof Error ? error.message : 'The update could not start.' })
-    throw error
+    const message = error instanceof Error && !('code' in error) ? error.message : 'The update could not start.'
+    publish(channel === 'packaged' ? { ...previous, message } : { state: 'failed', canRestart: false, message })
+    throw new Error(message)
+  } finally {
+    restarting = false
   }
 }
 
 /** Settings → Check for updates: checks now and offers the next step in a dialog. */
 export async function checkForUpdates(window: BrowserWindow): Promise<void> {
+  if (restarting) return
   const show = (type: 'info' | 'error', message: string, detail?: string) =>
     dialog.showMessageBox(window, { type, title: 'Budget Terminal Updates', message, detail })
   const result = await checkAppUpdates()

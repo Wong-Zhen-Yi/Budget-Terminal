@@ -574,7 +574,7 @@ async function probeUpdates() {
     assert.equal(git(local, 'rev-parse', 'HEAD'), initial, 'Check preserves the checked-out revision')
     assert(!existsSync(join(local, 'app.txt')), 'Check preserves the working tree')
     writeFileSync(join(local, 'app.txt'), 'local work')
-    assert.deepEqual(await updater.check(), pending, 'Local work must not prevent checking for an update')
+    await assert.rejects(updater.check(), /local changes/, 'Settings must not offer to restart with local work present')
     await assert.rejects(updater.install(pending), /local changes/)
     assert.equal(readFileSync(join(local, 'app.txt'), 'utf8'), 'local work')
     rmSync(join(local, 'app.txt'))
@@ -599,7 +599,13 @@ async function probeUpdates() {
     const published = git(source, 'rev-parse', 'HEAD')
     assert.deepEqual(await launchUpdate({ updater, directory: state, env: {} }), { status: 'updated', revision: published, previous: revision })
     assert.deepEqual(await launchUpdate({ updater, directory: state, env: {} }), { status: 'current', revision: published })
-    assert.deepEqual(await rollbackUpdate({ revision: published, previous: revision }, { updater, directory: state }), { status: 'rolled-back', revision: published, previous: revision })
+    writeFileSync(join(local, 'ignored.txt'), 'local change made during build')
+    assert.equal((await rollbackUpdate({ revision: published, previous: revision }, { updater, directory: state })).status, 'failed')
+    assert.equal(readFileSync(join(local, 'ignored.txt'), 'utf8'), 'local change made during build', 'Rollback must preserve edits')
+    assert.equal(git(local, 'rev-parse', 'HEAD'), published)
+    git(local, 'restore', '--', 'ignored.txt')
+    assert.deepEqual(await launchUpdate({ updater, directory: state, env: {} }), { status: 'rolled-back', revision: published, previous: revision },
+      'A later launch must finish a pending rollback before checking for new updates')
     assert.equal(git(local, 'rev-parse', 'HEAD'), revision, 'Rollback returns to the commit before the update')
     assert.equal(readUpdateState(state).failed, published, 'Rollback remembers the failed commit')
     assert.deepEqual(await launchUpdate({ updater, directory: state, env: {} }), { status: 'failed-before', revision: published })
@@ -608,6 +614,9 @@ async function probeUpdates() {
     writeFileSync(join(source, 'app.txt'), 'fixed source')
     const fixed = commit(source, 'Fix the build')
     assert.deepEqual(await launchUpdate({ updater, directory: state, env: {} }), { status: 'updated', revision: fixed, previous: revision }, 'A newer commit installs after a failed one')
+    assert.equal((await rollbackUpdate({ revision: fixed, previous: revision }, { updater, directory: state, hold: false })).status, 'rolled-back')
+    assert.equal(readUpdateState(state).failed, published, 'A failed dependency install does not hold the update')
+    assert.equal((await launchUpdate({ updater, directory: state, env: {} })).status, 'updated', 'A later launch can retry the same update')
     writeFileSync(join(local, 'local.txt'), 'uncommitted')
     writeFileSync(join(source, 'next.txt'), 'next update')
     commit(source, 'Another update')
@@ -688,14 +697,15 @@ function probeDetachedScope() {
 }
 
 function probeLaunchUpdates() {
-  const run = (options, { buildFailures = 0, results = {} } = {}) => {
+  const run = (options, { buildFailures = 0, installFailures = 0, results = {} } = {}) => {
     const steps = []
     const messages = []
     let builds = 0
+    let installs = 0
     const status = launch({ platform: 'win32', nodeVersion: '24.22.1', environment: {}, update: true,
       log: { log: message => messages.push(message), error: message => messages.push(message) },
       updateStep(args) {
-        steps.push(args[0])
+        steps.push(args.length > 3 ? args[3] : args[0])
         return results[args[0]] || { status: 'current', revision: 'a'.repeat(40) }
       },
       spawn(_command, args) {
@@ -704,7 +714,10 @@ function probeLaunchUpdates() {
           steps.push('build')
           return { status: ++builds <= buildFailures ? 1 : 0, stdout: '' }
         }
-        if (command.includes('install --')) steps.push('install')
+        if (command.includes(' ci --') || command.includes(' install --')) {
+          steps.push(command.includes(' ci --') ? 'ci' : 'install')
+          return { status: ++installs <= installFailures ? 1 : 0, stdout: '' }
+        }
         return { status: 0, stdout: '11.0.0' }
       },
       ...options,
@@ -716,15 +729,20 @@ function probeLaunchUpdates() {
   // Updates are checked before dependencies are installed, so a changed lockfile installs in the same launch.
   let result = run({}, { results: { '--launch': updated } })
   assert.equal(result.status, 0)
-  assert.deepEqual(result.steps.slice(0, 3), ['--launch', 'install', 'build'])
+  assert.deepEqual(result.steps.slice(0, 3), ['--launch', 'ci', 'build'])
   assert(result.plain.some(line => line.includes('[2/6] Check for updates')))
   assert(result.plain.some(line => line.includes('Updated aaaaaaa -> bbbbbbb')))
 
   // A failed build after an update rolls back, reinstalls and rebuilds the previous commit, then opens it.
   result = run({}, { buildFailures: 1, results: { '--launch': updated, '--rollback': { status: 'rolled-back' } } })
   assert.equal(result.status, 0, 'The previous version opens after a failed update')
-  assert.deepEqual(result.steps, ['--launch', 'install', 'build', '--rollback', 'install', 'build'])
+  assert.deepEqual(result.steps, ['--launch', 'ci', 'build', '--rollback', 'ci', 'build'])
   assert(result.plain.some(line => line.includes('did not build. Returning to aaaaaaa')))
+
+  result = run({}, { installFailures: 1, results: { '--launch': updated, '--rollback': { status: 'rolled-back' } } })
+  assert.equal(result.status, 0)
+  assert.deepEqual(result.steps, ['--launch', 'ci', '--retry', 'ci', 'build'])
+  assert(result.plain.some(line => line.includes('retry this update')))
 
   // If the previous version also fails, or the rollback cannot run, the launch reports the build failure.
   result = run({}, { buildFailures: 2, results: { '--launch': updated, '--rollback': { status: 'rolled-back' } } })
@@ -754,7 +772,44 @@ function probeLaunchUpdates() {
   console.log('PASS: launches apply published updates before installing, roll back an update that fails to build, and never stop on update problems.')
 }
 
-Promise.all([probeDetachedLaunch(), probeDetachedScope(), probeUpdates(), probeLaunchUpdates()]).catch(error => {
+async function probeTimedOutGit() {
+  if (process.platform === 'win32') return // The Windows updater uses taskkill; this fixture uses executable scripts on PATH.
+  const directory = mkdtempSync(join(tmpdir(), 'budget-git-timeout-'))
+  const previousPath = process.env.PATH
+  try {
+    const script = join(directory, 'git')
+    writeFileSync(script, `#!/usr/bin/env node
+const { spawn } = require('node:child_process')
+const { writeFileSync } = require('node:fs')
+const args = process.argv.slice(2)
+if (args.includes('--worker')) {
+  writeFileSync('worker-started', '')
+  setTimeout(() => writeFileSync('worker-finished', ''), 750)
+} else if (args.includes('fetch')) {
+  spawn(process.execPath, [__filename, '--worker'], { stdio: 'inherit' })
+} else if (args.includes('--show-current')) {
+  console.log('main')
+} else if (args.includes('--verify')) {
+  console.log('a'.repeat(40))
+} else if (args.includes('ls-remote')) {
+  console.log('b'.repeat(40) + ' refs/heads/main')
+}
+`, { mode: 0o755 })
+    process.env.PATH = `${directory}:${previousPath}`
+    const updater = createUpdater(directory, undefined, Date.now() + 500)
+    await assert.rejects(updater.check(), /timed out/)
+    assert(existsSync(join(directory, 'worker-started')), 'The Git helper must be running before the timeout')
+    await new Promise(resolve => setTimeout(resolve, 800))
+    assert(!existsSync(join(directory, 'worker-finished')), 'A timed-out fetch must terminate its helper')
+    console.log('PASS: timed-out Git fetch terminates its helper before the launcher can build.')
+  } finally {
+    if (previousPath === undefined) delete process.env.PATH
+    else process.env.PATH = previousPath
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+Promise.all([probeDetachedLaunch(), probeDetachedScope(), probeUpdates(), probeLaunchUpdates()]).then(probeTimedOutGit).catch(error => {
   console.error(error)
   process.exitCode = 1
 })
