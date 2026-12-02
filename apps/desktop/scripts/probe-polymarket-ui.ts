@@ -13,6 +13,7 @@ const root = resolve(import.meta.dirname, '..')
 const directory = await mkdtemp(join(tmpdir(), 'budget-polymarket-ui-'))
 const liveMode = process.argv.includes('--live')
 const screenshot = join(root, 'out', liveMode ? 'polymarket-live.png' : 'polymarket-smoke.png')
+const longQuestion = 'Will crude oil reach a new all-time high before the end of the year if global demand rises faster than expected?'
 const liveResponses: Record<string, unknown> = {}
 const liveImages: Record<string, unknown> = {}
 if (liveMode) {
@@ -58,6 +59,15 @@ try {
       const settle = () => new Promise(resolve => setTimeout(resolve, 300))
       const button = name => [...document.querySelectorAll('button')].find(b => b.textContent === name)
       const choose = (label, value) => { const el = document.querySelector('[aria-label="' + label + '"]'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(el, value); el.dispatchEvent(new Event('change', { bubbles: true })) }
+      window.checkCardTitles = () => {
+        const grid = document.querySelector('.poly-market-grid')
+        const title = [...grid.querySelectorAll('.poly-card-question h3')]
+          .find(heading => heading.textContent === ${JSON.stringify(longQuestion)})
+        check(title, 'Full market question missing')
+        check(title.clientHeight > 2 * parseFloat(getComputedStyle(title).lineHeight), 'Long market title must wrap beyond two lines')
+        check(title.scrollHeight <= title.clientHeight + 1 && title.scrollWidth <= title.clientWidth + 1, 'Market title overflows its heading')
+        check(grid.scrollWidth <= grid.clientWidth + 1, 'Market cards overflow the grid horizontally')
+      }
       window.runProbe = async () => {
         await warmPolymarket(client)
         const before = window.calls.length
@@ -70,6 +80,7 @@ try {
         check(document.querySelector('svg[aria-label="Outcome probability over time"]'), 'Probability chart missing')
         check(document.body.innerText.includes('Bids · buyers'), 'Readable order book missing')
         check(document.querySelectorAll('.poly-market-card').length === 6, 'Market card discovery missing')
+        window.checkCardTitles()
         check(!document.querySelector('pre'), 'Raw API data should not occupy the market workspace')
         check(document.querySelector('.poly-market-metrics').textContent.includes('$10K'), 'Market statistics missing')
         const refreshBefore = window.calls.length; button('↻ Refresh').click(); await settle()
@@ -139,7 +150,7 @@ try {
           let value = { data: [] };
           if (request.endpoint === 'gamma:/tags/slug/{slug}') value = {id: '2', slug: request.params.slug};
           if (request.endpoint === 'gamma:/public-search') value = {events: [{markets: [{...market, id: 'search', question: 'Search result market'}]}]};
-          if (request.endpoint === 'gamma:/markets') value = [market, ...['Will Bitcoin reach a new all-time high?', 'Will the Fed cut rates in December?', 'Who will win the championship?', 'Will inflation fall below 2%?', 'Will the next launch reach orbit?'].map((question, index) => ({ ...market, id: String(index + 2), question }))];
+          if (request.endpoint === 'gamma:/markets') value = [market, ...[${JSON.stringify(longQuestion)}, 'Will the Fed cut rates in December?', 'Who will win the championship?', 'Will inflation fall below 2%?', 'Will the next launch reach orbit?'].map((question, index) => ({ ...market, id: String(index + 2), question }))];
           if (request.endpoint === 'clob:/book') value = { bids: [{price: '0.59', size: '100'}], asks: [{price: '0.61', size: '200'}] };
           if (request.endpoint.includes('prices-history')) value = {data: [...Array.from({length: 120}, (_, i) => ({timestamp: 1793000000 + i * 3600, price: 0.44 + i / 900 + Math.sin(i / 5) * 0.018 + Math.cos(i / 2) * 0.009}))]};
           if (request.endpoint.includes('/trades')) value = {data: [{name: 'Fixture buyer', side: 'BUY', outcome: 'Yes', price: 0.6, size: 240, timestamp: 1793100000}]};
@@ -175,6 +186,7 @@ try {
           await window.webContents.executeJavaScript('document.querySelector(".poly-page").style.cssText = ""');
           window.setContentSize(390, 844);
           await new Promise(resolve => setTimeout(resolve, 300));
+          await window.webContents.executeJavaScript('window.checkCardTitles()');
           const phoneChart = await window.webContents.executeJavaScript(
             '(() => { const body = document.querySelector(".poly-activity-table tbody"); while (body.rows.length < 25) body.append(body.rows[0].cloneNode(true)); document.querySelector(".poly-feature").scrollIntoView(); const chart = document.querySelector(".poly-chart").getBoundingClientRect(); const svg = document.querySelector(".poly-chart svg").getBoundingClientRect(); const feature = document.querySelector(".poly-feature").getBoundingClientRect(); return { chart: chart.height, svg: svg.height, feature: feature.height, overflow: document.documentElement.scrollWidth > innerWidth } })()'
           );

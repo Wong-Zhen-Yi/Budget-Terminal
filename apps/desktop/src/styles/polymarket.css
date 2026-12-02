@@ -104,7 +104,7 @@
 .poly-market-card:hover { border-color: #41536e; background: #1a2432; }
 .poly-market-card[data-selected=true] { border-color: #43689d; }
 .poly-card-question { width: 100%; display: flex; align-items: flex-start; gap: 12px; border: 0; padding: 0; background: none; color: var(--pm-text); text-align: left; }
-.poly-card-question h3 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.5; min-height: 48px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.poly-card-question h3 { margin: 0; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.5; min-height: 48px; overflow-wrap: anywhere; }
 .poly-card-outcomes { display: flex; gap: 8px; margin: 17px 0 14px; }
 .poly-card-outcomes > button { flex: 1; min-width: 0; padding: 8px 10px; font-size: 12px; }
 .poly-card-outcomes > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -199,4 +199,8 @@
   .poly-feature { overflow: visible; }
   .poly-chart { flex: none; min-height: 0; }
   .poly-chart svg { height: auto; min-height: 0; max-height: 260px; }
+}
+
+@container polymarket (max-width: 420px) {
+  .poly-market-grid { grid-template-columns: minmax(0, 1fr); }
 }
