@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build adds a Python shell CLI for the local MCP server in agent-harness.
 # Local Convex development uses ports 3220 and 3221 via convex:dev:local.
 # The shared build sets up a new Telegram bot's command menu when you first message it, and explains that commands need receiving turned on.
 # The shared build explains step by step how to find your numeric Telegram user ID during bot setup.

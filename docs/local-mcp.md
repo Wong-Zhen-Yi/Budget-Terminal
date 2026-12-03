@@ -262,6 +262,15 @@ local controls does not prevent MCP or the Agents workspace from starting.
 System memory sampling for cache budgets also takes place locally in the desktop app.
 Application updates are available from desktop Settings and the terminal launcher. They have no MCP tool or permission. The next launch rebuilds the local MCP bundle from the updated source.
 
+## Shell CLI
+
+`agent-harness/` holds `cli-anything-budget-terminal`, a Python command-line
+client for the same stdio server. It reads the live catalog, so it needs no
+changes when tools change, and it goes through the same permissions, approvals
+and revision checks as any other MCP client. Install and test steps are in
+`agent-harness/cli_anything/budget_terminal/README.md`. Its end-to-end tests run
+the real bridge, dispatcher and portfolio store in a temporary profile.
+
 ## Permissions, approval and diagnostics
 
 MCP defaults to **read-only**, including upgrades without a saved MCP policy.
