@@ -17,6 +17,7 @@
     "probe:auth-ui": "tsx scripts/probe-readiness-ui.ts --auth-only",
     "probe:cloud-sync": "tsx scripts/probe-cloud-sync.ts && tsx scripts/probe-auth-policy.ts && tsx scripts/probe-cloud-session.ts && tsx scripts/probe-cloud-auth.ts",
     "convex:dev": "convex dev",
+    "convex:dev:local": "convex dev --local-cloud-port 3220 --local-site-port 3221",
     "convex:codegen": "convex codegen",
     "convex:setup": "node scripts/setup-convex.mjs",
     "convex:deploy": "node scripts/setup-convex.mjs --prod",

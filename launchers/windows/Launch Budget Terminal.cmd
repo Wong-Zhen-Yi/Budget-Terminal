@@ -1,4 +1,5 @@
 @echo off
+rem Local Convex development uses ports 3220 and 3221 via convex:dev:local.
 rem The shared build sets up a new Telegram bot's command menu when you first message it, and explains that commands need receiving turned on.
 rem The shared build explains step by step how to find your numeric Telegram user ID during bot setup.
 rem The shared build lets you connect the Agents Telegram bot from the phone's Agents page.

@@ -21,7 +21,7 @@ The setup command uses the Convex CLI's deployment selection, which normally liv
 
 The private recovery ZIP is stored under `BudgetTerminal/convex-backups` in LOCALAPPDATA on Windows (or the user's home directory otherwise). It contains sensitive account and saved data. Never upload it to Git or share it publicly. Environment variables are not part of this export; setup preserves the existing provider credentials and legacy signing configuration.
 
-For a local Convex deployment, use `npm run convex:dev`. To export local data, run `npx convex export --include-file-storage --path <private-backup.zip>` from `apps/desktop` while that development process is running. Local database files under `.convex/` are ignored by Git.
+For a local Convex deployment, select it with `npx convex deployment select local` from `apps/desktop`, then run `npm run convex:dev:local` from the repository root. The local command uses TCP ports 3220 and 3221 so LearnHarness can use port 3211 for its sign-in callback. To export local data, run `npx convex export --include-file-storage --path <private-backup.zip>` from `apps/desktop` while that development process is running. Local database files under `.convex/` are ignored by Git.
 
 For a new project, run `npm exec --workspace budget-terminal-desktop -- convex init` from the repository root to select or create the deployment before pushing functions. Configure the following deployment environment variables in the Convex dashboard or using `npx convex env set` from `apps/desktop`, and run `npm run convex:setup`:
 
