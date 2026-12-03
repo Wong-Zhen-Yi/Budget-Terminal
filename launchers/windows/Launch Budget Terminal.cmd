@@ -1,4 +1,5 @@
 @echo off
+rem The shared build lets the shell CLI find the checkout's MCP server from any folder.
 rem The shared build adds a Python shell CLI for the local MCP server in agent-harness.
 rem Local Convex development uses ports 3220 and 3221 via convex:dev:local.
 rem The shared build sets up a new Telegram bot's command menu when you first message it, and explains that commands need receiving turned on.

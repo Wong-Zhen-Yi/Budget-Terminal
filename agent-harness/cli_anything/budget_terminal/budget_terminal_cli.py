@@ -5,7 +5,7 @@ import os
 import shlex
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import click
 from prompt_toolkit import PromptSession
@@ -32,6 +32,22 @@ def emit(ctx: click.Context, payload: dict[str, Any], *, failed: bool = False) -
         ctx.exit(1)
 
 
+def fail(ctx: click.Context, code: str, message: str) -> NoReturn:
+    """Report a CLI-side error in the same shape everywhere and exit 1."""
+    emit(ctx, cli_error(code, message), failed=True)
+    raise AssertionError("emit exits on failure")
+
+
+def cli_error(code: str, message: str) -> dict[str, Any]:
+    return {"error": {"code": code, "message": message}}
+
+
+def default_server() -> Path | None:
+    """Use the checkout's built server when the harness is installed from it."""
+    candidate = Path(__file__).resolve().parents[3] / "apps/desktop/out/mcp/server.mjs"
+    return candidate if candidate.is_file() else None
+
+
 def request(
     ctx: click.Context, tool: str | None = None, args: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -39,20 +55,20 @@ def request(
     try:
         return ctx.obj["backend"].request(tool, args)
     except BackendError as error:
-        emit(ctx, {"error": {"code": "BACKEND_UNAVAILABLE", "message": str(error)}},
-             failed=True)
-        raise
+        fail(ctx, "BACKEND_UNAVAILABLE", str(error))
 
 
 @click.group(invoke_without_command=True)
 @click.option("--server", type=click.Path(path_type=Path),
               envvar="BUDGET_TERMINAL_MCP_SERVER",
-              help="Path to the built Budget Terminal MCP server.mjs.")
+              help="Path to the built Budget Terminal MCP server.mjs. Defaults to "
+                   "the checkout's build when installed from the repository.")
 @click.option("--data-dir", type=click.Path(file_okay=False, path_type=Path),
               envvar="BUDGET_TERMINAL_DATA_DIR",
               help="Budget Terminal profile directory.")
 @click.option("--timeout", type=click.IntRange(1, 3600), default=610, show_default=True,
-              help="MCP response timeout in seconds.")
+              help="MCP response timeout in seconds. The default outlasts the "
+                   "server's own 600 s call limit so its error arrives first.")
 @click.option("--json", "json_mode", is_flag=True, help="Return machine-readable JSON.")
 @click.version_option(package_name="cli-anything-budget-terminal")
 @click.pass_context
@@ -60,7 +76,7 @@ def cli(ctx: click.Context, server: Path | None, data_dir: Path | None,
         timeout: int, json_mode: bool) -> None:
     """Operate Budget Terminal through its local MCP server."""
     if server is None:
-        server = Path("apps/desktop/out/mcp/server.mjs")
+        server = default_server()
     ctx.obj = {"backend": Backend(server, data_dir, timeout), "json_mode": json_mode}
     if ctx.invoked_subcommand is None:
         ctx.invoke(repl)
@@ -105,8 +121,7 @@ def schema(ctx: click.Context, name: str) -> None:
         if tool["name"] == name:
             emit(ctx, tool)
             return
-    emit(ctx, {"error": {"code": "UNKNOWN_TOOL", "message": "Tool not found."}},
-         failed=True)
+    fail(ctx, "UNKNOWN_TOOL", "Tool not found.")
 
 
 @tools.command()
@@ -126,9 +141,7 @@ def call(ctx: click.Context, name: str, raw: str | None, args_file: Any) -> None
             raw = args_file.read()
         args = parse_arguments(name, raw)
     except (OSError, ValueError) as error:
-        emit(ctx, {"error": {"code": "INVALID_ARGUMENTS", "message": str(error)}},
-             failed=True)
-        return
+        fail(ctx, "INVALID_ARGUMENTS", str(error))
     result = request(ctx, name, args)
     emit(ctx, result, failed=bool(result.get("isError")))
 
@@ -180,7 +193,7 @@ def repl(ctx: click.Context) -> None:
             continue
         except (click.ClickException, ValueError) as error:
             if ctx.obj["json_mode"]:
-                click.echo(json.dumps({"error": {"message": str(error)}}))
+                click.echo(json.dumps(cli_error("INVALID_COMMAND", str(error))))
             elif interactive:
                 skin.error(str(error))
             else:

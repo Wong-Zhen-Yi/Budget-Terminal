@@ -25,9 +25,10 @@ REPO = Path(os.environ.get("BUDGET_TERMINAL_REPO", TESTS.parents[3])).resolve()
 DESKTOP = REPO / "apps" / "desktop"
 SERVER = DESKTOP / "out" / "mcp" / "server.mjs"
 FIXTURE = TESTS / "fixtures" / "portfolio_bridge.mts"
-TSX = DESKTOP / "node_modules" / ".bin" / "tsx"
-if not TSX.exists():
-    TSX = REPO / "node_modules" / ".bin" / "tsx"
+# Run tsx's entry module with node directly; the .bin shim is not executable on Windows.
+TSX = next((root / "node_modules" / "tsx" / "dist" / "cli.mjs" for root in (DESKTOP, REPO)
+            if (root / "node_modules" / "tsx" / "dist" / "cli.mjs").exists()),
+           REPO / "node_modules" / "tsx" / "dist" / "cli.mjs")
 
 
 def _resolve_cli(name):
@@ -88,15 +89,20 @@ def profile(tmp_path) -> Path:
 def portfolio_bridge(profile: Path, mode: str):
     """Run the real bridge, dispatcher and portfolio store in the temporary profile."""
     assert TSX.exists(), "Run npm install in the checkout so tsx is available."
+    # A file, not a pipe, so a chatty fixture can never block on a full buffer.
+    log = (profile.parent / "fixture.log").open("w+", encoding="utf-8")
     process = subprocess.Popen(
-        [str(TSX), str(FIXTURE), str(REPO), mode], cwd=DESKTOP, env=isolated_env(profile),
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        [shutil.which("node"), str(TSX), str(FIXTURE), str(REPO), mode], cwd=DESKTOP,
+        env=isolated_env(profile), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=log, text=True,
     )
     try:
         line = process.stdout.readline()
         if not line.startswith("READY "):
             process.kill()
-            raise AssertionError(f"Fixture failed to start: {line}{process.stderr.read()}")
+            process.wait()
+            log.seek(0)
+            raise AssertionError(f"Fixture failed to start: {line}{log.read()}")
         info = json.loads(line[len("READY "):])
         assert Path(info["storePath"]).is_relative_to(profile), info
         print(f"\n  Fixture store: {info['storePath']}")
@@ -108,6 +114,7 @@ def portfolio_bridge(profile: Path, mode: str):
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
+        log.close()
     assert not Path(info["descriptorPath"]).exists(), "Bridge left its runtime descriptor."
 
 
@@ -145,6 +152,14 @@ class TestInstalledCommand:
         text = skill.read_text(encoding="utf-8")
         assert text.startswith("---\nname: \"cli-anything-budget-terminal\"")
         assert "--json" in text
+
+    def test_checkout_server_is_found_from_any_directory(self, profile):
+        result = subprocess.run(
+            CLI_BASE + ["--data-dir", str(profile), "--json", "connection", "status"],
+            capture_output=True, text=True, timeout=60, env=isolated_env(profile),
+        )
+        # Reaching the server (and finding the profile closed) proves the default path.
+        assert json_out(result)["structuredContent"]["error"]["code"] == "APP_CLOSED"
 
     def test_missing_server_is_a_structured_error(self, profile, tmp_path):
         result = subprocess.run(
@@ -198,7 +213,7 @@ class TestPortfolioWorkflow:
 
             result = run_cli(set_cash(pid, 1, before["meta"]["revision"]), profile)
             assert result.returncode == 1
-            assert json_out(result)["isError"] is True
+            assert json_out(result)["structuredContent"]["error"]["code"] == "ACCESS_DENIED"
 
             assert stored_book(store, pid) == on_disk
             assert fixture_book(read_portfolio(profile), pid)["cashBalance"] == 1000
@@ -246,5 +261,6 @@ class TestRepl:
             status, invalid, unknown, portfolio = lines
             assert status["isError"] is False
             assert invalid["error"]["code"] == "INVALID_ARGUMENTS"
+            assert unknown["error"]["code"] == "INVALID_COMMAND"
             assert "Unknown command" in unknown["error"]["message"]
             assert fixture_book(portfolio["structuredContent"], info["portfolioId"])["cashBalance"] == 1000

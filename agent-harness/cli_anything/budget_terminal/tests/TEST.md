@@ -2,6 +2,8 @@
 
 ## Test plan
 
+Inventory: `test_core.py` 22 unit tests; `test_full_e2e.py` 12 end-to-end tests.
+
 - `test_core.py` covers argument handling (default requests, JSON objects, invalid
   JSON and nonobjects), backend configuration failures, result formatting and
   tool error exit status using synthetic values.
@@ -21,7 +23,8 @@
 
 ## Test Results
 
-Last run: 2026-12-04, Python 3.11 (uv venv), Node v26.13.1,
+Last run: 2026-12-04, Python 3.11 in a uv-managed venv (`uv venv .venv`; this
+machine's system Python lacks ensurepip), Node v26.13.1,
 `CLI_ANYTHING_FORCE_INSTALLED=1 python -m pytest cli_anything/budget_terminal/tests -v -s --tb=short`
 
 `[_resolve_cli] Using installed command: agent-harness/.venv/bin/cli-anything-budget-terminal`
@@ -51,6 +54,7 @@ cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_args
 cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_unknown_schema_is_reported PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestInstalledCommand::test_help_lists_command_groups PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestInstalledCommand::test_packaged_skill_ships_with_the_install PASSED
+cli_anything/budget_terminal/tests/test_full_e2e.py::TestInstalledCommand::test_checkout_server_is_found_from_any_directory PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestInstalledCommand::test_missing_server_is_a_structured_error PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestCatalogDiscovery::test_live_catalog_includes_portfolio_tools PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestCatalogDiscovery::test_schema_shows_the_published_input_contract PASSED
@@ -60,12 +64,13 @@ cli_anything/budget_terminal/tests/test_full_e2e.py::TestPortfolioWorkflow::test
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestPortfolioWorkflow::test_writable_profile_saves_an_edit_with_the_current_revision PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestPortfolioWorkflow::test_stale_revision_is_refused_without_overwriting PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestRepl::test_several_commands_continue_after_a_recoverable_error PASSED
-============================= 33 passed in 15.62s ==============================
+============================= 34 passed in 16.48s ==============================
 ```
 
-**Summary**: 33 passed (22 unit, 11 end-to-end), 100% pass rate, about 16 s.
+**Summary**: 34 passed (22 unit, 12 end-to-end), 100% pass rate, about 16 s.
 
 ## Coverage notes
+
 
 - The portfolio fixture uses the app's real bridge, dispatcher, write journal
   and portfolio store, but not the full `createServiceRoutes` registry or the
