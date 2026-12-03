@@ -56,7 +56,7 @@ Your browser's Back gesture or button returns to the page you came from and clos
 
 To use Budget Terminal like an app, choose **Add to Home Screen** from Safari's Share menu or Chrome's menu. It then opens full screen without browser bars. iOS has no Back gesture in that mode, so a Back button appears at the left of the header once you have moved between pages.
 
-Browser opens searches and websites in your device browser. YouTube playback opens on the device, and Agents opens your Telegram bot. The computer handles its signed-in Chromium profile, desktop agent history and trackers, account credentials, MCP controls, and system maintenance. Notifications are visible in the app inbox, with native desktop delivery handled by the computer.
+Browser opens searches and websites in your device browser. YouTube playback opens on the device, and Agents opens your Telegram bot. If no bot is connected yet, Agents lets you connect one from the phone ([Telegram setup](agents.md#telegram)); the token is stored only on the computer. The computer handles its signed-in Chromium profile, desktop agent history and trackers, account credentials, MCP controls, and system maintenance. Notifications are visible in the app inbox, with native desktop delivery handled by the computer.
 
 Turn off **Mobile Access** under **Settings → Labs** to stop serving the workspace immediately. To remove its Tailscale proxies, run `tailscale serve --https=8443 off` and `tailscale serve --tcp=8081 off`. The preference is local to this computer. Demo profiles cannot be shared.
 

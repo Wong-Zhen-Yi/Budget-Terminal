@@ -37,9 +37,9 @@ async function refreshTailnet() {
 async function listen() {
   if (stopped || !enabled) return
   try {
-    const [{ createMobileRoutes }, { telegramProfile }] = await Promise.all([import('./mobileRoutes.js'), import('./agentsHost.js')])
+    const [{ createMobileRoutes }, { mobileTelegram }] = await Promise.all([import('./mobileRoutes.js'), import('./agentsHost.js')])
     if (stopped || !enabled) return
-    server = await createMobileHttp(join(import.meta.dirname, '../renderer'), createMobileRoutes(telegramProfile), {
+    server = await createMobileHttp(join(import.meta.dirname, '../renderer'), createMobileRoutes(mobileTelegram), {
       getTailnet: () => tailnet, directPort: MOBILE_DIRECT_LOCAL_PORT,
     }, mobileSource())
     refresh = setInterval(() => { void refreshTailnet() }, 15_000)

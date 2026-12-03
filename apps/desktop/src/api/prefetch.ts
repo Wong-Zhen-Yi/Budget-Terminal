@@ -59,7 +59,7 @@ import { markReloadQuery } from './pageProgress'
 import { createStartupScheduler, type ReloadPages, type StartupTask } from './startupScheduler'
 import { subscribeRequestInputs } from './requestInputs'
 import { portfolioMarketInputs } from '@shared/portfolioDependencies'
-import { isMobileTerminal, mobileTelegramProfile } from '@/mobile/client'
+import { isMobileTerminal, mobileTelegram } from '@/mobile/client'
 import { mobileTelegramKey } from '@/mobile/MobileShell'
 
 /**
@@ -1266,7 +1266,7 @@ export function buildTasks(
   const plan = typeof document !== 'undefined' && isMobileTerminal() ? tasks.flatMap((task): WarmTask[] => {
     if (task.tab === 'settings' || task.tab === 'browser') return []
     if (task.label === 'Agents workspace') return [{ tab: task.tab, label: 'Telegram availability', refresh: false,
-      run: (client) => client.fetchQuery({ queryKey: mobileTelegramKey, queryFn: mobileTelegramProfile, staleTime: 60_000 }),
+      run: (client) => client.fetchQuery({ queryKey: mobileTelegramKey, queryFn: () => mobileTelegram(), staleTime: 60_000 }),
     }]
     return [task]
   }) : tasks

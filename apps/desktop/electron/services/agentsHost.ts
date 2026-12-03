@@ -1,6 +1,7 @@
 import { app, safeStorage } from 'electron'
 import { readFile, writeFile, rename, rm } from 'node:fs/promises'
 import { TelegramService, telegramConfigSchema } from './telegram.js'
+import type { MobileTelegram, MobileTelegramCommand } from '../shared/telegram.js'
 import { resetTelegramConversation, telegramResearchCommand, telegramHistoryAction, telegramHistorySnapshot, telegramModelChoices } from './telegramResearch.js'
 import { notificationCenter } from './notificationsHost.js'
 import { mkdirSync } from 'node:fs'
@@ -128,6 +129,12 @@ export async function telegramProfile() {
   await startTelegram()
   const { enabled, receive, bot } = telegramAgent().snapshot()
   return enabled && receive && /^[a-z][a-z\d_]{4,31}$/i.test(bot) ? bot : ''
+}
+/** Telegram status and setup for the phone. Returns no token, chat history or other agent state. */
+export async function mobileTelegram(command?: MobileTelegramCommand): Promise<MobileTelegram> {
+  let error = ''
+  if (command) error = (await agentsCommand(command)).errors[0]?.reason ?? ''
+  return { bot: await telegramProfile(), telegram: telegramAgent().snapshot(), error }
 }
 function snapshot() {
   return { ...agent().snapshot(), cli: structuredClone(cliState), telegram: telegramAgent().snapshot(),

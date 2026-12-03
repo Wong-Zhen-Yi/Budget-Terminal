@@ -1,4 +1,7 @@
 @echo off
+rem The shared build sets up a new Telegram bot's command menu when you first message it, and explains that commands need receiving turned on.
+rem The shared build explains step by step how to find your numeric Telegram user ID during bot setup.
+rem The shared build lets you connect the Agents Telegram bot from the phone's Agents page.
 rem Update checks keep Settings current and recover failed launches without rewriting the lockfile.
 rem The shared build wraps full Polymarket card titles and fits cards to narrow screens.
 rem The shared build loads Heatmap Nasdaq 100 and Dow 30 selections in the foreground so they no longer stall on mobile.

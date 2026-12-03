@@ -6,6 +6,7 @@ import { createServiceRoutes } from '../mcp/routes.js'
 import { CHANNELS, type StoredDataVerification } from '../shared/contract.js'
 import { ok } from '../shared/envelope.js'
 import { notificationCommandSchema } from '../shared/notifications.js'
+import { mobileTelegramCommandSchema, type MobileTelegram, type MobileTelegramCommand } from '../shared/telegram.js'
 import { getHeatmapProgress } from './heatmap.js'
 import { normalizeEtfKey } from '../shared/heatmap.js'
 import { readPageProgress } from './pageProgress.js'
@@ -34,7 +35,7 @@ function redactPath(result: unknown) {
   return { ...result, data: { ...portable, sourcePath: '' } }
 }
 
-export function createMobileRoutes(telegramProfile: () => Promise<string>) {
+export function createMobileRoutes(telegram: (command?: MobileTelegramCommand) => Promise<MobileTelegram>) {
   const ajv = new Ajv({ strict: false })
   let exportingPdf = false
   const tools = new Map<string, { operation: Operation; run: (request: unknown) => unknown; validate?: ValidateFunction }>()
@@ -95,8 +96,12 @@ export function createMobileRoutes(telegramProfile: () => Promise<string>) {
             : new MobileDownload(await renderArticlePdf(input.data.articles[0].html), 'application/pdf')
         } finally { exportingPdf = false }
       }
-      case 'mobile:telegram':
-        return telegramProfile()
+      case 'mobile:telegram': {
+        if (value === undefined) return telegram()
+        const input = mobileTelegramCommandSchema.safeParse(value)
+        if (!input.success) throw new MobileRequestError('Invalid Telegram setup request.')
+        return telegram(input.data)
+      }
       case 'mobile:backup':
         return readUserDataBackup()
     }

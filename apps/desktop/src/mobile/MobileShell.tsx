@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { AgentsCommand } from '@shared/agents'
 import { browserInputRequest, browserSearchUrl } from '@shared/browserSearch'
+import type { MobileTelegramCommand } from '@shared/telegram'
 import { isSafeExternalUrl } from '../../electron/services/urls'
 import type { ReloadProgress } from '@/api/startupScheduler'
 import { ReloadButton } from '@/components/chrome/ReloadButton'
-import { mobileTelegramProfile } from './client'
+import { TelegramSettings } from '@/components/agents/TelegramSettings'
+import { mobileTelegram } from './client'
 
 export function MobileHeader({ label, navigationOpen, onToggleNavigation, onReload, reloadProgress, onToggleObscure, obscured, favorite, onToggleFavorite, savingFavorite, onBack }: {
   label: string
@@ -85,9 +88,40 @@ export function MobileBrowserPage() {
 }
 
 export const mobileTelegramKey = ['mobileTelegram'] as const
+const telegramSetupCommands = new Set<AgentsCommand['type']>(['telegramConfigure', 'telegramCheck', 'telegramTest', 'telegramDisconnect'])
+const isTelegramSetup = (command: AgentsCommand): command is MobileTelegramCommand => telegramSetupCommands.has(command.type)
+
 export function MobileAgentsPage() {
   const heading = useId()
-  const telegram = useQuery({ queryKey: mobileTelegramKey, queryFn: mobileTelegramProfile, staleTime: 60_000 })
+  const client = useQueryClient()
+  const telegram = useQuery({ queryKey: mobileTelegramKey, queryFn: () => mobileTelegram(), staleTime: 60_000 })
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState('')
+  const bot = telegram.data?.bot ?? ''
+  const state = telegram.data?.telegram
+
+  // Setup runs on the computer, which keeps the token encrypted and never sends it back.
+  const perform = async (command: AgentsCommand) => {
+    if (!isTelegramSetup(command)) return false
+    setPending(true)
+    setFailure('')
+    try {
+      const result = await mobileTelegram(command)
+      client.setQueryData(mobileTelegramKey, result)
+      if (result.error && result.error !== result.telegram.error) setFailure(result.error)
+      if (!result.error && command.type === 'telegramConfigure' && result.bot) setSettingsOpen(false)
+      return !result.error
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : 'Telegram setup failed. Keep Budget Terminal open on your computer and try again.')
+      return false
+    } finally { setPending(false) }
+  }
+  const settings = <>
+    {failure && <p role="alert">{failure}</p>}
+    <TelegramSettings key={state?.configured ? 'saved' : 'new'} state={state} perform={perform} pending={pending} receiveByDefault />
+  </>
+
   return <section className="mobile-agent-chat" aria-labelledby={heading}>
     <header>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
@@ -95,20 +129,27 @@ export function MobileAgentsPage() {
       </svg>
       <h2 id={heading}>Agent Chat</h2>
     </header>
-    {telegram.data ? <>
+    {bot ? <>
       <p>Ask a research question or continue your private Telegram conversation.</p>
-      <a href={`https://t.me/${telegram.data}`} target="_blank" rel="noreferrer">
+      <a href={`https://t.me/${bot}`} target="_blank" rel="noreferrer">
         Open Telegram
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
           <path d="M7 17 17 7M7 7h10v10"/>
         </svg>
       </a>
+      <button type="button" className="mobile-agent-secondary" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>
+        {settingsOpen ? 'Hide Telegram settings' : 'Telegram settings'}
+      </button>
+      {settingsOpen && settings}
     </> : telegram.isPending ? <p role="status">Checking Telegram availability…</p>
       : telegram.isError ? <>
         <p role="status">Couldn’t check Telegram. Keep Budget Terminal open on your computer and try again.</p>
         <button type="button" disabled={telegram.isFetching} onClick={() => void telegram.refetch()}>
           {telegram.isFetching ? 'Checking…' : 'Try again'}
         </button>
-      </> : <p>On your computer, go to <strong>Agents → Telegram</strong> and enable <strong>Receive research questions from Telegram</strong>.</p>}
+      </> : <>
+        <p>Connect a Telegram bot to chat with the research agent from this phone. Budget Terminal must stay open on your computer.</p>
+        {settings}
+      </>}
   </section>
 }

@@ -3,6 +3,7 @@ import { createApi, type Subscribe } from '@shared/createApi'
 import { CHANNELS, type DesktopApi } from '@shared/contract'
 import { articleFilename } from '@shared/articles'
 import { ok } from '@shared/envelope'
+import type { MobileTelegram, MobileTelegramCommand } from '@shared/telegram'
 
 export const isMobileTerminal = () => document.documentElement.hasAttribute('data-terminal-mobile')
 
@@ -83,8 +84,9 @@ async function request(channel: string, args: unknown[]) {
   }
 }
 
-export async function mobileTelegramProfile(): Promise<string> {
-  return (await request('mobile:telegram', [])).json()
+/** Read Telegram setup, or run one setup command on the computer and read the result. */
+export async function mobileTelegram(command?: MobileTelegramCommand): Promise<MobileTelegram> {
+  return (await request('mobile:telegram', command ? [command] : [])).json()
 }
 
 export async function downloadMobileBackup() {

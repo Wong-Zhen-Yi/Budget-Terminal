@@ -4,12 +4,22 @@ import { agentQuickPrompts } from '../electron/shared/agentPrompts.js'
 import { agentFailureReason } from '../electron/shared/agentRuns.js'
 import type { ScreenshotPayload } from '../electron/shared/screenshot.js'
 import { ok } from '../electron/shared/envelope.js'
-import { formatTelegramText } from '../electron/shared/telegram.js'
+import { formatTelegramText, mobileTelegramCommandSchema } from '../electron/shared/telegram.js'
 
 const formattedReply = '## Market update\n\n**Revenue** grew 12.5% — *profit* reached $1,234.\n* Watch #AAPL\n\n\nSource: https://example.com/report#results 😀'
 const plainReply = 'Market update\n\nRevenue grew 12.5%, profit reached $1,234.\nWatch AAPL\n\nSource: https://example.com/report#results 😀'
 assert.equal(formatTelegramText(formattedReply), plainReply)
 assert.equal(formatTelegramText(plainReply), plainReply, 'Formatting is stable across repeated delivery preparation')
+
+// The phone may set up Telegram but never read or delete the computer's Telegram chat history.
+const phoneSetup = { type: 'telegramConfigure', token: '123456:' + 'synthetic_'.repeat(3), chatId: '42', enabled: true, receive: true }
+assert.ok(mobileTelegramCommandSchema.safeParse(phoneSetup).success)
+assert.ok(mobileTelegramCommandSchema.safeParse({ ...phoneSetup, token: undefined }).success, 'Phone setup can keep the saved token')
+for (const type of ['telegramCheck', 'telegramTest', 'telegramDisconnect']) assert.ok(mobileTelegramCommandSchema.safeParse({ type }).success)
+for (const rejected of [{ type: 'telegramViewChat', id: null }, { type: 'telegramDeleteChat', id: 'chat' }, { type: 'send', text: 'hi' }, { ...phoneSetup, offset: 5 }, { ...phoneSetup, token: 'x'.repeat(201) }]) {
+  assert.equal(mobileTelegramCommandSchema.safeParse(rejected).success, false, `Phone must not send ${JSON.stringify(rejected).slice(0, 60)}`)
+}
+console.log('PASS: phone Telegram setup accepts configure/check/test/disconnect only')
 
 // Synthetic credentials and an in-memory store: never contact Telegram or touch real profiles.
 const token = '123456:' + 'synthetic_'.repeat(4)
@@ -188,6 +198,39 @@ assert.match(failureMessages[1], /Could not confirm a new chat/)
 assert.match(failureMessages[2], /command could not complete/)
 assert(!failureMessages.join('').includes(token))
 await failedCommands.close()
+
+// A new bot saved before the user's first /start: Telegram rejects the chat and its menu until that message.
+{
+  let started = false
+  let menuCalls = 0
+  let polls = 0
+  const chatNotFound = () => new Response(JSON.stringify({ ok: false, error_code: 400, description: 'Bad Request: chat not found' }))
+  const newBot = new TelegramService({
+    load: async () => ({ token, chatId: '123', enabled: true, receive: true, offset: 0 }),
+    save: async () => {},
+    reset: async () => {},
+    reply: async () => 'unused',
+    fetch: (async (url, init) => {
+      const method = String(url).split('/').pop()
+      if (method === 'getChat') return started ? new Response(JSON.stringify({ ok: true, result: { id: 123, type: 'private' } })) : chatNotFound()
+      if (method === 'setMyCommands') { menuCalls++; return started ? new Response(JSON.stringify({ ok: true, result: true })) : chatNotFound() }
+      if (method === 'getUpdates') {
+        if (polls++ === 1) { started = true; return new Response(JSON.stringify({ ok: true, result: [update(1, 123, 'private', Date.now() / 1000, '/start')] })) }
+        if (polls > 2) await new Promise<void>((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(new Error('cancelled')), { once: true }))
+        return new Response(JSON.stringify({ ok: true, result: [] }))
+      }
+      return new Response(JSON.stringify({ ok: true, result: { username: 'fixture_bot', message_id: 1 } }))
+    }) as typeof fetch,
+  })
+  await newBot.initialize()
+  assert.equal(menuCalls, 1)
+  assert.match(newBot.snapshot().error, /private chat is unavailable/, 'Before /start, the chat error explains what to do')
+  for (let i = 0; i < 100 && (menuCalls < 2 || newBot.snapshot().error); i++) await new Promise(resolve => setTimeout(resolve, 5))
+  assert.equal(menuCalls, 2, 'The first authorized message retries the command menu')
+  assert.equal(newBot.snapshot().error, '', 'Menu and chat warnings clear once /start reaches the bot')
+  await newBot.close()
+}
+console.log('PASS: a bot saved before /start publishes its command menu on the first authorized message')
 
 for (const confirmDelivery of [true, false]) {
   const replies: string[] = []

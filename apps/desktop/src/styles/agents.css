@@ -323,5 +323,10 @@
 .agents-telegram { min-width: 0; }
 .agents-telegram form { display: flex; flex-direction: column; gap: 10px; max-width: 760px; padding: 12px 0; }
 .agents-telegram p { margin: 0; font-size: 12px; line-height: 1.5; }
+.agents-telegram-steps { display: grid; gap: 6px; margin: 0; padding-left: 20px; list-style: decimal; font-size: 12px; line-height: 1.5; }
+.agents-telegram-hint { display: block; color: var(--color-text-muted); font-size: 11px; }
+.agents-telegram-steps b { color: var(--color-text); font-weight: 600; }
+.agents-telegram :is(.agents-telegram-steps, p) a { color: var(--color-accent-hover); text-decoration: underline; }
+.agents-telegram code { padding: 0 3px; border-radius: 3px; background: var(--color-surface-raised); color: var(--color-text); font-size: 11px; }
 .agents-telegram label { display: flex; align-items: center; gap: 10px; font-size: 12px; }
 .agents-telegram input:not([type=checkbox]) { flex: 1; min-width: 0; padding: 6px; }

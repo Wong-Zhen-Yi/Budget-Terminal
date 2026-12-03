@@ -188,7 +188,7 @@
 .mobile-agent-chat svg { flex: none; width: 20px; height: 20px; }
 .mobile-agent-chat header svg { color: var(--color-accent-hover); }
 .mobile-agent-chat strong { color: var(--color-text); }
-.mobile-agent-chat :is(a, button) {
+.mobile-agent-chat > a, .mobile-agent-chat button {
   display: flex;
   min-height: 44px;
   align-items: center;
@@ -201,9 +201,33 @@
   color: var(--color-text);
   font-weight: 600;
 }
-.mobile-agent-chat :is(a, button):hover { background: var(--color-accent); }
+.mobile-agent-chat > a:hover, .mobile-agent-chat button:hover { background: var(--color-accent); }
 .mobile-agent-chat :is(a, button):focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 2px; }
 .mobile-agent-chat button:disabled { opacity: .55; }
+.mobile-agent-chat .mobile-agent-secondary { border-color: var(--color-border-strong); background: var(--color-surface-raised); }
+.mobile-agent-chat .mobile-agent-secondary:hover { background: var(--color-surface-hover); }
+.mobile-agent-chat [role='alert'] { color: var(--color-down); }
+/* Telegram setup reuses the desktop form; stack it for touch. */
+.mobile-agent-chat .agents-telegram form { display: grid; gap: 12px; }
+.mobile-agent-chat .agents-telegram p { margin: 0; font-size: 13px; }
+.mobile-agent-chat .agents-telegram-steps { gap: 10px; font-size: 13px; }
+.mobile-agent-chat .agents-telegram-steps a { padding: 4px 0; }
+.mobile-agent-chat .agents-telegram label { display: grid; gap: 6px; color: var(--color-text); font-size: 13px; }
+.mobile-agent-chat .agents-telegram label:has(> input[type='checkbox']) { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.mobile-agent-chat .agents-telegram input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--color-accent); }
+.mobile-agent-chat .agents-telegram input:not([type='checkbox']) {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 16px;
+}
+.mobile-agent-chat .agents-telegram input:focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 1px; }
+.mobile-agent-chat .agents-actions { display: grid; gap: 8px; }
+.mobile-agent-chat .agents-actions button:not(:first-child) { border-color: var(--color-border-strong); background: var(--color-surface-raised); }
 
 /* Wide data can pan inside its page. Keep the navigation and active controls on-screen. */
 @media (max-width: 900px) {

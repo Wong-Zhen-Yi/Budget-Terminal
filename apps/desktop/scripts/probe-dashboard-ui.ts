@@ -241,13 +241,18 @@ const bundle = await build({
         root.render(null); await settle()
         document.documentElement.setAttribute('data-terminal-mobile', '')
         useDashboard.setState({portfolioId: 'book'})
-        client.setQueryData(mobileTelegramKey, 'fixture_bot')
+        const off = {configured: false, enabled: false, receive: false, connected: false, bot: '', chatId: '', error: ''}
+        const ready = {bot: 'fixture_bot', telegram: {configured: true, enabled: true, receive: true, connected: true, bot: 'fixture_bot', chatId: '42', error: ''}, error: ''}
+        client.setQueryData(mobileTelegramKey, ready)
         const originalFetch = window.fetch
         let telegramReads = 0
-        window.fetch = async (url, ...args) => {
-          if (url !== '/api/call/mobile:telegram') return originalFetch(url, ...args)
+        const commands = []
+        window.fetch = async (url, init, ...args) => {
+          if (url !== '/api/call/mobile:telegram') return originalFetch(url, init, ...args)
+          const [command] = JSON.parse(init?.body ?? '[]')
+          if (command) { commands.push(command); return Response.json(ready) }
           telegramReads++
-          return telegramReads === 1 ? new Response('{}', {status: 503}) : Response.json('fixture_bot')
+          return telegramReads === 1 ? new Response('{}', {status: 503}) : Response.json(ready)
         }
         const noop = () => {}
         try {
@@ -257,8 +262,23 @@ const bundle = await build({
           await settle()
           const chat = document.querySelector('.mobile-agent-chat')
           check(chat.querySelector('a') && telegramReads === 0, 'Warm Telegram profile must avoid a mobile first-visit read')
-          client.setQueryData(mobileTelegramKey, ''); await settle()
-          check(!chat.querySelector('a') && chat.textContent.includes('Receive research questions from Telegram'), 'Unconfigured chat must show the desktop setup instructions')
+          client.setQueryData(mobileTelegramKey, {bot: '', telegram: off, error: ''}); await settle()
+          const form = chat.querySelector('.agents-telegram form')
+          check(!chat.querySelector(':scope > a') && form, 'Unconfigured chat must offer Telegram setup on the phone')
+          const [token, chatId] = form.querySelectorAll('input:not([type=checkbox])')
+          check(form.querySelector('a[href="https://t.me/userinfobot"]') && chatId.placeholder.includes('@userinfobot'), 'Setup must explain where to find the numeric user ID')
+          const [, receive] = form.querySelectorAll('input[type=checkbox]')
+          check(receive.checked, 'Phone setup must receive research questions by default')
+          const type = (input, value) => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+            input.dispatchEvent(new Event('input', {bubbles: true}))
+          }
+          type(token, '123456:fixture-token-abcdefghijklmnop'); type(chatId, '42'); await settle()
+          form.requestSubmit(); await settle(); await settle()
+          check(commands.length === 1 && commands[0].type === 'telegramConfigure' && commands[0].chatId === '42' && commands[0].receive === true, 'Phone setup must send one configure command to the computer')
+          check(chat.querySelector('a')?.href === 'https://t.me/fixture_bot' && !chat.querySelector('.agents-telegram'), 'Successful phone setup must show the Telegram action')
+          // A failed lookup keeps a known bot's action; without one it offers a retry.
+          client.setQueryData(mobileTelegramKey, {bot: '', telegram: off, error: ''}); await settle()
           await client.invalidateQueries({queryKey: mobileTelegramKey}); await settle()
           const retry = chat.querySelector('button')
           check(retry?.textContent.trim() === 'Try again', 'Failed Telegram lookup must offer a retry')

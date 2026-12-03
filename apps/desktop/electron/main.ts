@@ -286,8 +286,8 @@ function launchConnectedMobile(parent: BrowserWindow, viewport: MobileViewportId
     }
     mobileWindow?.window.destroy()
     try {
-      const [{ createMobileRoutes }, { telegramProfile }] = await Promise.all([import('./services/mobileRoutes.js'), import('./services/agentsHost.js')])
-      const connection = await startLocalMobileAccess(createMobileRoutes(telegramProfile))
+      const [{ createMobileRoutes }, { mobileTelegram }] = await Promise.all([import('./services/mobileRoutes.js'), import('./services/agentsHost.js')])
+      const connection = await startLocalMobileAccess(createMobileRoutes(mobileTelegram))
       try {
         if (parent.isDestroyed() || finishingQuit) throw new Error('Budget Terminal is closing.')
         const window = await openMobileWindow(connection.origin, connection.token, viewport, parent)
@@ -405,7 +405,11 @@ if (ownsInstance) app.whenReady().then(async () => {
     if (mobilePreview) {
       stage = 'mobile-preview'
       const { createMobileRoutes } = await import('./services/mobileRoutes.js')
-      const { origin, token } = await startLocalMobileAccess(createMobileRoutes(async () => ''))
+      // The phone preview never connects a real bot; setup commands explain where to connect one.
+      const { origin, token } = await startLocalMobileAccess(createMobileRoutes(async command => ({
+        bot: '', error: command ? 'Telegram setup is unavailable in the phone preview. Use Mobile Access with the running app.' : '',
+        telegram: { configured: false, enabled: false, receive: false, connected: false, bot: '', chatId: '', error: '' },
+      })))
       mainWindow = await openMobileWindow(origin, token)
       mainWindow.once('closed', () => { mainWindow = null })
       return

@@ -66,6 +66,7 @@ export class TelegramService {
   private sending = false
   private photosSent = 0
   private deliveryError = ''
+  private menuError = ''
   private picker: Picker | null = null
   constructor(private options: Options) {}
   snapshot() { return { ...this.state } }
@@ -125,7 +126,7 @@ export class TelegramService {
   private async start() {
     const config = this.config!
     this.controller = new AbortController()
-    this.deliveryError = ''
+    this.deliveryError = ''; this.menuError = ''
     this.state = { configured: true, enabled: config.enabled, receive: config.receive, connected: false, chatId: config.chatId, bot: '', error: '' }
     if (!config.enabled) return
     try {
@@ -133,21 +134,33 @@ export class TelegramService {
       this.state.bot = me.username; this.state.connected = true
       await this.checkChat()
       if (config.receive) {
-        // Only publish the menu in the authorized private chat.
-        try { await this.api('setMyCommands', { commands: telegramCommands, scope: { type: 'chat', chat_id: config.chatId } }) }
-        catch { this.state.error = 'Telegram command menu could not be updated. Typed commands still work.' }
+        await this.publishMenu()
         this.loop = this.poll(this.controller.signal)
       }
     } catch (error) { this.state.error = (error as Error).message }
+  }
+  /**
+   * Publish the command menu in the authorized private chat only. Telegram rejects a
+   * chat-scoped menu until the user has sent /start to this bot, so a new bot saved
+   * before that first message retries on the next authorized message.
+   */
+  private async publishMenu(signal?: AbortSignal) {
+    try {
+      await this.api('setMyCommands', { commands: telegramCommands, scope: { type: 'chat', chat_id: this.config!.chatId } }, signal)
+      this.menuError = ''
+    } catch {
+      this.menuError = 'Telegram command menu is not set yet. Send /start to your bot to show /new, /model, /prompts, /mobile and /restart. Typed commands already work.'
+    }
+    this.state.error = this.deliveryError || this.menuError
   }
   async checkChat() {
     if (!this.config?.enabled) throw new TelegramError('Telegram messaging is disabled. Enable it in Agents first.')
     try {
       const chat = await this.api<{ id: number; type: string }>('getChat', { chat_id: this.config.chatId })
       if (chat.type !== 'private' || String(chat.id) !== this.config.chatId) throw new TelegramError('Telegram requires your personal private chat ID. Check the configured user ID.')
-      this.deliveryError = ''; this.state.error = ''
+      this.deliveryError = ''; this.state.error = this.menuError
     } catch (error) {
-      this.deliveryError = (error as Error).message; this.state.error = this.deliveryError
+      this.deliveryError = (error as Error).message; this.state.error = this.deliveryError || this.menuError
       // Keep polling available: /start can make a previously unknown private chat accessible.
     }
   }
@@ -171,11 +184,11 @@ export class TelegramService {
         messageId = result.message_id
         sent++
       }
-      this.deliveryError = ''; this.state.error = ''
+      this.deliveryError = ''; this.state.error = this.menuError
       return { sent: true, parts: sent, messageId }
     } catch (error) {
       this.deliveryError = `${(error as Error).message} ${sent} parts confirmed sent.`
-      this.state.error = this.deliveryError
+      this.state.error = this.deliveryError || this.menuError
       throw new TelegramError(this.state.error)
     } finally { this.sending = false }
   }
@@ -211,12 +224,12 @@ export class TelegramService {
         sent++
         this.photosSent++
       }
-      this.deliveryError = ''; this.state.error = ''
+      this.deliveryError = ''; this.state.error = this.menuError
       return { sent: true, photos: sent, incomplete: result.errors.length > 0 }
     } catch (error) {
       // Capture/provider errors can contain private content. Only expose safe delivery errors.
       this.deliveryError = `${error instanceof TelegramError ? error.message : 'Screenshot capture failed. Check screenshot permissions and the desktop window in Budget Terminal Settings.'} ${sent} photos confirmed sent. Do not resend automatically.`
-      this.state.error = this.deliveryError
+      this.state.error = this.deliveryError || this.menuError
       throw new TelegramError(this.deliveryError)
     } finally { this.sending = false }
   }
@@ -309,7 +322,7 @@ export class TelegramService {
       try {
         const config = this.config!
         const updates = await this.api<Update[]>('getUpdates', { offset: config.offset, timeout: 25, limit: 10, allowed_updates: ['message', 'callback_query'] }, signal)
-        this.state.connected = true; this.state.error = this.deliveryError; failures = 0
+        this.state.connected = true; this.state.error = this.deliveryError || this.menuError; failures = 0
         for (const update of updates) {
           if (signal.aborted) return
           if (update.update_id < config.offset) continue
@@ -319,6 +332,8 @@ export class TelegramService {
           if (update.callback_query) { await this.selectPicker(update.callback_query, signal); continue }
           const message = update.message
           if (!message || message.chat.type !== 'private' || String(message.chat.id) !== config.chatId || String(message.from?.id) !== config.chatId || message.from?.is_bot) continue
+          // The user's first message makes the private chat known to the bot; finish the menu now.
+          if (this.menuError) await this.publishMenu(signal)
           if (Date.now() / 1000 - message.date > 300) continue
           let text = message.text?.trim()
           if (!text) { await this.send('Text messages are supported. Send your research question as text.', signal); continue }
