@@ -2,11 +2,12 @@
 
 ## Test plan
 
-Inventory: `test_core.py` 22 unit tests; `test_full_e2e.py` 12 end-to-end tests.
+Inventory: `test_core.py` 34 unit tests; `test_full_e2e.py` 12 end-to-end tests.
 
 - `test_core.py` covers argument handling (default requests, JSON objects, invalid
-  JSON and nonobjects), backend configuration failures, result formatting and
-  tool error exit status using synthetic values.
+  JSON, nonobjects, numbers outside the double range and excessive nesting),
+  backend configuration failures, result formatting, tool error exit status,
+  argument files and JSON usage errors using synthetic values.
 - `test_full_e2e.py` runs the installed command from outside the checkout.
   Validate help and the packaged skill, discover the live catalog and one schema,
   and check structured errors with a closed profile and invalid arguments.
@@ -41,6 +42,11 @@ cli_anything/budget_terminal/tests/test_core.py::TestParseArguments::test_invali
 cli_anything/budget_terminal/tests/test_core.py::TestParseArguments::test_non_standard_constants_are_rejected[NaN] PASSED
 cli_anything/budget_terminal/tests/test_core.py::TestParseArguments::test_non_standard_constants_are_rejected[Infinity] PASSED
 cli_anything/budget_terminal/tests/test_core.py::TestParseArguments::test_non_standard_constants_are_rejected[-Infinity] PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestParseArguments::test_numbers_beyond_double_range_are_rejected[1e400] PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestParseArguments::test_numbers_beyond_double_range_are_rejected[-1e400] PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestParseArguments::test_numbers_beyond_double_range_are_rejected[number2] PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestParseArguments::test_large_finite_numbers_are_kept PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestParseArguments::test_excessive_nesting_is_invalid_json PASSED
 cli_anything/budget_terminal/tests/test_core.py::TestBackendConfiguration::test_missing_server_explains_how_to_build_it PASSED
 cli_anything/budget_terminal/tests/test_core.py::TestBackendConfiguration::test_unset_server_is_a_configuration_error PASSED
 cli_anything/budget_terminal/tests/test_core.py::TestBackendConfiguration::test_data_dir_is_forwarded_as_an_absolute_profile_path PASSED
@@ -51,6 +57,13 @@ cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_imag
 cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_transport_failure_is_a_structured_error PASSED
 cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_invalid_arguments_never_reach_the_backend PASSED
 cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_args_and_args_file_are_exclusive PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_usage_errors_are_structured_in_json_mode[args0] PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_usage_errors_are_structured_in_json_mode[args1] PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_usage_errors_are_structured_in_json_mode[args2] PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_usage_errors_are_structured_in_json_mode[args3] PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_usage_errors_stay_plain_text_without_json PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_missing_args_file_is_an_argument_error PASSED
+cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_args_file_dash_reads_stdin PASSED
 cli_anything/budget_terminal/tests/test_core.py::TestResultFormatting::test_unknown_schema_is_reported PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestInstalledCommand::test_help_lists_command_groups PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestInstalledCommand::test_packaged_skill_ships_with_the_install PASSED
@@ -64,10 +77,10 @@ cli_anything/budget_terminal/tests/test_full_e2e.py::TestPortfolioWorkflow::test
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestPortfolioWorkflow::test_writable_profile_saves_an_edit_with_the_current_revision PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestPortfolioWorkflow::test_stale_revision_is_refused_without_overwriting PASSED
 cli_anything/budget_terminal/tests/test_full_e2e.py::TestRepl::test_several_commands_continue_after_a_recoverable_error PASSED
-============================= 34 passed in 16.48s ==============================
+============================= 46 passed in 17.02s ==============================
 ```
 
-**Summary**: 34 passed (22 unit, 12 end-to-end), 100% pass rate, about 16 s.
+**Summary**: 46 passed (34 unit, 12 end-to-end), 100% pass rate, about 17 s.
 
 ## Coverage notes
 

@@ -67,7 +67,11 @@ cli-anything-budget-terminal --json tools call budget_terminal_mutate_portfolio 
   `structuredContent.error.code` (`APP_CLOSED`, `INVALID_ARGUMENTS`,
   `STALE_REVISION`, a permission refusal, and so on) and a `nextStep`.
   CLI errors are `{"error": {"code": ...}}` with `BACKEND_UNAVAILABLE`,
-  `INVALID_ARGUMENTS` or `UNKNOWN_TOOL`.
+  `INVALID_ARGUMENTS` (bad or unreadable argument JSON, including numbers
+  outside the double range) or `UNKNOWN_TOOL`.
+- Exit status 2 means the command line itself was wrong (missing `NAME`, an
+  unknown option or command). With `--json` it prints
+  `{"error": {"code": "INVALID_COMMAND", ...}}` on stdout.
 - Read `tools schema NAME` before calling an unfamiliar tool; the catalog
   is live and changes as the app changes.
 - MCP access is read-only by default. Write permission and approval can only be

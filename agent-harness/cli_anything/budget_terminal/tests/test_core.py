@@ -43,6 +43,23 @@ class TestParseArguments:
         with pytest.raises(ValueError, match="not valid JSON"):
             parse_arguments("budget_terminal_portfolio", f'{{"request": {{"n": {constant}}}}}')
 
+    @pytest.mark.parametrize("number", ["1e400", "-1e400", "1" + "0" * 400])
+    def test_numbers_beyond_double_range_are_rejected(self, number):
+        # MCP would send these as null or JavaScript would read them as Infinity.
+        with pytest.raises(ValueError, match="Invalid argument JSON: .*out of range"):
+            parse_arguments("budget_terminal_portfolio", f'{{"request": {{"n": {number}}}}}')
+
+    def test_large_finite_numbers_are_kept(self):
+        raw = '{"request": {"a": 1.5e308, "b": 9007199254740993}}'
+        assert parse_arguments("budget_terminal_portfolio", raw) == {
+            "request": {"a": 1.5e308, "b": 9007199254740993}
+        }
+
+    def test_excessive_nesting_is_invalid_json(self):
+        raw = '{"request": ' + "[" * 5000 + "0" + "]" * 5000 + "}"
+        with pytest.raises(ValueError, match="Invalid argument JSON: nesting is too deep"):
+            parse_arguments("budget_terminal_portfolio", raw)
+
 
 class TestBackendConfiguration:
     def test_missing_server_explains_how_to_build_it(self, tmp_path):
@@ -130,6 +147,47 @@ class TestResultFormatting:
                                        "--args-file", str(args_file)])
         assert result.exit_code == 1
         assert "Choose --args or --args-file" in result.stdout
+
+    @pytest.mark.parametrize("args", [
+        ["--json", "tools", "call"],
+        ["--json", "nonsense"],
+        ["--json", "tools", "call", "x", "--bogus"],
+        ["--timeout", "0", "--json", "connection", "status"],
+    ])
+    def test_usage_errors_are_structured_in_json_mode(self, args):
+        backend = FakeBackend({})
+        result = run(backend, args)
+        assert result.exit_code == 2
+        assert json.loads(result.stdout)["error"]["code"] == "INVALID_COMMAND"
+        assert backend.calls == []
+
+    def test_usage_errors_stay_plain_text_without_json(self):
+        result = run(FakeBackend({}), ["tools", "call"])
+        assert result.exit_code == 2
+        assert result.stdout == ""
+        assert "Missing argument" in result.stderr
+
+    def test_missing_args_file_is_an_argument_error(self, tmp_path):
+        backend = FakeBackend({})
+        result = run(backend, ["--json", "tools", "call", "x", "--args-file",
+                               str(tmp_path / "missing.json")])
+        assert result.exit_code == 1
+        assert json.loads(result.stdout)["error"]["code"] == "INVALID_ARGUMENTS"
+        assert backend.calls == []
+
+    def test_args_file_dash_reads_stdin(self):
+        backend = FakeBackend({"isError": False, "content": []})
+        import cli_anything.budget_terminal.budget_terminal_cli as module
+
+        original = module.Backend
+        module.Backend = lambda *_: backend
+        try:
+            result = CliRunner().invoke(cli, ["--server", "unused.mjs", "--json", "tools", "call",
+                                              "x", "--args-file", "-"], input='{"request": {"n": 2}}')
+        finally:
+            module.Backend = original
+        assert result.exit_code == 0, result.output
+        assert backend.calls == [("x", {"request": {"n": 2}})]
 
     def test_unknown_schema_is_reported(self):
         result = run(FakeBackend({"tools": [{"name": "a"}]}), ["--json", "tools", "schema", "b"])
