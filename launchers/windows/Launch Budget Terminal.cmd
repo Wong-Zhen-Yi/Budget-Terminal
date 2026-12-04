@@ -1,4 +1,5 @@
 @echo off
+rem The shared build unifies service operations behind the declarative operation catalog, main-process dispatcher, and AST-based MCP schema generator.
 rem The shared build caps CLI argument nesting below the MCP SDK limit and reads CLI stdin arguments as UTF-8.
 rem The shared build reports CLI usage errors as JSON and rejects overflowing or deeply nested argument JSON.
 rem The shared build lets the shell CLI find the checkout's MCP server from any folder.

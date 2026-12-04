@@ -1,4 +1,5 @@
 import { CHANNELS } from '@shared/contract'
+import { FORCE_RELOAD_OPERATIONS, OPERATION_CHANNELS, PROGRESSIVE_OPERATIONS } from '@shared/operationCatalog'
 import { currentPageQuery, currentPageForced, setPagePreview } from './pageProgress'
 import { serviceReadKey } from '@shared/serviceReadKey'
 import type { DesktopApi, MarketCapTier } from '@shared/contract'
@@ -11,20 +12,6 @@ declare global {
 
 /** Bootstrap installs either the Electron preload or the authenticated browser bridge. */
 if (!window.api) throw new Error('Budget Terminal service API is unavailable.')
-const progressiveMethods = new Set(['sofi', 'hood', 'hims', 'mu', 'googl', 'nvda', 'amzn', 'avgo', 'vst', 'semiconductors', 'homebuilders', 'bitcoin', 'bmnr', 'projections', 'preMarket', 'gold', 'oil', 'crypto', 'globalMarkets', 'money', 'forexQuotes', 'targets', 'quotes', 'fundamentals', 'priceScreen', 'marketCap', 'tradingVolumes', 'stocks', 'economic'])
-
-const reloadReadMethods = new Set([
-  'defeatbetaTerminal', 'chart', 'options', 'quotes', 'targets', 'news',
-  'fundamentals', 'returns', 'optionQuotes', 'cardsPerformance', 'fx', 'globalMarkets',
-  'polymarket', 'preMarket', 'upDown', 'calendarMonth', 'politicsPage', 'earningsCalendar', 'money',
-  'economic', 'ipoUpcoming', 'ipoCompleted', 'institutionActivity', 'institutionTickerActivity', 'stocks', 'fundamentalsPage',
-  'oil', 'newsPage', 'forexQuotes', 'forexHistory', 'forexNews', 'crypto',
-  'etfAum', 'etfHoldings', 'anthropic', 'googl', 'nvda', 'amzn', 'mu', 'avgo', 'semiconductors', 'homebuilders',
-  'vst', 'sofi', 'hims', 'hood', 'bmnr', 'gold',
-  'youtube', 'heatmap', 'tradingVolumes', 'chartsHistory', 'valuation',
-  'projections', 'optionsExpirations', 'optionsChain', 'bitcoin', 'eth', 'memoryPrices', 'sp500', 'sp500Breadth',
-  'marketCap', 'marketCapSales', 'priceScreen', 'discovery',
-])
 
 export const api: DesktopApi = new Proxy({} as DesktopApi, {
   get(_target, property: keyof DesktopApi) {
@@ -34,13 +21,14 @@ export const api: DesktopApi = new Proxy({} as DesktopApi, {
     if (typeof method !== 'function') return method
     return (...args: unknown[]) => {
       const query = currentPageQuery()
-      const channel = CHANNELS[property as keyof typeof CHANNELS]
+      const channel = OPERATION_CHANNELS[property as keyof typeof OPERATION_CHANNELS]
+        ?? CHANNELS[property as keyof typeof CHANNELS]
       // Only scoped data reads carry force; background page checks retain service TTLs.
-      if (query && currentPageForced() && reloadReadMethods.has(property) && args[0] && typeof args[0] === 'object') {
+      if (query && currentPageForced() && FORCE_RELOAD_OPERATIONS.has(property) && args[0] && typeof args[0] === 'object') {
         args[0] = { ...args[0], force: true, background: false }
       }
       const result = Reflect.apply(method, target, args)
-      if (!query || !progressiveMethods.has(property) || !channel || !result?.then || property === 'pageProgress' || typeof target.pageProgress !== 'function') return result
+      if (!query || !PROGRESSIVE_OPERATIONS.has(property) || !channel || !result?.then || property === 'pageProgress' || typeof target.pageProgress !== 'function') return result
       const requestKey = serviceReadKey(channel, args[0])
       let stopped = false
       let timer: ReturnType<typeof setTimeout> | undefined

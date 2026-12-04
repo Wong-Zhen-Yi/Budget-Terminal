@@ -1,26 +1,24 @@
-import { registerServiceHandlers } from '../ipc/serviceHandlers.js'
-import { CHANNELS } from '../shared/contract.js'
 import { operations, type Operation } from '../../mcp/operations.js'
+import { featureOperations } from '../../mcp/features.js'
+import { SERVICE_OPERATIONS, type ServiceOperationName } from '../shared/operationCatalog.js'
 import { failed } from '../shared/envelope.js'
-import type { ScreenshotPayload, ScreenshotRequest } from '../shared/screenshot.js'
 import type { Envelope } from '../shared/contract.js'
+import type { ScreenshotPayload, ScreenshotRequest } from '../shared/screenshot.js'
+import { getSharedDispatcher, type MainDispatcher } from '../services/dispatcher.js'
 
-// Local diagnostics, cache maintenance are desktop-only.
-const desktopOnlyChannels = [CHANNELS.marketApiKeys, CHANNELS.marketApiKeysMutate, CHANNELS.appMetrics, CHANNELS.startupPriority, CHANNELS.cacheStatus, CHANNELS.configureCache, CHANNELS.pageProgress, CHANNELS.heatmapProgress]
+const defaultScreenshot = async (): Promise<Envelope<ScreenshotPayload>> =>
+  failed({ screenshots: [] }, 'Screenshot capture requires an Electron window.', 'Electron page capture')
 
-export function createServiceRoutes(screenshot: (request: ScreenshotRequest) => Promise<Envelope<ScreenshotPayload>> = async () =>
-  failed({ screenshots: [] }, 'Screenshot capture requires an Electron window.', 'Electron page capture'),
+/** Thin MCP adapter over the shared main-process dispatcher and declarative operation catalog. */
+export function createServiceRoutes(
+  screenshot: (request: ScreenshotRequest) => Promise<Envelope<ScreenshotPayload>> = defaultScreenshot,
+  dispatcher: MainDispatcher = getSharedDispatcher(),
 ): Map<Operation, (request: unknown) => unknown> {
-  const registered = new Map<string, (request: unknown) => unknown>()
-  registerServiceHandlers(<Request>(channel: string, run: (request: Request) => unknown) => {
-    registered.set(channel, (request) => run(request as Request))
-  })
-  for (const channel of desktopOnlyChannels) {
-    if (!registered.delete(channel)) throw new Error(`Missing desktop-only service route: ${channel}`)
-  }
+  const services = dispatcher.createServiceMap((_operation, spec) => spec.transports.mcp)
   const routes = new Map<Operation, (request: unknown) => unknown>()
+
   for (const operation of Object.keys(operations) as Operation[]) {
-    if (operation === 'companyOverview' || operation === 'portfolioBriefing' || operation === 'operationStatus') {
+    if (featureOperations.has(operation)) {
       routes.set(operation, () => { throw new Error('MCP feature requires the shared dispatcher.') })
       continue
     }
@@ -28,18 +26,15 @@ export function createServiceRoutes(screenshot: (request: ScreenshotRequest) => 
       routes.set(operation, (request) => screenshot(request as ScreenshotRequest))
       continue
     }
-    const key = operation === 'mutatePortfolio' ? 'portfolioMutate'
-      : operation === 'mutateArticles' ? 'articlesMutate'
-      : operation === 'mutateCards' ? 'cardsMutate'
-      : operation === 'mutatePersonalFinance' ? 'personalFinanceMutate'
-      : operation === 'mutateSettings' ? 'settingsMutate' : operation
-    const run = registered.get(CHANNELS[key])
+    const run = services.get(operation as ServiceOperationName)
     if (!run) throw new Error(`Missing MCP service route: ${operation}`)
     routes.set(operation, run)
-    registered.delete(CHANNELS[key])
+    services.delete(operation as ServiceOperationName)
   }
-  if (registered.size) {
-    throw new Error(`Service registry and MCP allowlist differ. Unclassified channels: ${[...registered.keys()].join(', ')}. Classify new services as MCP tools or desktop-only routes in electron/mcp/routes.ts.`)
+
+  if (services.size) {
+    const unclassified = [...services.keys()].map(name => `${name} (${SERVICE_OPERATIONS[name].channel})`).join(', ')
+    throw new Error(`Operation catalog and MCP allowlist differ. Unclassified MCP operations: ${unclassified}.`)
   }
   return routes
 }

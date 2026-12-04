@@ -19,12 +19,16 @@ process.env.LOCALAPPDATA = join(scratch, 'local')
 process.env.BUDGET_TERMINAL_DATA_DIR = join(scratch, 'roaming', 'BudgetTerminalElectron')
 delete process.env.ELECTRON_RUN_AS_NODE
 const { yahooProvider: provider } = await import('../electron/services/provider.js')
+const { getSharedDispatcher } = await import('../electron/services/dispatcher.js')
+const dispatch = getSharedDispatcher()
 const { getBitcoin } = await import('../electron/services/bitcoin.js')
 const { getEth } = await import('../electron/services/eth.js')
 const { createMemoryService, memoryFetchers } = await import('../electron/services/memory.js')
 const { getForexQuotes, getForexHistory, getForexNews } = await import('../electron/services/forex.js')
 const { cache } = await import('../electron/services/cache.js')
 const { yahoo, paced } = await import('../electron/services/yahoo/client.js')
+import type { HomebuildersPayload } from '../electron/shared/homebuilders.js'
+import type { SemiconductorsPayload } from '../electron/shared/semiconductors.js'
 const only = process.argv.find(value => value.startsWith('--only='))?.slice(7).split(',')
 const focusPages = focusTopicPages(TABS).map(page => page.id)
 const focus = process.argv.includes('--focus')
@@ -61,11 +65,11 @@ const tasks: Task[] = [
   { name: 'heatmap', pages: ['heatmap'], run: () => provider.heatmap({ etf: 'SPY' }) },
   { name: 'upDown', pages: ['up-down'], run: () => provider.upDown({ source: 'custom', symbols: ['AAPL', 'MSFT'], interval: '1d' }) },
   { name: 'upDownTargets', pages: ['up-down'], run: () => provider.upDownTargets({ tickers: ['AAPL', 'MSFT'] }) },
-  { name: 'sp500Market', pages: ['sp500'], run: () => provider.sp500({ part: 'market' }) },
-  { name: 'sp500Constituents', pages: ['sp500'], run: () => provider.sp500({ part: 'constituents' }) },
-  { name: 'sp500Valuation', pages: ['sp500'], run: () => provider.sp500({ part: 'valuation' }) },
-  { name: 'sp500History', pages: ['sp500'], run: () => provider.sp500({ part: 'history' }) },
-  { name: 'sp500Holdings', pages: ['sp500'], run: () => provider.sp500({ part: 'holdings' }) },
+  { name: 'sp500Market', pages: ['sp500'], run: () => dispatch.invoke('sp500', { part: 'market' }) as Promise<Envelope<unknown>> },
+  { name: 'sp500Constituents', pages: ['sp500'], run: () => dispatch.invoke('sp500', { part: 'constituents' }) as Promise<Envelope<unknown>> },
+  { name: 'sp500Valuation', pages: ['sp500'], run: () => dispatch.invoke('sp500', { part: 'valuation' }) as Promise<Envelope<unknown>> },
+  { name: 'sp500History', pages: ['sp500'], run: () => dispatch.invoke('sp500', { part: 'history' }) as Promise<Envelope<unknown>> },
+  { name: 'sp500Holdings', pages: ['sp500'], run: () => dispatch.invoke('sp500', { part: 'holdings' }) as Promise<Envelope<unknown>> },
   { name: 'forexQuotes', pages: ['forex'], run: () => getForexQuotes({}) },
   { name: 'forexHistory', pages: ['forex'], run: () => getForexHistory({ pair: 'EUR/USD', range: '1M' }) },
   { name: 'forexNews', pages: ['forex'], run: () => getForexNews({ pair: 'EUR/USD' }) },
@@ -87,8 +91,8 @@ const tasks: Task[] = [
     const { economicEvents } = (result as Awaited<ReturnType<typeof provider.calendarMonth>>).data
     assert.ok(upcomingMacroReleases(economicEvents, usToday).length, 'Upcoming US economic releases unavailable')
   } },
-  { name: 'homebuilders', pages: ['homebuilders'], run: () => provider.homebuilders({}), check: result => {
-    const data = result.data as Awaited<ReturnType<typeof provider.homebuilders>>['data']
+  { name: 'homebuilders', pages: ['homebuilders'], run: () => dispatch.invoke('homebuilders', {}) as Promise<Envelope<unknown>>, check: result => {
+    const data = result.data as HomebuildersPayload
     for (const symbol of ['ITB', 'XHB']) {
       const market = data.rows.find(row => row.company.symbol === symbol)?.market
       assert.ok(market?.price && market.price > 0 && market.changeBasis !== '24h', `${symbol}: market quote unavailable`)
@@ -124,8 +128,8 @@ const tasks: Task[] = [
     assert.equal(data.symbol, 'PLTR')
     assert.ok(pltrHistory(data).some(quarter => quarter.revenue !== null && quarter.revenue > 0), 'PLTR fiscal history unavailable')
   } },
-  { name: 'semiconductors', pages: ['semiconductors'], run: () => provider.semiconductors({ force: true }), check: result => {
-    const data = result.data as Awaited<ReturnType<typeof provider.semiconductors>>['data']
+  { name: 'semiconductors', pages: ['semiconductors'], run: () => dispatch.invoke('semiconductors', { force: true }) as Promise<Envelope<unknown>>, check: result => {
+    const data = result.data as SemiconductorsPayload
     assert.ok(data.rows.length, 'Semiconductor catalog unavailable')
     for (const row of data.rows) {
       assert.ok(row.market?.price && row.market.price > 0 && row.market.history.length, `${row.company.symbol}: price/history unavailable`)
@@ -151,7 +155,7 @@ const tasks: Task[] = [
   { name: 'etfArbitrage', pages: ['etf'], run: () => provider.etfArbitrage({ ticker: 'SPY' }) },
   { name: 'etfAum', pages: ['etf'], run: () => provider.etfAum({}) },
   ...(['anthropic', 'bmnr', 'sofi', 'mu', 'googl', 'nvda', 'amzn', 'avgo', 'vst', 'hood', 'hims', 'money'] as const)
-    .map(name => ({ name, pages: [name], run: () => provider[name]({}) })),
+    .map(name => ({ name, pages: [name], run: () => dispatch.invoke(name, {}) as Promise<Envelope<unknown>> })),
   { name: 'discovery', pages: ['stock-discovery'], run: () => provider.discovery({ symbol: 'AAPL' }) },
   { name: 'signals', pages: ['signals'], run: () => provider.signals({}) },
   { name: 'quantPair', pages: ['quant'], run: () => provider.quantPair({ left: 'AAPL', right: 'MSFT' }) },

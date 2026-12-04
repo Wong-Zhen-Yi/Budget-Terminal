@@ -1,183 +1,48 @@
-import type { AppUpdateStatus, DesktopApi, EquityMarketUpdate, SavedDataChanged } from './contract.js'
+import type { DesktopApi } from './contract.js'
 import { CHANNELS } from './contract.js'
-import type { ScreenshotCommand } from './screenshot.js'
-import type { YouTubePlayerAction } from './youtubePlayer.js'
+import { EVENT_SUBSCRIPTIONS, SERVICE_OPERATIONS, SHELL_INVOKE_CHANNELS } from './operationCatalog.js'
 
 export type Invoke = <T>(channel: string, ...args: unknown[]) => Promise<T>
 export type Subscribe = <Payload>(channel: string, listener: (payload?: Payload) => void) => () => void
 
+/**
+ * Build the renderer DesktopApi bridge from the declarative operation catalog and
+ * shell/event tables so preload and the mobile browser client share one exact surface.
+ */
 export function createApi(invoke: Invoke, subscribe: Subscribe, platform: NodeJS.Platform): DesktopApi {
-  return {
-    checkForUpdates: () => invoke(CHANNELS.checkForUpdates),
-    appUpdateStatus: () => invoke(CHANNELS.appUpdateStatus),
-    onAppUpdateChanged: listener => subscribe<AppUpdateStatus>(CHANNELS.appUpdateChanged, payload => {
-      if (payload) listener(payload)
-    }),
-    restartToUpdate: () => invoke(CHANNELS.restartToUpdate),
-    cloudSyncStatus: () => invoke(CHANNELS.cloudSyncStatus),
-    cloudSyncCommand: command => invoke(CHANNELS.cloudSyncCommand, command),
-    mobileAccessStatus: () => invoke(CHANNELS.mobileAccessStatus),
-    configureMobileAccess: enabled => invoke(CHANNELS.configureMobileAccess, enabled),
-    launchMobileWindow: viewport => invoke(CHANNELS.launchMobileWindow, viewport),
-    launchOnStartupStatus: () => invoke(CHANNELS.launchOnStartupStatus),
-    configureLaunchOnStartup: enabled => invoke(CHANNELS.configureLaunchOnStartup, enabled),
-    diagnosticLogs: () => invoke('diagnostics:read'),
-    diagnosticLogAction: action => invoke('diagnostics:action', action),
-    diagnosticsInitial: () => invoke('diagnostics:initial'),
-    onOpenDiagnostics: listener => subscribe('diagnostics:open', listener),
-    reportFirstRender: () => { void invoke('shell:first-render').catch(() => undefined) },
-    reportDiagnostics: (report) => { void invoke('diagnostics:report', report).catch(() => undefined) },
-    setEquityQuoteVisibility: symbols => invoke(CHANNELS.equityQuoteVisibility, symbols),
-    onEquityMarketChanged: listener => subscribe<EquityMarketUpdate>(CHANNELS.equityMarketChanged, payload => {
-      if (payload) listener(payload)
-    }),
-    browserStatus: () => invoke(CHANNELS.browserStatus),
-    browserResearch: (request) => invoke(CHANNELS.browserResearch, request),
-    browserControl: (request) => invoke(CHANNELS.browserControl, request),
-    browserViewport: (viewport) => invoke(CHANNELS.browserViewport, viewport),
-    agentsStatus: () => invoke(CHANNELS.agentsStatus),
-    onLiveStatusChanged: listener => subscribe<import('./liveStatus.js').LiveStatusChanged>(CHANNELS.liveStatusChanged, payload => {
-      if (payload) listener(payload)
-    }),
-    notificationsStatus: () => invoke(CHANNELS.notificationsStatus),
-    notificationsCommand: (command) => invoke(CHANNELS.notificationsCommand, command),
-    onNotificationClicked: (listener) => subscribe(CHANNELS.notificationClicked, listener),
-    agentsCommand: (command) => invoke(CHANNELS.agentsCommand, command),
-    agentsImage: (id) => invoke(CHANNELS.agentsImage, id),
-    mcpStatus: () => invoke(CHANNELS.mcpStatus),
-    configureMcp: (policy) => invoke(CHANNELS.configureMcp, policy),
-    testMcpConnection: () => invoke(CHANNELS.testMcpConnection),
-    cancelMcpCall: (id) => invoke(CHANNELS.cancelMcpCall, id),
-    onScreenshotRequested: (listener) => subscribe<ScreenshotCommand>(CHANNELS.screenshotRequested, (payload) => {
-      if (payload) listener(payload)
-    }),
-    screenshotReady: (result) => invoke(CHANNELS.screenshotReady, result),
-    onSavedDataChanged: (listener) => subscribe<SavedDataChanged>(CHANNELS.savedDataChanged, (payload) => {
-      if (payload) listener(payload)
-    }),
+  const api: Record<string, unknown> = {
     platform,
-    apiUsage: () => invoke(CHANNELS.apiUsage),
-    marketApiKeys: () => invoke(CHANNELS.marketApiKeys),
-    mutateMarketApiKeys: request => invoke(CHANNELS.marketApiKeysMutate, request),
-    appMetrics: () => invoke(CHANNELS.appMetrics),
-    startupPriority: order => invoke(CHANNELS.startupPriority, order),
-    cacheStatus: () => invoke(CHANNELS.cacheStatus),
-    configureCache: settings => invoke(CHANNELS.configureCache, settings),
-    quotes: (request) => invoke(CHANNELS.quotes, request),
-    chart: (request) => invoke(CHANNELS.chart, request),
-    chartsHistory: (request) => invoke(CHANNELS.chartsHistory, request),
-    chartsCompare: (request) => invoke(CHANNELS.chartsCompare, request),
-    chartsRelationship: (request) => invoke(CHANNELS.chartsRelationship, request),
-    options: (request) => invoke(CHANNELS.options, request),
-    targets: (request) => invoke(CHANNELS.targets, request),
-    news: (request) => invoke(CHANNELS.news, request),
-    newsPage: (request) => invoke(CHANNELS.newsPage, request),
-    newsTickerSearch: (request) => invoke(CHANNELS.newsTickerSearch, request),
-    newsArticle: (request) => invoke(CHANNELS.newsArticle, request),
-    newsThumbnail: (request) => invoke(CHANNELS.newsThumbnail, request),
-    portfolio: () => invoke(CHANNELS.portfolio),
-    mutatePortfolio: (mutation) => invoke(CHANNELS.portfolioMutate, mutation),
-    verifyStoredData: (request) => invoke(CHANNELS.verifyStoredData, request),
-    articles: () => invoke(CHANNELS.articles),
-    mutateArticles: (mutation) => invoke(CHANNELS.articlesMutate, mutation),
-    cards: () => invoke(CHANNELS.cards),
-    mutateCards: (mutation) => invoke(CHANNELS.cardsMutate, mutation),
-    cardsPerformance: (request) => invoke(CHANNELS.cardsPerformance, request),
-    personalFinance: () => invoke(CHANNELS.personalFinance),
-    mutatePersonalFinance: (mutation) =>
-      invoke(CHANNELS.personalFinanceMutate, mutation),
-    fx: (request) => invoke(CHANNELS.fx, request),
-    globalMarkets: (request) => invoke(CHANNELS.globalMarkets, request),
-    preMarket: (request) => invoke(CHANNELS.preMarket, request),
-    tradingVolumes: (request) => invoke(CHANNELS.tradingVolumes, request),
-    signals: (request) => invoke(CHANNELS.signals, request),
-    technicalScan: (request) => invoke(CHANNELS.technicalScan, request),
-    marketCapSales: (request) => invoke(CHANNELS.marketCapSales, request),
-    marketCap: (request) => invoke(CHANNELS.marketCap, request),
-    priceScreen: (request) => invoke(CHANNELS.priceScreen, request),
-    calendarMonth: (request) => invoke(CHANNELS.calendarMonth, request),
-    earningsCalendar: (request) => invoke(CHANNELS.earningsCalendar, request),
-    forexQuotes: (request) => invoke(CHANNELS.forexQuotes, request),
-    forexHistory: (request) => invoke(CHANNELS.forexHistory, request),
-    forexNews: (request) => invoke(CHANNELS.forexNews, request),
-    crypto: (request) => invoke(CHANNELS.crypto, request),
-    bitcoin: (request) => invoke(CHANNELS.bitcoin, request),
-    eth: (request) => invoke(CHANNELS.eth, request),
-    bmnr: (request) => invoke(CHANNELS.bmnr, request),
-    sofi: (request) => invoke(CHANNELS.sofi, request),
-    mu: (request) => invoke(CHANNELS.mu, request),
-    googl: (request) => invoke(CHANNELS.googl, request),
-    nvda: (request) => invoke(CHANNELS.nvda, request),
-    anthropic: request => invoke(CHANNELS.anthropic, request),
-    amzn: (request) => invoke(CHANNELS.amzn, request),
-    avgo: (request) => invoke(CHANNELS.avgo, request),
-    homebuilders: (request) => invoke(CHANNELS.homebuilders, request),
-    semiconductors: (request) => invoke(CHANNELS.semiconductors, request),
-    vst: (request) => invoke(CHANNELS.vst, request),
-    hood: (request) => invoke(CHANNELS.hood, request),
-    hims: (request) => invoke(CHANNELS.hims, request),
-    sp500: (request) => invoke(CHANNELS.sp500, request),
-    sp500Breadth: (request) => invoke(CHANNELS.sp500Breadth, request),
-    gold: (request) => invoke(CHANNELS.gold, request),
-    oil: (request) => invoke(CHANNELS.oil, request),
-    memoryPrices: (request) => invoke(CHANNELS.memoryPrices, request),
-    heatmap: (request) => invoke(CHANNELS.heatmap, request),
-    pageProgress: (key) => invoke(CHANNELS.pageProgress, key),
-    heatmapProgress: (etf) => invoke(CHANNELS.heatmapProgress, etf),
-    etfHoldings: (request) => invoke(CHANNELS.etfHoldings, request),
-    etfArbitrage: (request) => invoke(CHANNELS.etfArbitrage, request),
-    etfAum: (request) => invoke(CHANNELS.etfAum, request),
-    upDown: (request) => invoke(CHANNELS.upDown, request),
-    upDownTargets: (request) => invoke(CHANNELS.upDownTargets, request),
-    stocks: (request) => invoke(CHANNELS.stocks, request),
-    discoveryUniverse: () => invoke(CHANNELS.discoveryUniverse),
-    discovery: (request) => invoke(CHANNELS.discovery, request),
-    optionsChain: (request) => invoke(CHANNELS.optionsChain, request),
-    optionsExpirations: (request) => invoke(CHANNELS.optionsExpirations, request),
-    projections: (request) => invoke(CHANNELS.projections, request),
-    valuation: (request) => invoke(CHANNELS.valuation, request),
-    money: (request) => invoke(CHANNELS.money, request),
-    economic: (request) => invoke(CHANNELS.economic, request),
-    institutionActivity: (request) => invoke(CHANNELS.institutionActivity, request),
-    institutionTickerActivity: (request) =>
-      invoke(CHANNELS.institutionTickerActivity, request),
-    ipoUpcoming: (request) => invoke(CHANNELS.ipoUpcoming, request),
-    ipoCompleted: (request) => invoke(CHANNELS.ipoCompleted, request),
-    polymarket: request => invoke(CHANNELS.polymarket, request),
-    politicsPage: (request) => invoke(CHANNELS.politicsPage, request),
-    politicsExport: (request) => invoke(CHANNELS.politicsExport, request),
-    backtest: (request) => invoke(CHANNELS.backtest, request),
-    quantScan: (request) => invoke(CHANNELS.quantScan, request),
-    quantPair: (request) => invoke(CHANNELS.quantPair, request),
-    youtube: (request) => invoke(CHANNELS.youtube, request),
-    youtubePlayer: viewport => invoke(CHANNELS.youtubePlayer, viewport),
-    onYouTubePlayerAction: listener => subscribe<YouTubePlayerAction>(CHANNELS.youtubePlayerAction, payload => {
-      if (payload) listener(payload)
-    }),
-    youtubeThumbnail: (request) => invoke(CHANNELS.youtubeThumbnail, request),
-    fundamentals: (request) => invoke(CHANNELS.fundamentals, request),
-    fundamentalsPage: (request) => invoke(CHANNELS.fundamentalsPage, request),
-    defeatbetaTerminal: (request) => invoke(CHANNELS.defeatbetaTerminal, request),
-    returns: (request) => invoke(CHANNELS.returns, request),
-    momentum: (request) => invoke(CHANNELS.momentum, request),
-    analytics: (request) => invoke(CHANNELS.analytics, request),
-    optionQuotes: (request) => invoke(CHANNELS.optionQuotes, request),
-    settings: () => invoke(CHANNELS.settings),
-    mutateSettings: (mutation) => invoke(CHANNELS.settingsMutate, mutation),
-    maintenance: (action) => invoke(CHANNELS.maintenance, action),
-    openExternal: (url) => invoke(CHANNELS.openExternal, url),
-    saveText: (suggestedName, contents) =>
-      invoke(CHANNELS.saveText, suggestedName, contents),
-    exportArticlesPdf: (request) => invoke(CHANNELS.exportArticlesPdf, request),
-    writeClipboard: (contents) => invoke(CHANNELS.writeClipboard, contents),
-    windowControl: (action) => invoke(CHANNELS.windowControl, action),
-    openChartWindow: (symbol) => invoke(CHANNELS.openChartWindow, symbol),
-    onCacheFlush: (listener) => subscribe(CHANNELS.flushRendererCache, () => {
+    reportFirstRender: () => { void invoke('shell:first-render').catch(() => undefined) },
+    reportDiagnostics: (report: unknown) => { void invoke('diagnostics:report', report).catch(() => undefined) },
+    onCacheFlush: (listener: () => Promise<void>) => subscribe(CHANNELS.flushRendererCache, () => {
       void Promise.resolve().then(listener)
         .catch(error => console.warn('Renderer cache flush failed:', error))
         .then(() => invoke(CHANNELS.rendererCacheFlushed))
         .catch(error => console.warn('Renderer cache flush acknowledgement failed:', error))
     }),
-    onPortfolioChanged: (listener) => subscribe(CHANNELS.portfolioChanged, listener),
   }
+
+  for (const [name, spec] of Object.entries(SERVICE_OPERATIONS)) {
+    api[name] = spec.request === 'none'
+      ? () => invoke(spec.channel)
+      : (request: unknown) => invoke(spec.channel, request)
+  }
+
+  for (const [name, entry] of Object.entries(SHELL_INVOKE_CHANNELS)) {
+    api[name] = entry.arity === 0
+      ? () => invoke(entry.channel)
+      : entry.arity === 1
+        ? (arg: unknown) => invoke(entry.channel, arg)
+        : (first: unknown, second: unknown) => invoke(entry.channel, first, second)
+  }
+
+  for (const [name, entry] of Object.entries(EVENT_SUBSCRIPTIONS)) {
+    api[name] = entry.withPayload
+      ? (listener: (payload: unknown) => void) => subscribe(entry.channel, payload => {
+          if (payload) listener(payload)
+        })
+      : (listener: () => void) => subscribe(entry.channel, listener)
+  }
+
+  return api as unknown as DesktopApi
 }

@@ -1,10 +1,7 @@
 {
   "companyOverview": {
-    "$ref": "#/definitions/Input_companyOverview",
+    "$ref": "#/definitions/CompanyOverviewRequest",
     "definitions": {
-      "Input_companyOverview": {
-        "$ref": "#/definitions/CompanyOverviewRequest"
-      },
       "CompanyOverviewRequest": {
         "type": "object",
         "properties": {
@@ -32,11 +29,8 @@
     }
   },
   "portfolioBriefing": {
-    "$ref": "#/definitions/Input_portfolioBriefing",
+    "$ref": "#/definitions/PortfolioBriefingRequest",
     "definitions": {
-      "Input_portfolioBriefing": {
-        "$ref": "#/definitions/PortfolioBriefingRequest"
-      },
       "PortfolioBriefingRequest": {
         "type": "object",
         "properties": {
@@ -62,11 +56,8 @@
     }
   },
   "operationStatus": {
-    "$ref": "#/definitions/Input_operationStatus",
+    "$ref": "#/definitions/OperationStatusRequest",
     "definitions": {
-      "Input_operationStatus": {
-        "$ref": "#/definitions/OperationStatusRequest"
-      },
       "OperationStatusRequest": {
         "type": "object",
         "properties": {
@@ -86,12 +77,9 @@
     }
   },
   "browserStatus": {
-    "$ref": "#/definitions/Input_browserStatus",
+    "$ref": "#/definitions/EmptyRequest",
     "definitions": {
-      "Input_browserStatus": {
-        "$ref": "#/definitions/Record%3Cstring%2Cnever%3E"
-      },
-      "Record<string,never>": {
+      "EmptyRequest": {
         "type": "object",
         "additionalProperties": {
           "not": {}
@@ -100,11 +88,8 @@
     }
   },
   "browserResearch": {
-    "$ref": "#/definitions/Input_browserResearch",
+    "$ref": "#/definitions/BrowserRequest",
     "definitions": {
-      "Input_browserResearch": {
-        "$ref": "#/definitions/BrowserRequest"
-      },
       "BrowserRequest": {
         "anyOf": [
           {
@@ -237,12 +222,9 @@
     }
   },
   "apiUsage": {
-    "$ref": "#/definitions/Input_apiUsage",
+    "$ref": "#/definitions/EmptyRequest",
     "definitions": {
-      "Input_apiUsage": {
-        "$ref": "#/definitions/Record%3Cstring%2Cnever%3E"
-      },
-      "Record<string,never>": {
+      "EmptyRequest": {
         "type": "object",
         "additionalProperties": {
           "not": {}
@@ -251,11 +233,8 @@
     }
   },
   "polymarket": {
-    "$ref": "#/definitions/Input_polymarket",
+    "$ref": "#/definitions/PolymarketRequest",
     "definitions": {
-      "Input_polymarket": {
-        "$ref": "#/definitions/PolymarketRequest"
-      },
       "PolymarketRequest": {
         "type": "object",
         "properties": {
@@ -283,11 +262,8 @@
     }
   },
   "screenshot": {
-    "$ref": "#/definitions/Input_screenshot",
+    "$ref": "#/definitions/ScreenshotRequest",
     "definitions": {
-      "Input_screenshot": {
-        "$ref": "#/definitions/ScreenshotRequest"
-      },
       "ScreenshotRequest": {
         "type": "object",
         "properties": {
@@ -374,11 +350,8 @@
     }
   },
   "quotes": {
-    "$ref": "#/definitions/Input_quotes",
+    "$ref": "#/definitions/QuotesRequest",
     "definitions": {
-      "Input_quotes": {
-        "$ref": "#/definitions/QuotesRequest"
-      },
       "QuotesRequest": {
         "type": "object",
         "properties": {
@@ -408,11 +381,8 @@
     }
   },
   "chart": {
-    "$ref": "#/definitions/Input_chart",
+    "$ref": "#/definitions/ChartRequest",
     "definitions": {
-      "Input_chart": {
-        "$ref": "#/definitions/ChartRequest"
-      },
       "ChartRequest": {
         "type": "object",
         "properties": {
@@ -447,11 +417,8 @@
     }
   },
   "chartsHistory": {
-    "$ref": "#/definitions/Input_chartsHistory",
+    "$ref": "#/definitions/ChartsHistoryRequest",
     "definitions": {
-      "Input_chartsHistory": {
-        "$ref": "#/definitions/ChartsHistoryRequest"
-      },
       "ChartsHistoryRequest": {
         "type": "object",
         "properties": {
@@ -505,11 +472,8 @@
     }
   },
   "chartsCompare": {
-    "$ref": "#/definitions/Input_chartsCompare",
+    "$ref": "#/definitions/ChartsCompareRequest",
     "definitions": {
-      "Input_chartsCompare": {
-        "$ref": "#/definitions/ChartsCompareRequest"
-      },
       "ChartsCompareRequest": {
         "type": "object",
         "properties": {
@@ -557,11 +521,8 @@
     }
   },
   "chartsRelationship": {
-    "$ref": "#/definitions/Input_chartsRelationship",
+    "$ref": "#/definitions/ChartsRelationshipRequest",
     "definitions": {
-      "Input_chartsRelationship": {
-        "$ref": "#/definitions/ChartsRelationshipRequest"
-      },
       "ChartsRelationshipRequest": {
         "type": "object",
         "properties": {
@@ -613,11 +574,8 @@
     }
   },
   "options": {
-    "$ref": "#/definitions/Input_options",
+    "$ref": "#/definitions/OptionsRequest",
     "definitions": {
-      "Input_options": {
-        "$ref": "#/definitions/OptionsRequest"
-      },
       "OptionsRequest": {
         "type": "object",
         "properties": {
@@ -636,11 +594,8 @@
     }
   },
   "targets": {
-    "$ref": "#/definitions/Input_targets",
+    "$ref": "#/definitions/TargetsRequest",
     "definitions": {
-      "Input_targets": {
-        "$ref": "#/definitions/TargetsRequest"
-      },
       "TargetsRequest": {
         "type": "object",
         "properties": {
@@ -662,11 +617,8 @@
     }
   },
   "news": {
-    "$ref": "#/definitions/Input_news",
+    "$ref": "#/definitions/NewsRequest",
     "definitions": {
-      "Input_news": {
-        "$ref": "#/definitions/NewsRequest"
-      },
       "NewsRequest": {
         "type": "object",
         "properties": {
@@ -688,11 +640,8 @@
     }
   },
   "newsPage": {
-    "$ref": "#/definitions/Input_newsPage",
+    "$ref": "#/definitions/NewsPageRequest",
     "definitions": {
-      "Input_newsPage": {
-        "$ref": "#/definitions/NewsPageRequest"
-      },
       "NewsPageRequest": {
         "type": "object",
         "properties": {
@@ -714,11 +663,8 @@
     }
   },
   "newsTickerSearch": {
-    "$ref": "#/definitions/Input_newsTickerSearch",
+    "$ref": "#/definitions/NewsTickerSearchRequest",
     "definitions": {
-      "Input_newsTickerSearch": {
-        "$ref": "#/definitions/NewsTickerSearchRequest"
-      },
       "NewsTickerSearchRequest": {
         "type": "object",
         "properties": {
@@ -740,11 +686,8 @@
     }
   },
   "newsArticle": {
-    "$ref": "#/definitions/Input_newsArticle",
+    "$ref": "#/definitions/NewsPreviewRequest",
     "definitions": {
-      "Input_newsArticle": {
-        "$ref": "#/definitions/NewsPreviewRequest"
-      },
       "NewsPreviewRequest": {
         "type": "object",
         "properties": {
@@ -772,11 +715,8 @@
     }
   },
   "newsThumbnail": {
-    "$ref": "#/definitions/Input_newsThumbnail",
+    "$ref": "#/definitions/NewsThumbnailRequest",
     "definitions": {
-      "Input_newsThumbnail": {
-        "$ref": "#/definitions/NewsThumbnailRequest"
-      },
       "NewsThumbnailRequest": {
         "type": "object",
         "properties": {
@@ -792,11 +732,8 @@
     }
   },
   "fundamentals": {
-    "$ref": "#/definitions/Input_fundamentals",
+    "$ref": "#/definitions/FundamentalsRequest",
     "definitions": {
-      "Input_fundamentals": {
-        "$ref": "#/definitions/FundamentalsRequest"
-      },
       "FundamentalsRequest": {
         "type": "object",
         "properties": {
@@ -818,11 +755,8 @@
     }
   },
   "fundamentalsPage": {
-    "$ref": "#/definitions/Input_fundamentalsPage",
+    "$ref": "#/definitions/FundamentalsPageRequest",
     "definitions": {
-      "Input_fundamentalsPage": {
-        "$ref": "#/definitions/FundamentalsPageRequest"
-      },
       "FundamentalsPageRequest": {
         "type": "object",
         "properties": {
@@ -841,11 +775,8 @@
     }
   },
   "defeatbetaTerminal": {
-    "$ref": "#/definitions/Input_defeatbetaTerminal",
+    "$ref": "#/definitions/DefeatBetaTerminalRequest",
     "definitions": {
-      "Input_defeatbetaTerminal": {
-        "$ref": "#/definitions/DefeatBetaTerminalRequest"
-      },
       "DefeatBetaTerminalRequest": {
         "type": "object",
         "properties": {
@@ -885,11 +816,8 @@
     }
   },
   "returns": {
-    "$ref": "#/definitions/Input_returns",
+    "$ref": "#/definitions/ReturnsRequest",
     "definitions": {
-      "Input_returns": {
-        "$ref": "#/definitions/ReturnsRequest"
-      },
       "ReturnsRequest": {
         "type": "object",
         "properties": {
@@ -944,11 +872,8 @@
     }
   },
   "momentum": {
-    "$ref": "#/definitions/Input_momentum",
+    "$ref": "#/definitions/MomentumRequest",
     "definitions": {
-      "Input_momentum": {
-        "$ref": "#/definitions/MomentumRequest"
-      },
       "MomentumRequest": {
         "type": "object",
         "properties": {
@@ -1003,11 +928,8 @@
     }
   },
   "analytics": {
-    "$ref": "#/definitions/Input_analytics",
+    "$ref": "#/definitions/AnalyticsRequest",
     "definitions": {
-      "Input_analytics": {
-        "$ref": "#/definitions/AnalyticsRequest"
-      },
       "AnalyticsRequest": {
         "type": "object",
         "properties": {
@@ -1076,11 +998,8 @@
     }
   },
   "optionQuotes": {
-    "$ref": "#/definitions/Input_optionQuotes",
+    "$ref": "#/definitions/OptionQuotesRequest",
     "definitions": {
-      "Input_optionQuotes": {
-        "$ref": "#/definitions/OptionQuotesRequest"
-      },
       "OptionQuotesRequest": {
         "type": "object",
         "properties": {
@@ -1127,12 +1046,9 @@
     }
   },
   "portfolio": {
-    "$ref": "#/definitions/Input_portfolio",
+    "$ref": "#/definitions/EmptyRequest",
     "definitions": {
-      "Input_portfolio": {
-        "$ref": "#/definitions/Record%3Cstring%2Cnever%3E"
-      },
-      "Record<string,never>": {
+      "EmptyRequest": {
         "type": "object",
         "additionalProperties": {
           "not": {}
@@ -1141,11 +1057,8 @@
     }
   },
   "mutatePortfolio": {
-    "$ref": "#/definitions/Input_mutatePortfolio",
+    "$ref": "#/definitions/PortfolioMutation",
     "definitions": {
-      "Input_mutatePortfolio": {
-        "$ref": "#/definitions/PortfolioMutation"
-      },
       "PortfolioMutation": {
         "anyOf": [
           {
@@ -1607,12 +1520,9 @@
     }
   },
   "articles": {
-    "$ref": "#/definitions/Input_articles",
+    "$ref": "#/definitions/EmptyRequest",
     "definitions": {
-      "Input_articles": {
-        "$ref": "#/definitions/Record%3Cstring%2Cnever%3E"
-      },
-      "Record<string,never>": {
+      "EmptyRequest": {
         "type": "object",
         "additionalProperties": {
           "not": {}
@@ -1621,11 +1531,8 @@
     }
   },
   "mutateArticles": {
-    "$ref": "#/definitions/Input_mutateArticles",
+    "$ref": "#/definitions/ArticlesMutation",
     "definitions": {
-      "Input_mutateArticles": {
-        "$ref": "#/definitions/ArticlesMutation"
-      },
       "ArticlesMutation": {
         "anyOf": [
           {
@@ -1728,12 +1635,9 @@
     }
   },
   "cards": {
-    "$ref": "#/definitions/Input_cards",
+    "$ref": "#/definitions/EmptyRequest",
     "definitions": {
-      "Input_cards": {
-        "$ref": "#/definitions/Record%3Cstring%2Cnever%3E"
-      },
-      "Record<string,never>": {
+      "EmptyRequest": {
         "type": "object",
         "additionalProperties": {
           "not": {}
@@ -1742,11 +1646,8 @@
     }
   },
   "mutateCards": {
-    "$ref": "#/definitions/Input_mutateCards",
+    "$ref": "#/definitions/CardsMutation",
     "definitions": {
-      "Input_mutateCards": {
-        "$ref": "#/definitions/CardsMutation"
-      },
       "CardsMutation": {
         "anyOf": [
           {
@@ -1922,11 +1823,8 @@
     }
   },
   "cardsPerformance": {
-    "$ref": "#/definitions/Input_cardsPerformance",
+    "$ref": "#/definitions/CardsPerformanceRequest",
     "definitions": {
-      "Input_cardsPerformance": {
-        "$ref": "#/definitions/CardsPerformanceRequest"
-      },
       "CardsPerformanceRequest": {
         "type": "object",
         "properties": {
@@ -2023,12 +1921,9 @@
     }
   },
   "personalFinance": {
-    "$ref": "#/definitions/Input_personalFinance",
+    "$ref": "#/definitions/EmptyRequest",
     "definitions": {
-      "Input_personalFinance": {
-        "$ref": "#/definitions/Record%3Cstring%2Cnever%3E"
-      },
-      "Record<string,never>": {
+      "EmptyRequest": {
         "type": "object",
         "additionalProperties": {
           "not": {}
@@ -2037,11 +1932,8 @@
     }
   },
   "mutatePersonalFinance": {
-    "$ref": "#/definitions/Input_mutatePersonalFinance",
+    "$ref": "#/definitions/PersonalFinanceMutation",
     "definitions": {
-      "Input_mutatePersonalFinance": {
-        "$ref": "#/definitions/PersonalFinanceMutation"
-      },
       "PersonalFinanceMutation": {
         "anyOf": [
           {
@@ -2235,11 +2127,8 @@
     }
   },
   "fx": {
-    "$ref": "#/definitions/Input_fx",
+    "$ref": "#/definitions/FxRequest",
     "definitions": {
-      "Input_fx": {
-        "$ref": "#/definitions/FxRequest"
-      },
       "FxRequest": {
         "type": "object",
         "properties": {
@@ -2252,11 +2141,8 @@
     }
   },
   "globalMarkets": {
-    "$ref": "#/definitions/Input_globalMarkets",
+    "$ref": "#/definitions/GlobalMarketsRequest",
     "definitions": {
-      "Input_globalMarkets": {
-        "$ref": "#/definitions/GlobalMarketsRequest"
-      },
       "GlobalMarketsRequest": {
         "type": "object",
         "properties": {
@@ -2269,11 +2155,8 @@
     }
   },
   "preMarket": {
-    "$ref": "#/definitions/Input_preMarket",
+    "$ref": "#/definitions/PreMarketRequest",
     "definitions": {
-      "Input_preMarket": {
-        "$ref": "#/definitions/PreMarketRequest"
-      },
       "PreMarketRequest": {
         "type": "object",
         "properties": {
@@ -2286,11 +2169,8 @@
     }
   },
   "tradingVolumes": {
-    "$ref": "#/definitions/Input_tradingVolumes",
+    "$ref": "#/definitions/TradingVolumesRequest",
     "definitions": {
-      "Input_tradingVolumes": {
-        "$ref": "#/definitions/TradingVolumesRequest"
-      },
       "TradingVolumesRequest": {
         "type": "object",
         "properties": {
@@ -2303,11 +2183,8 @@
     }
   },
   "signals": {
-    "$ref": "#/definitions/Input_signals",
+    "$ref": "#/definitions/SignalsRequest",
     "definitions": {
-      "Input_signals": {
-        "$ref": "#/definitions/SignalsRequest"
-      },
       "SignalsRequest": {
         "type": "object",
         "properties": {
@@ -2326,11 +2203,8 @@
     }
   },
   "technicalScan": {
-    "$ref": "#/definitions/Input_technicalScan",
+    "$ref": "#/definitions/BackgroundRequest",
     "definitions": {
-      "Input_technicalScan": {
-        "$ref": "#/definitions/BackgroundRequest"
-      },
       "BackgroundRequest": {
         "type": "object",
         "properties": {},
@@ -2340,9 +2214,9 @@
     }
   },
   "marketCapSales": {
-    "$ref": "#/definitions/Input_marketCapSales",
+    "$ref": "#/definitions/def-(structure-150963582-125574-125613-150963582-125574-125633-150963582-125566-125633-150963582-125548-125684-150963582-119750-131605-150963582-0-132356%26def-interface-1)",
     "definitions": {
-      "Input_marketCapSales": {
+      "def-(structure-150963582-125574-125613-150963582-125574-125633-150963582-125566-125633-150963582-125548-125684-150963582-119750-131605-150963582-0-132356&def-interface-1)": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -2363,11 +2237,8 @@
     }
   },
   "marketCap": {
-    "$ref": "#/definitions/Input_marketCap",
+    "$ref": "#/definitions/MarketCapRequest",
     "definitions": {
-      "Input_marketCap": {
-        "$ref": "#/definitions/MarketCapRequest"
-      },
       "MarketCapRequest": {
         "type": "object",
         "properties": {
@@ -2395,11 +2266,8 @@
     }
   },
   "priceScreen": {
-    "$ref": "#/definitions/Input_priceScreen",
+    "$ref": "#/definitions/PriceScreenRequest",
     "definitions": {
-      "Input_priceScreen": {
-        "$ref": "#/definitions/PriceScreenRequest"
-      },
       "PriceScreenRequest": {
         "type": "object",
         "properties": {
@@ -2422,11 +2290,8 @@
     }
   },
   "calendarMonth": {
-    "$ref": "#/definitions/Input_calendarMonth",
+    "$ref": "#/definitions/CalendarMonthRequest",
     "definitions": {
-      "Input_calendarMonth": {
-        "$ref": "#/definitions/CalendarMonthRequest"
-      },
       "CalendarMonthRequest": {
         "type": "object",
         "properties": {
@@ -2456,11 +2321,8 @@
     }
   },
   "earningsCalendar": {
-    "$ref": "#/definitions/Input_earningsCalendar",
+    "$ref": "#/definitions/EarningsCalendarRequest",
     "definitions": {
-      "Input_earningsCalendar": {
-        "$ref": "#/definitions/EarningsCalendarRequest"
-      },
       "EarningsCalendarRequest": {
         "type": "object",
         "properties": {
@@ -2487,11 +2349,8 @@
     }
   },
   "crypto": {
-    "$ref": "#/definitions/Input_crypto",
+    "$ref": "#/definitions/CryptoRequest",
     "definitions": {
-      "Input_crypto": {
-        "$ref": "#/definitions/CryptoRequest"
-      },
       "CryptoRequest": {
         "type": "object",
         "properties": {
@@ -2504,11 +2363,8 @@
     }
   },
   "bitcoin": {
-    "$ref": "#/definitions/Input_bitcoin",
+    "$ref": "#/definitions/BitcoinRequest",
     "definitions": {
-      "Input_bitcoin": {
-        "$ref": "#/definitions/BitcoinRequest"
-      },
       "BitcoinRequest": {
         "type": "object",
         "properties": {
@@ -2521,11 +2377,8 @@
     }
   },
   "eth": {
-    "$ref": "#/definitions/Input_eth",
+    "$ref": "#/definitions/EthRequest",
     "definitions": {
-      "Input_eth": {
-        "$ref": "#/definitions/EthRequest"
-      },
       "EthRequest": {
         "type": "object",
         "properties": {
@@ -2538,11 +2391,8 @@
     }
   },
   "bmnr": {
-    "$ref": "#/definitions/Input_bmnr",
+    "$ref": "#/definitions/BmnrRequest",
     "definitions": {
-      "Input_bmnr": {
-        "$ref": "#/definitions/BmnrRequest"
-      },
       "BmnrRequest": {
         "type": "object",
         "properties": {
@@ -2555,11 +2405,8 @@
     }
   },
   "sofi": {
-    "$ref": "#/definitions/Input_sofi",
+    "$ref": "#/definitions/SofiRequest",
     "definitions": {
-      "Input_sofi": {
-        "$ref": "#/definitions/SofiRequest"
-      },
       "SofiRequest": {
         "type": "object",
         "properties": {
@@ -2572,11 +2419,8 @@
     }
   },
   "mu": {
-    "$ref": "#/definitions/Input_mu",
+    "$ref": "#/definitions/MuRequest",
     "definitions": {
-      "Input_mu": {
-        "$ref": "#/definitions/MuRequest"
-      },
       "MuRequest": {
         "type": "object",
         "properties": {
@@ -2589,11 +2433,8 @@
     }
   },
   "googl": {
-    "$ref": "#/definitions/Input_googl",
+    "$ref": "#/definitions/GooglRequest",
     "definitions": {
-      "Input_googl": {
-        "$ref": "#/definitions/GooglRequest"
-      },
       "GooglRequest": {
         "type": "object",
         "properties": {
@@ -2606,11 +2447,8 @@
     }
   },
   "nvda": {
-    "$ref": "#/definitions/Input_nvda",
+    "$ref": "#/definitions/NvdaRequest",
     "definitions": {
-      "Input_nvda": {
-        "$ref": "#/definitions/NvdaRequest"
-      },
       "NvdaRequest": {
         "type": "object",
         "properties": {
@@ -2623,11 +2461,8 @@
     }
   },
   "anthropic": {
-    "$ref": "#/definitions/Input_anthropic",
+    "$ref": "#/definitions/AnthropicRequest",
     "definitions": {
-      "Input_anthropic": {
-        "$ref": "#/definitions/AnthropicRequest"
-      },
       "AnthropicRequest": {
         "type": "object",
         "properties": {
@@ -2640,11 +2475,8 @@
     }
   },
   "amzn": {
-    "$ref": "#/definitions/Input_amzn",
+    "$ref": "#/definitions/AmznRequest",
     "definitions": {
-      "Input_amzn": {
-        "$ref": "#/definitions/AmznRequest"
-      },
       "AmznRequest": {
         "type": "object",
         "properties": {
@@ -2657,11 +2489,8 @@
     }
   },
   "vst": {
-    "$ref": "#/definitions/Input_vst",
+    "$ref": "#/definitions/VstRequest",
     "definitions": {
-      "Input_vst": {
-        "$ref": "#/definitions/VstRequest"
-      },
       "VstRequest": {
         "type": "object",
         "properties": {
@@ -2674,11 +2503,8 @@
     }
   },
   "avgo": {
-    "$ref": "#/definitions/Input_avgo",
+    "$ref": "#/definitions/AvgoRequest",
     "definitions": {
-      "Input_avgo": {
-        "$ref": "#/definitions/AvgoRequest"
-      },
       "AvgoRequest": {
         "type": "object",
         "properties": {
@@ -2691,11 +2517,8 @@
     }
   },
   "homebuilders": {
-    "$ref": "#/definitions/Input_homebuilders",
+    "$ref": "#/definitions/HomebuildersRequest",
     "definitions": {
-      "Input_homebuilders": {
-        "$ref": "#/definitions/HomebuildersRequest"
-      },
       "HomebuildersRequest": {
         "type": "object",
         "properties": {
@@ -2708,11 +2531,8 @@
     }
   },
   "semiconductors": {
-    "$ref": "#/definitions/Input_semiconductors",
+    "$ref": "#/definitions/SemiconductorsRequest",
     "definitions": {
-      "Input_semiconductors": {
-        "$ref": "#/definitions/SemiconductorsRequest"
-      },
       "SemiconductorsRequest": {
         "type": "object",
         "properties": {
@@ -2725,11 +2545,8 @@
     }
   },
   "hims": {
-    "$ref": "#/definitions/Input_hims",
+    "$ref": "#/definitions/HimsRequest",
     "definitions": {
-      "Input_hims": {
-        "$ref": "#/definitions/HimsRequest"
-      },
       "HimsRequest": {
         "type": "object",
         "properties": {
@@ -2742,11 +2559,8 @@
     }
   },
   "hood": {
-    "$ref": "#/definitions/Input_hood",
+    "$ref": "#/definitions/HoodRequest",
     "definitions": {
-      "Input_hood": {
-        "$ref": "#/definitions/HoodRequest"
-      },
       "HoodRequest": {
         "type": "object",
         "properties": {
@@ -2759,11 +2573,8 @@
     }
   },
   "forexQuotes": {
-    "$ref": "#/definitions/Input_forexQuotes",
+    "$ref": "#/definitions/ForexRequest",
     "definitions": {
-      "Input_forexQuotes": {
-        "$ref": "#/definitions/ForexRequest"
-      },
       "ForexRequest": {
         "type": "object",
         "properties": {
@@ -2776,11 +2587,8 @@
     }
   },
   "forexHistory": {
-    "$ref": "#/definitions/Input_forexHistory",
+    "$ref": "#/definitions/ForexHistoryRequest",
     "definitions": {
-      "Input_forexHistory": {
-        "$ref": "#/definitions/ForexHistoryRequest"
-      },
       "ForexHistoryRequest": {
         "type": "object",
         "properties": {
@@ -2828,11 +2636,8 @@
     }
   },
   "forexNews": {
-    "$ref": "#/definitions/Input_forexNews",
+    "$ref": "#/definitions/ForexPairRequest",
     "definitions": {
-      "Input_forexNews": {
-        "$ref": "#/definitions/ForexPairRequest"
-      },
       "ForexPairRequest": {
         "type": "object",
         "properties": {
@@ -2866,11 +2671,8 @@
     }
   },
   "sp500": {
-    "$ref": "#/definitions/Input_sp500",
+    "$ref": "#/definitions/Sp500Request",
     "definitions": {
-      "Input_sp500": {
-        "$ref": "#/definitions/Sp500Request"
-      },
       "Sp500Request": {
         "type": "object",
         "properties": {
@@ -2900,11 +2702,8 @@
     }
   },
   "sp500Breadth": {
-    "$ref": "#/definitions/Input_sp500Breadth",
+    "$ref": "#/definitions/Sp500BreadthRequest",
     "definitions": {
-      "Input_sp500Breadth": {
-        "$ref": "#/definitions/Sp500BreadthRequest"
-      },
       "Sp500BreadthRequest": {
         "type": "object",
         "properties": {
@@ -2931,11 +2730,8 @@
     }
   },
   "gold": {
-    "$ref": "#/definitions/Input_gold",
+    "$ref": "#/definitions/GoldRequest",
     "definitions": {
-      "Input_gold": {
-        "$ref": "#/definitions/GoldRequest"
-      },
       "GoldRequest": {
         "type": "object",
         "properties": {
@@ -2948,11 +2744,8 @@
     }
   },
   "oil": {
-    "$ref": "#/definitions/Input_oil",
+    "$ref": "#/definitions/OilRequest",
     "definitions": {
-      "Input_oil": {
-        "$ref": "#/definitions/OilRequest"
-      },
       "OilRequest": {
         "type": "object",
         "properties": {
@@ -2965,11 +2758,8 @@
     }
   },
   "memoryPrices": {
-    "$ref": "#/definitions/Input_memoryPrices",
+    "$ref": "#/definitions/MemoryPricesRequest",
     "definitions": {
-      "Input_memoryPrices": {
-        "$ref": "#/definitions/MemoryPricesRequest"
-      },
       "MemoryPricesRequest": {
         "type": "object",
         "properties": {
@@ -2982,11 +2772,8 @@
     }
   },
   "heatmap": {
-    "$ref": "#/definitions/Input_heatmap",
+    "$ref": "#/definitions/HeatmapRequest",
     "definitions": {
-      "Input_heatmap": {
-        "$ref": "#/definitions/HeatmapRequest"
-      },
       "HeatmapRequest": {
         "type": "object",
         "properties": {
@@ -3014,11 +2801,8 @@
     }
   },
   "etfHoldings": {
-    "$ref": "#/definitions/Input_etfHoldings",
+    "$ref": "#/definitions/EtfHoldingsRequest",
     "definitions": {
-      "Input_etfHoldings": {
-        "$ref": "#/definitions/EtfHoldingsRequest"
-      },
       "EtfHoldingsRequest": {
         "type": "object",
         "properties": {
@@ -3037,11 +2821,8 @@
     }
   },
   "etfArbitrage": {
-    "$ref": "#/definitions/Input_etfArbitrage",
+    "$ref": "#/definitions/EtfArbitrageRequest",
     "definitions": {
-      "Input_etfArbitrage": {
-        "$ref": "#/definitions/EtfArbitrageRequest"
-      },
       "EtfArbitrageRequest": {
         "type": "object",
         "properties": {
@@ -3061,11 +2842,8 @@
     }
   },
   "etfAum": {
-    "$ref": "#/definitions/Input_etfAum",
+    "$ref": "#/definitions/EtfAumRequest",
     "definitions": {
-      "Input_etfAum": {
-        "$ref": "#/definitions/EtfAumRequest"
-      },
       "EtfAumRequest": {
         "type": "object",
         "properties": {
@@ -3078,11 +2856,8 @@
     }
   },
   "upDown": {
-    "$ref": "#/definitions/Input_upDown",
+    "$ref": "#/definitions/UpDownRequest",
     "definitions": {
-      "Input_upDown": {
-        "$ref": "#/definitions/UpDownRequest"
-      },
       "UpDownRequest": {
         "type": "object",
         "properties": {
@@ -3131,11 +2906,8 @@
     }
   },
   "upDownTargets": {
-    "$ref": "#/definitions/Input_upDownTargets",
+    "$ref": "#/definitions/UpDownTargetsRequest",
     "definitions": {
-      "Input_upDownTargets": {
-        "$ref": "#/definitions/UpDownTargetsRequest"
-      },
       "UpDownTargetsRequest": {
         "type": "object",
         "properties": {
@@ -3157,11 +2929,8 @@
     }
   },
   "valuation": {
-    "$ref": "#/definitions/Input_valuation",
+    "$ref": "#/definitions/ValuationRequest",
     "definitions": {
-      "Input_valuation": {
-        "$ref": "#/definitions/ValuationRequest"
-      },
       "ValuationRequest": {
         "type": "object",
         "properties": {
@@ -3187,11 +2956,8 @@
     }
   },
   "money": {
-    "$ref": "#/definitions/Input_money",
+    "$ref": "#/definitions/MoneyRequest",
     "definitions": {
-      "Input_money": {
-        "$ref": "#/definitions/MoneyRequest"
-      },
       "MoneyRequest": {
         "type": "object",
         "properties": {
@@ -3204,11 +2970,8 @@
     }
   },
   "economic": {
-    "$ref": "#/definitions/Input_economic",
+    "$ref": "#/definitions/EconomicRequest",
     "definitions": {
-      "Input_economic": {
-        "$ref": "#/definitions/EconomicRequest"
-      },
       "EconomicRequest": {
         "type": "object",
         "properties": {
@@ -3222,11 +2985,8 @@
     }
   },
   "institutionActivity": {
-    "$ref": "#/definitions/Input_institutionActivity",
+    "$ref": "#/definitions/InstitutionActivityRequest",
     "definitions": {
-      "Input_institutionActivity": {
-        "$ref": "#/definitions/InstitutionActivityRequest"
-      },
       "InstitutionActivityRequest": {
         "type": "object",
         "properties": {
@@ -3245,11 +3005,8 @@
     }
   },
   "institutionTickerActivity": {
-    "$ref": "#/definitions/Input_institutionTickerActivity",
+    "$ref": "#/definitions/InstitutionTickerActivityRequest",
     "definitions": {
-      "Input_institutionTickerActivity": {
-        "$ref": "#/definitions/InstitutionTickerActivityRequest"
-      },
       "InstitutionTickerActivityRequest": {
         "type": "object",
         "properties": {
@@ -3268,11 +3025,8 @@
     }
   },
   "ipoUpcoming": {
-    "$ref": "#/definitions/Input_ipoUpcoming",
+    "$ref": "#/definitions/IpoUpcomingRequest",
     "definitions": {
-      "Input_ipoUpcoming": {
-        "$ref": "#/definitions/IpoUpcomingRequest"
-      },
       "IpoUpcomingRequest": {
         "type": "object",
         "properties": {
@@ -3285,11 +3039,8 @@
     }
   },
   "ipoCompleted": {
-    "$ref": "#/definitions/Input_ipoCompleted",
+    "$ref": "#/definitions/IpoCompletedRequest",
     "definitions": {
-      "Input_ipoCompleted": {
-        "$ref": "#/definitions/IpoCompletedRequest"
-      },
       "IpoCompletedRequest": {
         "type": "object",
         "properties": {
@@ -3306,11 +3057,8 @@
     }
   },
   "politicsPage": {
-    "$ref": "#/definitions/Input_politicsPage",
+    "$ref": "#/definitions/PoliticsPageRequest",
     "definitions": {
-      "Input_politicsPage": {
-        "$ref": "#/definitions/PoliticsPageRequest"
-      },
       "PoliticsPageRequest": {
         "type": "object",
         "properties": {
@@ -3326,11 +3074,8 @@
     }
   },
   "politicsExport": {
-    "$ref": "#/definitions/Input_politicsExport",
+    "$ref": "#/definitions/PoliticsExportRequest",
     "definitions": {
-      "Input_politicsExport": {
-        "$ref": "#/definitions/PoliticsExportRequest"
-      },
       "PoliticsExportRequest": {
         "type": "object",
         "properties": {
@@ -3344,11 +3089,8 @@
     }
   },
   "stocks": {
-    "$ref": "#/definitions/Input_stocks",
+    "$ref": "#/definitions/StocksRequest",
     "definitions": {
-      "Input_stocks": {
-        "$ref": "#/definitions/StocksRequest"
-      },
       "StocksRequest": {
         "type": "object",
         "properties": {
@@ -3367,12 +3109,9 @@
     }
   },
   "discoveryUniverse": {
-    "$ref": "#/definitions/Input_discoveryUniverse",
+    "$ref": "#/definitions/EmptyRequest",
     "definitions": {
-      "Input_discoveryUniverse": {
-        "$ref": "#/definitions/Record%3Cstring%2Cnever%3E"
-      },
-      "Record<string,never>": {
+      "EmptyRequest": {
         "type": "object",
         "additionalProperties": {
           "not": {}
@@ -3381,11 +3120,8 @@
     }
   },
   "discovery": {
-    "$ref": "#/definitions/Input_discovery",
+    "$ref": "#/definitions/DiscoveryRequest",
     "definitions": {
-      "Input_discovery": {
-        "$ref": "#/definitions/DiscoveryRequest"
-      },
       "DiscoveryRequest": {
         "type": "object",
         "properties": {
@@ -3401,11 +3137,8 @@
     }
   },
   "optionsChain": {
-    "$ref": "#/definitions/Input_optionsChain",
+    "$ref": "#/definitions/OptionsChainRequest",
     "definitions": {
-      "Input_optionsChain": {
-        "$ref": "#/definitions/OptionsChainRequest"
-      },
       "OptionsChainRequest": {
         "type": "object",
         "properties": {
@@ -3428,11 +3161,8 @@
     }
   },
   "optionsExpirations": {
-    "$ref": "#/definitions/Input_optionsExpirations",
+    "$ref": "#/definitions/OptionsExpirationsRequest",
     "definitions": {
-      "Input_optionsExpirations": {
-        "$ref": "#/definitions/OptionsExpirationsRequest"
-      },
       "OptionsExpirationsRequest": {
         "type": "object",
         "properties": {
@@ -3451,11 +3181,8 @@
     }
   },
   "projections": {
-    "$ref": "#/definitions/Input_projections",
+    "$ref": "#/definitions/ProjectionsRequest",
     "definitions": {
-      "Input_projections": {
-        "$ref": "#/definitions/ProjectionsRequest"
-      },
       "ProjectionsRequest": {
         "type": "object",
         "properties": {
@@ -3491,11 +3218,8 @@
     }
   },
   "backtest": {
-    "$ref": "#/definitions/Input_backtest",
+    "$ref": "#/definitions/BacktestRequest",
     "definitions": {
-      "Input_backtest": {
-        "$ref": "#/definitions/BacktestRequest"
-      },
       "BacktestRequest": {
         "type": "object",
         "properties": {
@@ -3562,11 +3286,8 @@
     }
   },
   "quantScan": {
-    "$ref": "#/definitions/Input_quantScan",
+    "$ref": "#/definitions/QuantScanRequest",
     "definitions": {
-      "Input_quantScan": {
-        "$ref": "#/definitions/QuantScanRequest"
-      },
       "QuantScanRequest": {
         "type": "object",
         "properties": {
@@ -3582,11 +3303,8 @@
     }
   },
   "quantPair": {
-    "$ref": "#/definitions/Input_quantPair",
+    "$ref": "#/definitions/QuantPairRequest",
     "definitions": {
-      "Input_quantPair": {
-        "$ref": "#/definitions/QuantPairRequest"
-      },
       "QuantPairRequest": {
         "type": "object",
         "properties": {
@@ -3609,11 +3327,8 @@
     }
   },
   "youtube": {
-    "$ref": "#/definitions/Input_youtube",
+    "$ref": "#/definitions/YouTubeRequest",
     "definitions": {
-      "Input_youtube": {
-        "$ref": "#/definitions/YouTubeRequest"
-      },
       "YouTubeRequest": {
         "type": "object",
         "properties": {
@@ -3635,11 +3350,8 @@
     }
   },
   "youtubeThumbnail": {
-    "$ref": "#/definitions/Input_youtubeThumbnail",
+    "$ref": "#/definitions/YouTubeThumbnailRequest",
     "definitions": {
-      "Input_youtubeThumbnail": {
-        "$ref": "#/definitions/YouTubeThumbnailRequest"
-      },
       "YouTubeThumbnailRequest": {
         "type": "object",
         "properties": {
@@ -3659,12 +3371,9 @@
     }
   },
   "settings": {
-    "$ref": "#/definitions/Input_settings",
+    "$ref": "#/definitions/EmptyRequest",
     "definitions": {
-      "Input_settings": {
-        "$ref": "#/definitions/Record%3Cstring%2Cnever%3E"
-      },
-      "Record<string,never>": {
+      "EmptyRequest": {
         "type": "object",
         "additionalProperties": {
           "not": {}
@@ -3673,11 +3382,8 @@
     }
   },
   "mutateSettings": {
-    "$ref": "#/definitions/Input_mutateSettings",
+    "$ref": "#/definitions/AppSettingsMutation",
     "definitions": {
-      "Input_mutateSettings": {
-        "$ref": "#/definitions/AppSettingsMutation"
-      },
       "AppSettingsMutation": {
         "anyOf": [
           {

@@ -1,3 +1,5 @@
+import type { Envelope } from './contract.js'
+
 export interface ScreenshotRequest {
   /** An available tab id, "current" (default), or "all" for every available page. Labs pages must be enabled. */
   page?: string
@@ -24,3 +26,4 @@ export interface PageScreenshot extends Omit<ScreenshotReady, 'id' | 'error'> {
 }
 
 export interface ScreenshotPayload { screenshots: PageScreenshot[] }
+export type ScreenshotEnvelope = Envelope<ScreenshotPayload>

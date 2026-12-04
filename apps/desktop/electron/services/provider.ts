@@ -2,167 +2,42 @@ import { CHANNELS } from '../shared/contract.js'
 import { publishPageProgress } from './pageProgress.js'
 import { RecordRevisionError } from './mcpContext.js'
 import { markEquityScreenRows } from './equityScreenMarks.js'
-import { getMoney, clearMoneyCache } from './money.js'
+import { clearMoneyCache } from './money.js'
 import { withSourceEnvelope } from './sourceHealth.js'
-import { getHims } from './hims.js'
 import { importBackupData } from './cloudSyncData.js'
-import type { HimsPayload, HimsRequest } from '../shared/hims.js'
-import { getHood } from './hood.js'
-import { getSofi } from './sofi.js'
-import type { SofiPayload, SofiRequest } from '../shared/sofi.js'
-import { sofiBookRatios } from '../shared/sofi.js'
-import { getGoogl } from './googl.js'
-import { getNvda } from './nvda.js'
-import { getAnthropic } from './anthropic.js'
-import type { AnthropicPayload, AnthropicRequest } from '../shared/anthropic.js'
-import { getAmzn } from './amzn.js'
-import type { GooglPayload, GooglRequest } from '../shared/googl.js'
-import type { NvdaPayload, NvdaRequest } from '../shared/nvda.js'
-import type { AmznPayload, AmznRequest } from '../shared/amzn.js'
-import { getMu } from './mu.js'
-import { getVst } from './vst.js'
-import type { VstPayload, VstRequest } from '../shared/vst.js'
-import { getAvgo } from './avgo.js'
-import { getHomebuilders } from './homebuilders.js'
-import type { HomebuildersPayload, HomebuildersRequest } from '../shared/homebuilders.js'
-import { getSemiconductors } from './semiconductors.js'
-import type { SemiconductorsPayload, SemiconductorsRequest } from '../shared/semiconductors.js'
-import type { AvgoPayload, AvgoRequest } from '../shared/avgo.js'
-import type { MuPayload, MuRequest } from '../shared/mu.js'
-import type { HoodPayload, HoodRequest } from '../shared/hood.js'
-import type { MoneyPayload, MoneyRequest } from '../shared/money.js'
-import type { Sp500Request, Sp500Data, Sp500BreadthRequest, Sp500Breadth } from '../shared/sp500.js'
-import { getSp500, getSp500Breadth } from './sp500.js'
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import { automaticBackupStatus, withAutomaticBackup, writeUserDataBackup } from './automaticBackup.js'
 
 import type {
-  BacktestPayload,
-  BacktestRequest,
   AnalyticsPayload,
-  AnalyticsRequest,
   AppSettings,
-  AppSettingsMutation,
-  CardsMutation,
+  CalendarMonthPayload,
   CardsPayload,
-  CardsPerformancePayload,
-  CardsPerformanceRequest,
   ChartPayload,
   ChartRequest,
-  ChartsComparePayload,
-  ChartsCompareRequest,
-  ChartsHistoryPayload,
-  ChartsHistoryRequest,
-  ChartsRelationshipPayload,
-  ChartsRelationshipRequest,
-  CalendarMonthPayload,
-  CalendarMonthRequest,
   CryptoPayload,
-  BmnrPayload,
-  BmnrRequest,
-  CryptoRequest,
-  GoldPayload,
-  GoldRequest,
-  OilPayload,
-  OilRequest,
-  HeatmapPayload,
-  HeatmapRequest,
-  EtfArbitragePayload,
-  EtfArbitrageRequest,
-  EtfAumPayload,
-  EtfAumRequest,
-  EtfHoldingsPayload,
-  EtfHoldingsRequest,
+  DesktopApi,
   EarningsCalendarPayload,
-  EarningsCalendarRequest,
+  EconomicPayload,
   Envelope,
+  GlobalMarketsPayload,
+  InstitutionActivityPayload,
+  InstitutionTickerActivityPayload,
   MaintenanceAction,
   MaintenanceResult,
-  FxPayload,
-  FxRequest,
-  GlobalMarketsPayload,
-  GlobalMarketsRequest,
-  PreMarketPayload,
-  PreMarketRequest,
-  MarketCapPayload,
-  MarketCapRequest,
-  PriceScreenPayload,
-  PriceScreenRequest,
-  QuantPairDetail,
-  QuantPairRequest,
-  QuantScanPayload,
-  QuantScanRequest,
-  TechnicalScanPayload,
-  SignalsPayload,
-  SignalsRequest,
-  TradingVolumesPayload,
-  TradingVolumesRequest,
-  StocksPayload,
-  StocksRequest,
-  DiscoveryRequest,
-  DiscoverySnapshot,
-  DiscoveryUniverse,
   MomentumPayload,
-  MomentumRequest,
-  OptionQuotesPayload,
-  OptionQuotesRequest,
   OptionsChainPayload,
-  OptionsChainRequest,
-  OptionsExpirationsPayload,
-  OptionsExpirationsRequest,
-  ProjectionsPayload,
-  ProjectionsRequest,
-  ReturnsPayload,
-  ReturnsRequest,
-  FundamentalsPayload,
-  FundamentalsRequest,
-  FundamentalsPagePayload,
-  FundamentalsPageRequest,
-  NewsPayload,
-  NewsRequest,
-  NewsPageRequest,
-  NewsPagePayload,
-  NewsTickerSearchRequest,
-  NewsTickerSearchPayload,
-  NewsPreviewRequest,
-  NewsPreviewPayload,
-  NewsThumbnailRequest,
-  NewsThumbnailPayload,
-  OptionsPayload,
-  OptionsRequest,
-  PersonalFinanceMutation,
   PersonalFinancePayload,
-  PortfolioMutation,
   PortfolioPayload,
+  PreMarketPayload,
+  PriceScreenPayload,
   QuotesPayload,
-  QuotesRequest,
-  TargetsPayload,
-  TargetsRequest,
+  TradingVolumesPayload,
   UpDownPayload,
-  UpDownRequest,
   UpDownTargetsPayload,
-  UpDownTargetsRequest,
   ValuationPayload,
-  ValuationRequest,
-  EconomicPayload,
-  EconomicRequest,
-  InstitutionActivityPayload,
-  InstitutionActivityRequest,
-  InstitutionTickerActivityPayload,
-  InstitutionTickerActivityRequest,
-  IpoCompletedPayload,
-  IpoCompletedRequest,
-  IpoUpcomingPayload,
-  IpoUpcomingRequest,
-  PoliticsExportPayload,
-  PoliticsExportRequest,
-  PoliticsPagePayload,
-  PoliticsPageRequest,
   YouTubePayload,
-  YouTubeRequest,
-  YouTubeThumbnailPayload,
-  YouTubeThumbnailRequest,
 } from '../shared/contract.js'
 import { DEFAULT_CLOCK_COUNTRY, DEFAULT_OBSCURED_TABS, MACRO_SYMBOLS, TABS } from '../shared/contract.js'
 import {
@@ -281,7 +156,7 @@ import {
   SIGNALS_SOURCE,
 } from './yahoo/signals.js'
 import { getTradingVolumes, TRADING_VOLUMES_SOURCE } from './yahoo/tradingVolumes.js'
-import { getStocks, refreshStocksQuote, STOCKS_SOURCE } from './yahoo/stocks.js'
+import { getStocks, STOCKS_SOURCE } from './yahoo/stocks.js'
 import { getDiscoverySnapshot, getDiscoveryUniverse } from './yahoo/discovery.js'
 import { getCloses, getClosesBatch, getDailyBarsBatch, periodReturn } from './yahoo/history.js'
 import { getOptionQuotes } from './yahoo/optionQuotes.js'
@@ -340,114 +215,53 @@ import { runTechnicalScan, TECHNICAL_SOURCE } from './yahoo/technicalScreen.js'
 import { clearYouTubeCache, getYouTube, YOUTUBE_SOURCE } from './youtube.js'
 import { getYouTubeThumbnail } from './youtubeImages.js'
 
-/**
- * The seam the renderer talks to.
- *
- * Everything below is Yahoo-over-Node today. When the Python-heavy pages arrive, a
- * second implementation backed by a FastAPI sidecar can satisfy this same interface
- * and the renderer will not notice.
- */
-export interface MarketDataProvider {
-  backtest(request: BacktestRequest): Promise<Envelope<BacktestPayload>>
-  quantScan(request: QuantScanRequest): Promise<Envelope<QuantScanPayload | null>>
-  technicalScan(): Promise<Envelope<TechnicalScanPayload | null>>
-  quantPair(request: QuantPairRequest): Promise<Envelope<QuantPairDetail | null>>
-  youtube(request: YouTubeRequest): Promise<Envelope<YouTubePayload>>
-  youtubeThumbnail(
-    request: YouTubeThumbnailRequest,
-  ): Promise<Envelope<YouTubeThumbnailPayload>>
-  quotes(request: QuotesRequest): Promise<Envelope<QuotesPayload>>
-  chart(request: ChartRequest): Promise<Envelope<ChartPayload>>
-  chartsHistory(request: ChartsHistoryRequest): Promise<Envelope<ChartsHistoryPayload>>
-  chartsCompare(request: ChartsCompareRequest): Promise<Envelope<ChartsComparePayload>>
-  chartsRelationship(request: ChartsRelationshipRequest): Promise<Envelope<ChartsRelationshipPayload>>
-  options(request: OptionsRequest): Promise<Envelope<OptionsPayload>>
-  targets(request: TargetsRequest): Promise<Envelope<TargetsPayload>>
-  news(request: NewsRequest): Promise<Envelope<NewsPayload>>
-  newsPage(request: NewsPageRequest): Promise<Envelope<NewsPagePayload>>
-  newsTickerSearch(request: NewsTickerSearchRequest): Promise<Envelope<NewsTickerSearchPayload>>
-  newsArticle(request: NewsPreviewRequest): Promise<Envelope<NewsPreviewPayload>>
-  newsThumbnail(request: NewsThumbnailRequest): Promise<Envelope<NewsThumbnailPayload>>
-  fundamentals(request: FundamentalsRequest): Promise<Envelope<FundamentalsPayload>>
-  fundamentalsPage(request: FundamentalsPageRequest): Promise<Envelope<FundamentalsPagePayload>>
-  returns(request: ReturnsRequest): Promise<Envelope<ReturnsPayload>>
-  momentum(request: MomentumRequest): Promise<Envelope<MomentumPayload>>
-  analytics(request: AnalyticsRequest): Promise<Envelope<AnalyticsPayload>>
-  optionQuotes(request: OptionQuotesRequest): Promise<Envelope<OptionQuotesPayload>>
-  portfolio(): Promise<Envelope<PortfolioPayload>>
-  mutatePortfolio(mutation: PortfolioMutation): Promise<Envelope<PortfolioPayload>>
-  cards(): Promise<Envelope<CardsPayload>>
-  mutateCards(mutation: CardsMutation): Promise<Envelope<CardsPayload>>
-  cardsPerformance(request: CardsPerformanceRequest): Promise<Envelope<CardsPerformancePayload>>
-  personalFinance(): Promise<Envelope<PersonalFinancePayload>>
-  mutatePersonalFinance(
-    mutation: PersonalFinanceMutation,
-  ): Promise<Envelope<PersonalFinancePayload>>
-  fx(request: FxRequest): Promise<Envelope<FxPayload>>
-  globalMarkets(request: GlobalMarketsRequest): Promise<Envelope<GlobalMarketsPayload>>
-  preMarket(request: PreMarketRequest): Promise<Envelope<PreMarketPayload>>
-  tradingVolumes(request: TradingVolumesRequest): Promise<Envelope<TradingVolumesPayload>>
-  marketCapSales(request: { symbols: string[]; force?: boolean }): Promise<Envelope<Record<string, number | null>>>
-  marketCap(request: MarketCapRequest): Promise<Envelope<MarketCapPayload>>
-  priceScreen(request: PriceScreenRequest): Promise<Envelope<PriceScreenPayload>>
-  signals(request: SignalsRequest): Promise<Envelope<SignalsPayload | null>>
-  calendarMonth(request: CalendarMonthRequest): Promise<Envelope<CalendarMonthPayload>>
-  earningsCalendar(request: EarningsCalendarRequest): Promise<Envelope<EarningsCalendarPayload>>
-  crypto(request: CryptoRequest): Promise<Envelope<CryptoPayload>>
-  bmnr(request: BmnrRequest): Promise<Envelope<BmnrPayload>>
-  hood(request: HoodRequest): Promise<Envelope<HoodPayload>>
-  hims(request: HimsRequest): Promise<Envelope<HimsPayload>>
-  sofi(request: SofiRequest): Promise<Envelope<SofiPayload>>
-  mu(request: MuRequest): Promise<Envelope<MuPayload>>
-  googl(request: GooglRequest): Promise<Envelope<GooglPayload>>
-  nvda(request: NvdaRequest): Promise<Envelope<NvdaPayload>>
-  anthropic(request: AnthropicRequest): Promise<Envelope<AnthropicPayload>>
-  amzn(request: AmznRequest): Promise<Envelope<AmznPayload>>
-  avgo(request: AvgoRequest): Promise<Envelope<AvgoPayload>>
-  homebuilders(request: HomebuildersRequest): Promise<Envelope<HomebuildersPayload>>
-  semiconductors(request: SemiconductorsRequest): Promise<Envelope<SemiconductorsPayload>>
-  vst(request: VstRequest): Promise<Envelope<VstPayload>>
-  sp500(request: Sp500Request): Promise<Envelope<Sp500Data>>
-  sp500Breadth(request: Sp500BreadthRequest): Promise<Envelope<Sp500Breadth>>
-  gold(request: GoldRequest): Promise<Envelope<GoldPayload>>
-  oil(request: OilRequest): Promise<Envelope<OilPayload>>
-  heatmap(request: HeatmapRequest): Promise<Envelope<HeatmapPayload>>
-  etfHoldings(request: EtfHoldingsRequest): Promise<Envelope<EtfHoldingsPayload>>
-  etfArbitrage(request: EtfArbitrageRequest): Promise<Envelope<EtfArbitragePayload>>
-  etfAum(request: EtfAumRequest): Promise<Envelope<EtfAumPayload>>
-  upDown(request: UpDownRequest): Promise<Envelope<UpDownPayload>>
-  upDownTargets(request: UpDownTargetsRequest): Promise<Envelope<UpDownTargetsPayload>>
-  valuation(request: ValuationRequest): Promise<Envelope<ValuationPayload>>
-  money(request: MoneyRequest): Promise<Envelope<MoneyPayload>>
-  economic(request: EconomicRequest): Promise<Envelope<EconomicPayload>>
-  institutionActivity(
-    request: InstitutionActivityRequest,
-  ): Promise<Envelope<InstitutionActivityPayload>>
-  institutionTickerActivity(
-    request: InstitutionTickerActivityRequest,
-  ): Promise<Envelope<InstitutionTickerActivityPayload>>
-  ipoUpcoming(request: IpoUpcomingRequest): Promise<Envelope<IpoUpcomingPayload>>
-  ipoCompleted(request: IpoCompletedRequest): Promise<Envelope<IpoCompletedPayload>>
-  politicsPage(request: PoliticsPageRequest): Promise<Envelope<PoliticsPagePayload>>
-  politicsExport(request: PoliticsExportRequest): Promise<Envelope<PoliticsExportPayload>>
-  stocks(request: StocksRequest): Promise<Envelope<StocksPayload>>
-  discoveryUniverse(): Promise<Envelope<DiscoveryUniverse>>
-  discovery(request: DiscoveryRequest): Promise<Envelope<DiscoverySnapshot | null>>
-  optionsChain(request: OptionsChainRequest): Promise<Envelope<OptionsChainPayload>>
-  optionsExpirations(
-    request: OptionsExpirationsRequest,
-  ): Promise<Envelope<OptionsExpirationsPayload>>
-  projections(request: ProjectionsRequest): Promise<Envelope<ProjectionsPayload>>
-  settings(): Promise<Envelope<AppSettings>>
-  mutateSettings(mutation: AppSettingsMutation): Promise<Envelope<AppSettings>>
-  /**
-   * The Settings page's User Data buttons. The file dialogs stay in the IPC layer, so
-   * these take a resolved path and a sidecar implementation can satisfy them too.
-   */
+type ProviderServiceKey =
+  | 'backtest' | 'quantScan' | 'technicalScan' | 'quantPair' | 'youtube' | 'youtubeThumbnail'
+  | 'quotes' | 'chart' | 'chartsHistory' | 'chartsCompare' | 'chartsRelationship'
+  | 'options' | 'targets' | 'news' | 'newsPage' | 'newsTickerSearch' | 'newsArticle' | 'newsThumbnail'
+  | 'fundamentals' | 'fundamentalsPage' | 'returns' | 'momentum' | 'analytics' | 'optionQuotes'
+  | 'portfolio' | 'mutatePortfolio' | 'cards' | 'mutateCards' | 'cardsPerformance'
+  | 'personalFinance' | 'mutatePersonalFinance' | 'fx' | 'globalMarkets' | 'preMarket'
+  | 'tradingVolumes' | 'marketCapSales' | 'marketCap' | 'priceScreen' | 'signals'
+  | 'calendarMonth' | 'earningsCalendar' | 'crypto' | 'bmnr' | 'gold' | 'oil'
+  | 'heatmap' | 'etfHoldings' | 'etfArbitrage' | 'etfAum' | 'upDown' | 'upDownTargets'
+  | 'valuation' | 'economic' | 'institutionActivity' | 'institutionTickerActivity'
+  | 'ipoUpcoming' | 'ipoCompleted' | 'politicsPage' | 'politicsExport'
+  | 'stocks' | 'discoveryUniverse' | 'discovery' | 'optionsChain' | 'optionsExpirations' | 'projections'
+  | 'settings' | 'mutateSettings'
+
+export type MarketServiceImplementation = Pick<DesktopApi, ProviderServiceKey> & {
   exportUserData(targetPath: string): Promise<Envelope<MaintenanceResult>>
   importUserData(sourcePath: string): Promise<Envelope<MaintenanceResult>>
   clearUserData(): Promise<Envelope<MaintenanceResult>>
   resetCache(): Promise<Envelope<MaintenanceResult>>
+}
+
+async function markScreenEnvelope<
+  Row extends Parameters<typeof markEquityScreenRows>[0][number],
+  T extends { rows: Row[]; source: string },
+>(
+  result: Envelope<T>,
+  force: boolean,
+  filterPriceRange?: { min: number; max: number },
+): Promise<Envelope<T>> {
+  if (!result.data?.rows) return result
+  const marked = await markEquityScreenRows<Row>(result.data.rows, force)
+  const rows = filterPriceRange
+    ? marked.rows.filter(row => row.price !== null && row.price >= filterPriceRange.min && row.price <= filterPriceRange.max)
+    : marked.rows
+  const data: T = {
+    ...result.data,
+    rows,
+    source: marked.marked ? `${result.data.source} screen candidates; ${marked.sources.join(' + ')} current quotes` : result.data.source,
+  }
+  if (!marked.errors.length) return { ...result, data }
+  return {
+    ...result,
+    data,
+    errors: [...result.errors, ...marked.errors],
+    meta: { ...result.meta, freshness: 'partial', failureReason: marked.errors.map(error => error.reason).join(' · ') },
+  }
 }
 
 /** The all-empty page the Crypto handler falls back to when every stage is unreachable. */
@@ -695,7 +509,7 @@ function upDownEnvelope(result: UpDownFetchResult): Envelope<UpDownPayload> {
   }
 }
 
-const providerImplementation: MarketDataProvider = {
+export const rawMarketServices: MarketServiceImplementation = {
   async quotes({ holdings, force, includeMacro = true, includeSectors = true }) {
     const macroSymbols = includeMacro ? MACRO_SYMBOLS.map((entry) => entry.symbol) : []
     const [batch, classifications] = await Promise.all([
@@ -1329,9 +1143,12 @@ const providerImplementation: MarketDataProvider = {
   },
 
   marketCapSales: (request) => getMarketCapSales(request.symbols, request.force),
-  marketCap: (request) => marketCapEnvelope(request?.force, undefined, undefined, request?.tier),
+  async marketCap(request) {
+    const result = await marketCapEnvelope(request?.force, undefined, undefined, request?.tier)
+    return markScreenEnvelope(result, Boolean(request?.force))
+  },
 
-  async priceScreen({ minimumPrice, maximumPrice }) {
+  async priceScreen({ minimumPrice, maximumPrice, force }) {
     const empty: PriceScreenPayload = {
       rows: [],
       source: PRICE_SCREEN_SOURCE,
@@ -1341,7 +1158,8 @@ const providerImplementation: MarketDataProvider = {
       maximumPrice,
     }
     try {
-      return ok(await getPriceScreen(minimumPrice, maximumPrice), PRICE_SCREEN_SOURCE)
+      const result = ok(await getPriceScreen(minimumPrice, maximumPrice), PRICE_SCREEN_SOURCE)
+      return await markScreenEnvelope(result, Boolean(force), { min: minimumPrice, max: maximumPrice })
     } catch (error) {
       return failed(empty, describeError(error), PRICE_SCREEN_SOURCE)
     }
@@ -1415,22 +1233,6 @@ const providerImplementation: MarketDataProvider = {
       return failed(emptyBmnrPayload(), describeError(error), BMNR_SOURCE)
     }
   },
-
-  hood: getHood,
-  hims: getHims,
-  sofi: getSofi,
-  mu: getMu,
-  googl: getGoogl,
-  nvda: getNvda,
-  anthropic: getAnthropic,
-  amzn: getAmzn,
-  avgo: getAvgo,
-  homebuilders: getHomebuilders,
-  semiconductors: getSemiconductors,
-  vst: getVst,
-
-  sp500: getSp500,
-  sp500Breadth: getSp500Breadth,
 
   async gold({ force }) {
     try {
@@ -1562,8 +1364,6 @@ const providerImplementation: MarketDataProvider = {
       return failed(empty, describeError(error), UP_DOWN_SOURCE)
     }
   },
-
-  money: (request) => getMoney(request),
 
   /**
    * An Economic load is `partial`, never `failed`, while any provider answered.
@@ -2065,40 +1865,10 @@ const providerImplementation: MarketDataProvider = {
   },
 }
 
-/** Preserve source provenance through every provider entrypoint, including nested caches. */
-export const yahooProvider: MarketDataProvider = new Proxy(providerImplementation, {
-  get(target, property, receiver) {
-    const method = Reflect.get(target, property, receiver)
-    if (typeof method !== 'function') return method
-    return (...args: unknown[]) => withSourceEnvelope(async () => {
-      const result = await method.apply(target, args)
-      const force = Boolean((args[0] as { force?: boolean } | undefined)?.force)
-      if ((property === 'marketCap' || property === 'priceScreen') && result.data?.rows) {
-        const marked = await markEquityScreenRows(result.data.rows, force)
-        const rows = property === 'priceScreen' ? marked.rows.filter(row => row.price !== null
-          && row.price >= result.data.minimumPrice && row.price <= result.data.maximumPrice) : marked.rows
-        result.data = { ...result.data, rows,
-          source: marked.marked ? `${result.data.source} screen candidates; ${marked.sources.join(' + ')} current quotes` : result.data.source }
-        if (marked.errors.length) {
-          result.errors = [...result.errors, ...marked.errors]
-          result.meta = { ...result.meta, freshness: 'partial', failureReason: marked.errors.map(error => error.reason).join(' · ') }
-        }
-      }
-      if (['googl', 'nvda', 'amzn', 'avgo', 'mu', 'sofi', 'vst', 'hood', 'hims'].includes(String(property)) && result.data?.market) {
-        try {
-          result.data = { ...result.data, market: await refreshStocksQuote(result.data.market, Boolean((args[0] as { force?: boolean } | undefined)?.force)) }
-          if (property === 'sofi' && result.data.market.currentQuote) {
-            const quote = result.data.market.currentQuote
-            result.data = { ...result.data, price: quote.price, changePct: quote.change, priceAsOf: quote.asOf,
-              valuation: sofiBookRatios(quote.price, result.data.reports?.quarters.at(-1)) }
-          }
-        } catch (error) {
-          const reason = `Current price refresh failed: ${describeError(error)}`
-          result.errors = [...result.errors, err('market prices', reason, 'quote')]
-          result.meta = { ...result.meta, freshness: 'partial', failureReason: reason }
-        }
-      }
-      return result
-    })
-  },
-})
+/** Explicit source-envelope wrapper for direct callers and probes; main-process transports dispatch through services/dispatcher.ts. */
+export const yahooProvider: MarketServiceImplementation = Object.fromEntries(
+  Object.entries(rawMarketServices).map(([name, fn]) => [
+    name,
+    (...args: unknown[]) => withSourceEnvelope(() => (fn as (...callArgs: unknown[]) => Promise<Envelope<unknown>>)(...args)),
+  ]),
+) as unknown as MarketServiceImplementation

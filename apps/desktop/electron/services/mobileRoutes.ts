@@ -1,31 +1,38 @@
 import Ajv, { type ValidateFunction } from 'ajv'
 import { z } from 'zod'
 import schemas from '../../mcp/schemas.json'
-import type { Operation } from '../../mcp/operations.js'
-import { createServiceRoutes } from '../mcp/routes.js'
-import { CHANNELS, type StoredDataVerification } from '../shared/contract.js'
+import { CHANNELS, type Envelope, type StoredDataVerification } from '../shared/contract.js'
 import { ok } from '../shared/envelope.js'
-import { notificationCommandSchema } from '../shared/notifications.js'
-import { mobileTelegramCommandSchema, type MobileTelegram, type MobileTelegramCommand } from '../shared/telegram.js'
-import { getHeatmapProgress } from './heatmap.js'
 import { normalizeEtfKey } from '../shared/heatmap.js'
+import type { ArticlePdfRequest } from '../shared/articles.js'
+import { notificationCommandSchema, type NotificationCommand, type NotificationsState } from '../shared/notifications.js'
+import { mobileTelegramCommandSchema, type MobileTelegram, type MobileTelegramCommand } from '../shared/telegram.js'
+import type { ServiceOperationName, ServiceOperationSpec } from '../shared/operationCatalog.js'
+import { getSharedDispatcher, type MainDispatcher } from './dispatcher.js'
+import { getHeatmapProgress } from './heatmap.js'
 import { readPageProgress } from './pageProgress.js'
 import { verifyStoredData } from './portfolioStore.js'
-import { notificationsCommand, notificationsStatus } from './notificationsHost.js'
-import { articlePdfRequestSchema, renderArticlePdf } from './articlePdf.js'
 import { MobileDownload, MobileRequestError } from './mobileHttp.js'
 import { readUserDataBackup } from './automaticBackup.js'
-import { renderMobileArticleArchive } from './mobileArticleArchive.js'
 
-const desktopOperations = new Set<Operation>(['screenshot', 'browserStatus', 'browserResearch', 'apiUsage', 'operationStatus', 'companyOverview', 'portfolioBriefing'])
-const mutationChannels: Partial<Record<Operation, string>> = {
-  mutatePortfolio: CHANNELS.portfolioMutate, mutateCards: CHANNELS.cardsMutate,
-  mutatePersonalFinance: CHANNELS.personalFinanceMutate, mutateArticles: CHANNELS.articlesMutate,
-  mutateSettings: CHANNELS.settingsMutate,
-}
-const withoutArguments = new Set<Operation>(['portfolio', 'cards', 'personalFinance', 'articles', 'settings', 'discoveryUniverse', 'technicalScan'])
 const verifyInput = z.object({ kind: z.enum(['portfolio', 'personalFinance']), expected: z.record(z.string(), z.unknown()) }).strict()
 const readKey = z.string().min(1).max(100_000)
+const articlePdfRequestSchema = z.object({
+  all: z.boolean(),
+  articles: z.array(z.object({ title: z.string().max(300), html: z.string().min(1).max(8_000_000) })).min(1),
+}).refine(request => request.all || request.articles.length === 1, 'Choose one article for a single PDF export.')
+
+export interface MobileRoutesHost {
+  dispatcher?: MainDispatcher
+  readPageProgress?: (key: string) => unknown
+  getHeatmapProgress?: (etf: ReturnType<typeof normalizeEtfKey>) => unknown
+  verifyStoredData?: (request: StoredDataVerification) => Promise<boolean>
+  notificationsStatus?: () => Promise<Envelope<NotificationsState>>
+  notificationsCommand?: (command: NotificationCommand) => Promise<Envelope<NotificationsState>>
+  renderArticlePdf?: (html: string) => Promise<Buffer>
+  renderMobileArticleArchive?: (articles: ArticlePdfRequest['articles']) => Promise<Buffer>
+  readUserDataBackup?: () => Promise<Buffer>
+}
 
 function redactPath(result: unknown) {
   if (!result || typeof result !== 'object' || !('data' in result)) return result
@@ -35,28 +42,42 @@ function redactPath(result: unknown) {
   return { ...result, data: { ...portable, sourcePath: '' } }
 }
 
-export function createMobileRoutes(telegram: (command?: MobileTelegramCommand) => Promise<MobileTelegram>) {
+/**
+ * Thin Mobile HTTP adapter over the shared main-process dispatcher and declarative operation catalog.
+ *
+ * Eligible operations come directly from `SERVICE_OPERATIONS[*].transports.mobile` rather than
+ * subtracting from MCP routes, and Electron-only host services are injected or lazily loaded so
+ * this module runs in offline Node probes without Electron.
+ */
+export function createMobileRoutes(
+  telegram: (command?: MobileTelegramCommand) => Promise<MobileTelegram>,
+  host: MobileRoutesHost = {},
+) {
   const ajv = new Ajv({ strict: false })
   let exportingPdf = false
-  const tools = new Map<string, { operation: Operation; run: (request: unknown) => unknown; validate?: ValidateFunction }>()
-  for (const [operation, run] of createServiceRoutes()) {
-    if (desktopOperations.has(operation)) continue
-    const channel = mutationChannels[operation] ?? CHANNELS[operation as keyof typeof CHANNELS]
-    if (!channel || !(operation in schemas)) throw new Error(`Missing mobile service definition: ${operation}`)
-    tools.set(channel, { operation, run })
+  const dispatcher = host.dispatcher ?? getSharedDispatcher()
+  const pageProgress = host.readPageProgress ?? readPageProgress
+  const heatmapProgress = host.getHeatmapProgress ?? getHeatmapProgress
+  const verifyData = host.verifyStoredData ?? verifyStoredData
+  const readBackup = host.readUserDataBackup ?? readUserDataBackup
+
+  const tools = new Map<string, { operation: ServiceOperationName; spec: ServiceOperationSpec; run: (request: unknown) => unknown; validate?: ValidateFunction }>()
+  for (const [channel, route] of dispatcher.createMobileServiceRoutes()) {
+    if (!(route.operation in schemas)) throw new Error(`Missing mobile service schema: ${route.operation}`)
+    tools.set(channel, { ...route })
   }
 
   return async (channel: string, args: unknown[]) => {
     const [value] = args
     const tool = tools.get(channel)
     if (tool) {
-      const { operation, run } = tool
-      if (withoutArguments.has(operation)) return redactPath(await run(undefined))
+      const { operation, spec, run } = tool
+      if (spec.request === 'none') return redactPath(await run(undefined))
       let request = value
       if (operation === 'quantScan' && request === null) request = {}
       const { background, backgroundOrder, ...fields } = request && typeof request === 'object' && !Array.isArray(request)
         ? request as Record<string, unknown> : {}
-      tool.validate ??= ajv.compile(schemas[operation])
+      tool.validate ??= ajv.compile(schemas[operation as keyof typeof schemas])
       if (!tool.validate(fields)) throw new MobileRequestError('Invalid request for this Budget Terminal feature.')
       return redactPath(await run({
         ...fields,
@@ -67,22 +88,26 @@ export function createMobileRoutes(telegram: (command?: MobileTelegramCommand) =
     switch (channel) {
       case CHANNELS.pageProgress: {
         const key = readKey.safeParse(value)
-        return key.success ? readPageProgress(key.data) : null
+        return key.success ? pageProgress(key.data) : null
       }
       case CHANNELS.heatmapProgress:
-        return typeof value === 'string' && value.length < 50 ? getHeatmapProgress(normalizeEtfKey(value)) : null
+        return typeof value === 'string' && value.length < 50 ? heatmapProgress(normalizeEtfKey(value)) : null
       case CHANNELS.verifyStoredData: {
         const input = verifyInput.safeParse(value)
-        return ok(input.success && await verifyStoredData(input.data as unknown as StoredDataVerification).catch(() => false), 'portfolio store')
+        return ok(input.success && await verifyData(input.data as unknown as StoredDataVerification).catch(() => false), 'portfolio store')
       }
       case CHANNELS.notificationsStatus: {
-        const result = await notificationsStatus()
-        return { ...result, data: { ...result.data, setupError: '', storageError: result.data.storageError ? 'Notification storage is unavailable.' : '' } }
+        const status = host.notificationsStatus
+          ? await host.notificationsStatus()
+          : await (await import('./notificationsHost.js')).notificationsStatus()
+        return { ...status, data: { ...status.data, setupError: '', storageError: status.data.storageError ? 'Notification storage is unavailable.' : '' } }
       }
       case CHANNELS.notificationsCommand: {
         const input = notificationCommandSchema.safeParse(value)
         if (!input.success) break
-        return notificationsCommand(input.data)
+        return host.notificationsCommand
+          ? host.notificationsCommand(input.data)
+          : (await import('./notificationsHost.js')).notificationsCommand(input.data)
       }
       case CHANNELS.exportArticlesPdf: {
         const input = articlePdfRequestSchema.safeParse(value)
@@ -91,9 +116,12 @@ export function createMobileRoutes(telegram: (command?: MobileTelegramCommand) =
         if (exportingPdf) throw new MobileRequestError('An article export is already running. Try again when it finishes.', 503)
         exportingPdf = true
         try {
-          return input.data.all
-            ? new MobileDownload(await renderMobileArticleArchive(input.data.articles), 'application/zip')
-            : new MobileDownload(await renderArticlePdf(input.data.articles[0].html), 'application/pdf')
+          if (input.data.all) {
+            const renderArchive = host.renderMobileArticleArchive ?? (await import('./mobileArticleArchive.js')).renderMobileArticleArchive
+            return new MobileDownload(await renderArchive(input.data.articles), 'application/zip')
+          }
+          const renderPdf = host.renderArticlePdf ?? (await import('./articlePdf.js')).renderArticlePdf
+          return new MobileDownload(await renderPdf(input.data.articles[0].html), 'application/pdf')
         } finally { exportingPdf = false }
       }
       case 'mobile:telegram': {
@@ -103,7 +131,7 @@ export function createMobileRoutes(telegram: (command?: MobileTelegramCommand) =
         return telegram(input.data)
       }
       case 'mobile:backup':
-        return readUserDataBackup()
+        return readBackup()
     }
     throw new MobileRequestError('This action is available in the desktop application.', 404)
   }
