@@ -1,7 +1,6 @@
 import type { EnvelopeError, Quote } from '../shared/contract.js'
-import { equityMarket } from '../shared/equityMarkets.js'
 import { getPreferredQuoteOverlay, getQuote } from './yahoo/quotes.js'
-import { finnhubQuotes, finnhubSymbol } from './finnhubQuotes.js'
+import { hasLiveQuoteRoute } from './quoteRouter.js'
 
 /** Overlay only current prices. Screener ranks, reported multiples, volumes and
  * historical stock returns keep their own source and measurement basis.
@@ -12,10 +11,9 @@ export async function markEquityScreenRows<Row extends { ticker: string; price: 
   marked: boolean
   sources: string[]
 }> {
-  const useFinnhub = await finnhubQuotes.configured('AAPL')
   const candidates = new Map<string, boolean>()
   for (const { ticker, price } of rows) {
-    if (!equityMarket(ticker) && !(useFinnhub && finnhubSymbol(ticker))) continue
+    if (!await hasLiveQuoteRoute(ticker)) continue
     candidates.set(ticker, (candidates.get(ticker) ?? true) && price !== null)
   }
   const quotes = new Map<string, Quote>()

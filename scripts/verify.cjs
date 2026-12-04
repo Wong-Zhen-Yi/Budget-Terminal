@@ -51,7 +51,7 @@ const RULES = [
   [/electron\/services\/(appUpdates|packagedUpdates)|electron\/shared\/appUpdate|electron\/buildInfo|electron\.vite\.config|^scripts\/update/, ['app-updates']],
   [/src\/components\/settings\/|src\/pages\/SettingsPage/, ['settings', 'settings-ui']],
   [/src\/mobile\//, ['mobile-access']],
-  [/electron\/services\/(finnhub|yahoo\/quotes|hyperliquid)/, ['finnhub', 'hyperliquid-equities', 'stocks']],
+  [/electron\/services\/(finnhub|yahoo\/quotes|hyperliquid|quoteRouter)/, ['finnhub', 'hyperliquid-equities', 'stocks']],
 ]
 /** Words too generic to name a probe. */
 const STOP = new Set(['index', 'types', 'type', 'utils', 'util', 'main', 'app', 'page', 'pages', 'shared', 'client', 'queries', 'query', 'api',

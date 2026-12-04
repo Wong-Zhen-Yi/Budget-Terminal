@@ -11,9 +11,8 @@ import { getYahooSeries } from './yahoo/series.js'
 import { createBulkQuoteLoader } from './yahoo/bulkQuotes.js'
 import { withYahooSummary } from './yahoo/requests.js'
 import { fetchPortfolioNews } from './yahoo/newsPage.js'
-import { equityMarket } from '../shared/equityMarkets.js'
 import { getPreferredQuoteOverlay, getQuote } from './yahoo/quotes.js'
-import { finnhubQuotes } from './finnhubQuotes.js'
+import { hasLiveQuoteRoute } from './quoteRouter.js'
 
 const SOURCE = 'Yahoo Finance; company and ETF issuer catalog'
 const DAY = 86_400_000
@@ -52,7 +51,7 @@ const defaults: HomebuilderFetchers = {
     else if (series.value.stale) warnings.push('History refresh failed; showing cached data.')
     if (!history.length) warnings.push('Adjusted price history unavailable.')
     const stockPrice = finite(raw.regularMarketPrice)
-    const mark = equityMarket(symbol) || await finnhubQuotes.configured(symbol)
+    const mark = await hasLiveQuoteRoute(symbol)
       ? await (stockPrice === null ? getQuote(symbol, force) : getPreferredQuoteOverlay(symbol, force)).catch(error => {
         warnings.push(`Selected price refresh failed: ${describeError(error)}`)
         return undefined

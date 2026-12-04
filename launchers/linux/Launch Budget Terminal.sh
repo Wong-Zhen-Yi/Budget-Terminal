@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build routes live stock quote eligibility and the merged Finnhub/Hyperliquid live stream through one quote router.
 # The shared build unifies service operations behind the declarative operation catalog, main-process dispatcher, and AST-based MCP schema generator.
 # The shared build caps CLI argument nesting below the MCP SDK limit and reads CLI stdin arguments as UTF-8.
 # The shared build reports CLI usage errors as JSON and rejects overflowing or deeply nested argument JSON.

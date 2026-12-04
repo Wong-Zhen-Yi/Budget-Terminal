@@ -18,7 +18,7 @@ import type { AgentsCommand } from '../shared/agents.js'
 import { rendererCacheFlushed } from '../services/rendererCacheShutdown.js'
 import { notificationsStatus, notificationsCommand, onNotificationClick } from '../services/notificationsHost.js'
 import type { NotificationCommand } from '../shared/notifications.js'
-import { hyperliquidEquities } from '../services/hyperliquidEquities.js'
+import { startLiveQuoteStream } from '../services/quoteRouter.js'
 import { cloudSyncCommand, cloudSyncStatus } from '../services/cloudSyncHost.js'
 import { liveStatusEvents } from '../services/liveStatusEvents.js'
 import { finnhubQuotes } from '../services/finnhubQuotes.js'
@@ -54,17 +54,12 @@ export function registerIpcHandlers(
     if (!Array.isArray(symbols) || symbols.length > 2000 || symbols.some(symbol => typeof symbol !== 'string' || symbol.length > 32)) throw new Error('Invalid visible symbols')
     finnhubQuotes.setVisibleSymbols(symbols)
   })
-  finnhubQuotes.start()
-  const stopFinnhubUpdates = finnhubQuotes.subscribe(quote => {
-    // A repeated prior close must not overwrite the perp/Yahoo price shown outside its coverage.
-    if (!finnhubQuotes.isCurrent(quote)) return
-    broadcastMobile(CHANNELS.equityMarketChanged, { quotes: [quote], candles: [] })
+  const stopLiveQuotes = startLiveQuoteStream(update => {
+    broadcastMobile(CHANNELS.equityMarketChanged, update)
     for (const window of BrowserWindow.getAllWindows()) {
-      if (!window.webContents.isDestroyed()) window.webContents.send(CHANNELS.equityMarketChanged, { quotes: [quote], candles: [] })
+      if (!window.webContents.isDestroyed()) window.webContents.send(CHANNELS.equityMarketChanged, update)
     }
   })
-  const finnhubPoll = setInterval(() => { void finnhubQuotes.poll() }, 1_200)
-  finnhubPoll.unref()
   const stopLiveStatus = liveStatusEvents.subscribe(event => {
     if (event.kind === 'notifications') broadcastMobile(CHANNELS.liveStatusChanged, event)
     for (const window of BrowserWindow.getAllWindows()) {
@@ -82,15 +77,6 @@ export function registerIpcHandlers(
     if (!parent || !isMobileViewportId(viewport)) throw new Error('Choose a supported mobile viewport size.')
     await launchMobileWindow(parent, viewport)
   })
-  const stopEquityUpdates = hyperliquidEquities.subscribe(async update => {
-    await finnhubQuotes.configured('AAPL')
-    const filtered = { ...update, quotes: update.quotes.filter(quote => !finnhubQuotes.prefers(quote.symbol)) }
-    broadcastMobile(CHANNELS.equityMarketChanged, filtered)
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (!window.webContents.isDestroyed()) window.webContents.send(CHANNELS.equityMarketChanged, filtered)
-    }
-  })
-  hyperliquidEquities.start()
   handle(CHANNELS.browserControl, async (_event, request) => (await import('../services/browser.js')).browserControl(request))
   handle(CHANNELS.browserViewport, async (_event, viewport) => (await import('../services/browser.js')).setBrowserViewport(viewport))
   handle(CHANNELS.youtubePlayer, async (event, viewport) => {
@@ -247,11 +233,7 @@ export function registerIpcHandlers(
     stopWatching()
     stopLiveStatus()
     stopSavedData()
-    stopEquityUpdates()
-    stopFinnhubUpdates()
-    clearInterval(finnhubPoll)
-    finnhubQuotes.close()
-    hyperliquidEquities.close()
+    stopLiveQuotes()
     for (const channel of Object.values(CHANNELS)) ipcMain.removeHandler(channel)
   }
 }

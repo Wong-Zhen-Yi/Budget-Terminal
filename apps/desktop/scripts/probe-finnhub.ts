@@ -388,6 +388,59 @@ async function probePortfolioPriority(): Promise<void> {
   console.log('PASS: portfolio startup seeding, REST queue priority/reservation, cached-read refreshes, live subscription pinning/rotation and portfolio edits')
 }
 
+/** The merged live stream applies ADR 0003 precedence; the route check covers perps and Finnhub keys. */
+async function probeQuoteRouter(): Promise<void> {
+  const { hasLiveQuoteRoute, startLiveQuoteStream } = await import('../electron/services/quoteRouter.js')
+  type Update = import('../electron/shared/contract.js').EquityMarketUpdate
+  type QuoteRow = import('../electron/shared/contract.js').Quote
+  const quote = (symbol: string, asOf: number): QuoteRow => ({ symbol, price: 100, change: 0, absChange: 0, asOf } as QuoteRow)
+  const events: string[] = []
+  let finnhubListener: ((value: QuoteRow) => void) | undefined
+  let equityListener: ((update: Update) => void | Promise<void>) | undefined
+  let polls = 0
+  const finnhub = {
+    start: () => { events.push('finnhub:start') },
+    close: () => { events.push('finnhub:close') },
+    poll: async () => { polls += 1 },
+    configured: async () => true,
+    prefers: (symbol: string) => symbol === 'AAPL',
+    isCurrent: (value: Pick<QuoteRow, 'asOf'>) => (value.asOf ?? 0) > 1_000,
+    subscribe: (listener: (value: QuoteRow) => void) => { finnhubListener = listener; return () => { finnhubListener = undefined; events.push('finnhub:unsubscribe') } },
+  }
+  const hyperliquid = {
+    start: () => { events.push('hyperliquid:start') },
+    close: () => { events.push('hyperliquid:close') },
+    subscribe: (listener: (update: Update) => void | Promise<void>) => { equityListener = listener; return () => { equityListener = undefined; events.push('hyperliquid:unsubscribe') } },
+  }
+  const published: Update[] = []
+  const stop = startLiveQuoteStream(update => published.push(update), { finnhub, hyperliquid, pollMs: 5 })
+  assert.deepEqual(events, ['finnhub:start', 'hyperliquid:start'])
+  finnhubListener!(quote('AAPL', 500))
+  assert.equal(published.length, 0, 'A repeated prior close from Finnhub must not publish')
+  finnhubListener!(quote('AAPL', 2_000))
+  assert.deepEqual(published.at(-1)?.quotes.map(row => row.symbol), ['AAPL'])
+  const candle = { symbol: 'AAPL', market: 'xyz:AAPL', interval: '1m', candle: { time: 1, open: 1, high: 1, low: 1, close: 1, volume: 0 } }
+  await equityListener!({ quotes: [quote('AAPL', 2_000), quote('NVDA', 2_000)], candles: [candle] } as Update)
+  assert.deepEqual(published.at(-1)?.quotes.map(row => row.symbol), ['NVDA'], 'Perp quotes must yield to symbols Finnhub owns')
+  assert.equal(published.at(-1)?.candles.length, 1, 'Perp candles always pass through')
+  await new Promise(done => setTimeout(done, 30))
+  assert(polls > 0, 'The live stream must poll Finnhub')
+  stop()
+  assert.deepEqual(events.slice(2), ['hyperliquid:unsubscribe', 'finnhub:unsubscribe', 'finnhub:close', 'hyperliquid:close'])
+  const settled = polls
+  await new Promise(done => setTimeout(done, 20))
+  assert.equal(polls, settled, 'Stopping the stream must stop Finnhub polling')
+
+  finnhubQuotes.setCredentialLoader(async () => undefined)
+  assert.equal(await hasLiveQuoteRoute('AAPL'), true, 'Mapped stocks route to perps without a Finnhub key')
+  assert.equal(await hasLiveQuoteRoute('ZZZZ'), false, 'Unmapped stocks without a key stay on Yahoo')
+  finnhubQuotes.setCredentialLoader(async () => 'fixture-route-key')
+  assert.equal(await hasLiveQuoteRoute('ZZZZ'), true, 'A saved Finnhub key routes any Finnhub symbol')
+  assert.equal(await hasLiveQuoteRoute('^GSPC'), false, 'Index symbols are not Finnhub stock quotes')
+  finnhubQuotes.setCredentialLoader(async () => undefined)
+  console.log('PASS: live quote stream precedence, candle pass-through, polling lifecycle and live-route eligibility')
+}
+
 try {
   const visibleClient = new QueryClient()
   const visibleIndex = createEquityQueryIndex(visibleClient)
@@ -404,6 +457,7 @@ try {
   await probeRefreshPolicy()
   await probeStream()
   await probePortfolioPriority()
+  await probeQuoteRouter()
   let now = Date.parse('2026-11-13T15:00:00Z')
   let calls = 0
   let currentKey: string | undefined = 'fixture-finnhub-secret'
