@@ -1,4 +1,5 @@
 @echo off
+rem The shared build caps CLI argument nesting below the MCP SDK limit and reads CLI stdin arguments as UTF-8.
 rem The shared build reports CLI usage errors as JSON and rejects overflowing or deeply nested argument JSON.
 rem The shared build lets the shell CLI find the checkout's MCP server from any folder.
 rem The shared build adds a Python shell CLI for the local MCP server in agent-harness.

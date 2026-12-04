@@ -4,6 +4,8 @@ import json
 import os
 import shlex
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -58,42 +60,46 @@ def request(
         fail(ctx, "BACKEND_UNAVAILABLE", str(error))
 
 
+def echo_invalid_command(message: str) -> None:
+    click.echo(json.dumps(cli_error("INVALID_COMMAND", message), ensure_ascii=True))
+
+
 class JsonUsageError(click.ClickException):
-    """A Click parser error printed as the CLI's JSON error object."""
+    """A Click usage error printed to stdout as the CLI's JSON error object."""
 
     def __init__(self, error: click.ClickException) -> None:
         super().__init__(error.format_message())
         self.exit_code = error.exit_code
 
     def show(self, file: Any = None) -> None:
-        click.echo(json.dumps(cli_error("INVALID_COMMAND", self.message), ensure_ascii=True))
+        echo_invalid_command(self.message)
 
 
 class Cli(click.Group):
-    """Report parser errors as JSON when --json is set, keeping Click's exit codes."""
+    """Report usage errors as JSON when --json is set, keeping Click's exit codes."""
 
     def make_context(self, info_name: str | None, args: list[str],
                      parent: click.Context | None = None, **extra: Any) -> click.Context:
-        # Root options failed to parse, so look for --json before the subcommand.
-        leading = []
-        for arg in args:
-            if arg in self.commands:
-                break
-            leading.append(arg)
-        try:
+        # If the root options fail to parse there are no params to read, so
+        # look for --json before the subcommand name.
+        json_mode = "--json" in args[:next(
+            (i for i, arg in enumerate(args) if arg in self.commands), len(args))]
+        with as_json(json_mode):
             return super().make_context(info_name, args, parent, **extra)
-        except click.ClickException as error:
-            if "--json" in leading and not isinstance(error, JsonUsageError):
-                raise JsonUsageError(error) from None
-            raise
 
     def invoke(self, ctx: click.Context) -> Any:
-        try:
+        with as_json(bool(ctx.params.get("json_mode"))):
             return super().invoke(ctx)
-        except click.ClickException as error:
-            if ctx.params.get("json_mode") and not isinstance(error, JsonUsageError):
-                raise JsonUsageError(error) from None
-            raise
+
+
+@contextmanager
+def as_json(json_mode: bool) -> Iterator[None]:
+    try:
+        yield
+    except click.ClickException as error:
+        if json_mode:
+            raise JsonUsageError(error) from None
+        raise
 
 
 @click.group(cls=Cli, invoke_without_command=True)
@@ -177,7 +183,7 @@ def call(ctx: click.Context, name: str, raw: str | None, args_file: str | None) 
             if args_file == "-":
                 if ctx.obj.get("repl"):
                     raise ValueError("Pass a file path inside the REPL.")
-                raw = sys.stdin.read()
+                raw = sys.stdin.buffer.read().decode("utf-8")
             else:
                 # Read here, not in Click, so a missing file is INVALID_ARGUMENTS.
                 raw = Path(args_file).read_text(encoding="utf-8")
@@ -235,7 +241,7 @@ def repl(ctx: click.Context) -> None:
             continue
         except (click.ClickException, ValueError) as error:
             if ctx.obj["json_mode"]:
-                click.echo(json.dumps(cli_error("INVALID_COMMAND", str(error))))
+                echo_invalid_command(str(error))
             elif interactive:
                 skin.error(str(error))
             else:

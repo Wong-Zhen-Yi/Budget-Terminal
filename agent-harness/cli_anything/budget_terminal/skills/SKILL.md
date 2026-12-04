@@ -68,7 +68,8 @@ cli-anything-budget-terminal --json tools call budget_terminal_mutate_portfolio 
   `STALE_REVISION`, a permission refusal, and so on) and a `nextStep`.
   CLI errors are `{"error": {"code": ...}}` with `BACKEND_UNAVAILABLE`,
   `INVALID_ARGUMENTS` (bad or unreadable argument JSON, including numbers
-  outside the double range) or `UNKNOWN_TOOL`.
+  outside the double range and nesting deeper than 100 levels) or
+  `UNKNOWN_TOOL`. Argument files and stdin are read as UTF-8.
 - Exit status 2 means the command line itself was wrong (missing `NAME`, an
   unknown option or command). With `--json` it prints
   `{"error": {"code": "INVALID_COMMAND", ...}}` on stdout.

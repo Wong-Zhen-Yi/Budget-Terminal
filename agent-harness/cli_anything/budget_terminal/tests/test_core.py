@@ -55,10 +55,19 @@ class TestParseArguments:
             "request": {"a": 1.5e308, "b": 9007199254740993}
         }
 
-    def test_excessive_nesting_is_invalid_json(self):
-        raw = '{"request": ' + "[" * 5000 + "0" + "]" * 5000 + "}"
+    @pytest.mark.parametrize("arrays", [100, 300, 5000])
+    def test_excessive_nesting_is_invalid_json(self, arrays):
+        # The MCP SDK cannot serialize about 255 levels; Python recursion fails near 1000.
+        raw = '{"request": ' + "[" * arrays + "0" + "]" * arrays + "}"
         with pytest.raises(ValueError, match="Invalid argument JSON: nesting is too deep"):
             parse_arguments("budget_terminal_portfolio", raw)
+
+    def test_nesting_up_to_the_limit_is_kept(self):
+        raw = '{"request": ' + "[" * 99 + "0" + "]" * 99 + "}"
+        value = parse_arguments("budget_terminal_portfolio", raw)["request"]
+        for _ in range(99):
+            value = value[0]
+        assert value == 0
 
 
 class TestBackendConfiguration:
@@ -97,14 +106,14 @@ class FakeBackend:
         return self.result
 
 
-def run(backend, args):
+def run(backend, args, input=None, charset="utf-8"):
     """Invoke the Click app with the transport replaced."""
     import cli_anything.budget_terminal.budget_terminal_cli as module
 
     original = module.Backend
     module.Backend = lambda *_: backend
     try:
-        return CliRunner().invoke(cli, ["--server", "unused.mjs", *args])
+        return CliRunner(charset=charset).invoke(cli, ["--server", "unused.mjs", *args], input=input)
     finally:
         module.Backend = original
 
@@ -175,19 +184,13 @@ class TestResultFormatting:
         assert json.loads(result.stdout)["error"]["code"] == "INVALID_ARGUMENTS"
         assert backend.calls == []
 
-    def test_args_file_dash_reads_stdin(self):
+    def test_args_file_dash_reads_stdin_as_utf8(self):
+        # Windows pipes default to a legacy code page; arguments are always UTF-8.
         backend = FakeBackend({"isError": False, "content": []})
-        import cli_anything.budget_terminal.budget_terminal_cli as module
-
-        original = module.Backend
-        module.Backend = lambda *_: backend
-        try:
-            result = CliRunner().invoke(cli, ["--server", "unused.mjs", "--json", "tools", "call",
-                                              "x", "--args-file", "-"], input='{"request": {"n": 2}}')
-        finally:
-            module.Backend = original
+        result = run(backend, ["--json", "tools", "call", "x", "--args-file", "-"],
+                     input='{"request": {"name": "café"}}'.encode("utf-8"), charset="cp1252")
         assert result.exit_code == 0, result.output
-        assert backend.calls == [("x", {"request": {"n": 2}})]
+        assert backend.calls == [("x", {"request": {"name": "café"}})]
 
     def test_unknown_schema_is_reported(self):
         result = run(FakeBackend({"tools": [{"name": "a"}]}), ["--json", "tools", "schema", "b"])
