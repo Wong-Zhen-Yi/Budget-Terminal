@@ -17,6 +17,7 @@ import {
 import { manageQueryMemory, QUERY_IDLE_MS } from './api/queryMemory'
 import { registerSnapshot } from './api/snapshotHealth'
 import { isMobileTerminal } from './mobile/client'
+import { startDesktopIdleMode } from './api/idleMode'
 import { ChartWindow } from './components/chartwindow/ChartWindow'
 import { chartWindowSymbol } from './lib/chartWindow'
 import { useChartsStore } from './stores/charts'
@@ -59,6 +60,9 @@ if (import.meta.hot) import.meta.hot.dispose(() => stopLiveStatus?.())
 // the main window owns that cache, and a second writer would replace it.
 const chartSymbol = chartWindowSymbol()
 if (chartSymbol) useChartsStore.getState().setSymbol(chartSymbol)
+// Low-resource idle mode applies to desktop windows; a phone's activity is reported by its own client.
+const stopIdleMode = !isMobileTerminal() ? startDesktopIdleMode(queryClient) : undefined
+if (import.meta.hot) import.meta.hot.dispose(() => stopIdleMode?.())
 const stopAppUpdates = !chartSymbol && !isMobileTerminal() ? subscribeAppUpdates(queryClient) : undefined
 if (import.meta.hot) import.meta.hot.dispose(() => stopAppUpdates?.())
 

@@ -12,3 +12,4 @@ that enforces the old decision.
 | [0003](0003-stock-quote-routing.md) | Stock quotes: Finnhub only for the current session, then Hyperliquid perps, then Yahoo | Accepted |
 | [0004](0004-cloud-sync-is-automatic.md) | Cloud sync starts automatically after Google sign-in | Accepted |
 | [0005](0005-every-page-preloads-at-startup.md) | Every implemented page preloads at startup through a warm task | Accepted |
+| [0006](0006-idle-mode-pauses-desktop-work-only.md) | Idle mode pauses desktop work, never phone service, writes or active work | Accepted |

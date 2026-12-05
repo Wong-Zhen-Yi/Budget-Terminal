@@ -1,4 +1,4 @@
-import { createMobileApi } from './client'
+import { createMobileApi, startMobileActivity } from './client'
 import { installDoubleTap } from './touch'
 import './mobile.css'
 import './portrait.css'
@@ -17,6 +17,7 @@ function reloadOnce() {
 window.addEventListener('vite:preloadError', event => { if (reloadOnce()) event.preventDefault() })
 
 window.api = createMobileApi()
+startMobileActivity()
 installDoubleTap()
 void import('../main').then(() => import('./layout')).then(layout => layout.installMobileLayout()).catch(() => {
   if (reloadOnce()) return

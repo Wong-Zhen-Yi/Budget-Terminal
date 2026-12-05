@@ -12,6 +12,7 @@ import { api, queryKeys } from '@/api/client'
 import { rendererQueryPersister } from '@/api/queryPersistence'
 import { sortRecords, useDataHealth } from '@/stores/dataHealth'
 import '@/styles/appDashboard.css'
+import { isDesktopIdleNow } from '@/api/idleMode'
 
 const colors = ['#20c9ad', '#399dff', '#f5bd50', '#ad7aeb', '#f16f78', '#7895ab']
 interface Datum { id?: string; label: string; value: number; color?: string }
@@ -136,7 +137,7 @@ export function AppDashboard({ settings }: { settings: AppSettings }) {
     // Startup already prepares these local snapshots. First visit renders them
     // immediately; the timer subsequently samples without a first-visit reload.
     if (!client.getQueryData(['apiUsage']) || !client.getQueryData(['cacheStatus']) || !client.getQueryData(['mcpStatus']) || !client.getQueryData(['appMetrics'])) void refresh()
-    const timer = window.setInterval(() => void refresh(), 5_000)
+    const timer = window.setInterval(() => { if (!isDesktopIdleNow()) void refresh() }, 5_000)
     return () => { active = false; window.clearInterval(timer) }
   }, [client])
 

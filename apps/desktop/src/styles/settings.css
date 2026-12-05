@@ -94,6 +94,15 @@
 .settings-labs { display: grid; gap: 8px; }
 .settings-labs h3 { margin-bottom: 4px; font-size: 13px; font-weight: 600; }
 .settings-labs .obscure-switch:disabled { opacity: .6; }
+.idle-mode-timeout { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; color: var(--color-text-muted); font-size: 12px; }
+.idle-mode-timeout input {
+  width: 4.5rem; min-height: 28px; padding: 3px 6px; border: 1px solid var(--color-border-strong); border-radius: 5px;
+  background: var(--color-bg); color: var(--color-text); font-size: 12px; color-scheme: dark;
+}
+.idle-mode-timeout input:disabled { opacity: .6; }
+.idle-mode-timeout input[aria-invalid="true"] { border-color: var(--color-down); }
+.idle-mode-timeout input:focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 2px; }
+.idle-mode-error { flex-basis: 100%; color: var(--color-down); }
 .obscure-page-tools input { flex: 1 1 12rem; min-width: 0; }
 .obscure-page-tools input::placeholder { color: var(--color-text-muted); }
 .obscure-page-tools button:hover, .obscure-switch:hover { background: var(--color-surface-hover); }

@@ -6,6 +6,7 @@ import { MOBILE_DIRECT_LOCAL_PORT, type MobileAccessStatus } from '../shared/mob
 import { createMobileHttp, type MobileRequest } from './mobileHttp.js'
 import { readMobileTailnet, type MobileTailnet } from './mobileTailscale.js'
 import { liveStatusEvents } from './liveStatusEvents.js'
+import { idleAwareInterval, isAppIdle } from './idleMode.js'
 
 let server: Awaited<ReturnType<typeof createMobileHttp>> | undefined
 let localServer: Awaited<ReturnType<typeof createMobileHttp>> | undefined
@@ -16,7 +17,7 @@ let stopped = false
 let error = ''
 let initialization: Promise<void> | undefined
 let changes = Promise.resolve()
-let refresh: ReturnType<typeof setInterval> | undefined
+let stopRefresh: (() => void) | undefined
 let checking: Promise<void> | undefined
 const localSetting = () => join(app.getPath('userData'), 'mobile-access.json')
 const demo = () => Boolean(process.env.BUDGET_TERMINAL_DEMO_DIR)
@@ -41,9 +42,11 @@ async function listen() {
     if (stopped || !enabled) return
     server = await createMobileHttp(join(import.meta.dirname, '../renderer'), createMobileRoutes(mobileTelegram), {
       getTailnet: () => tailnet, directPort: MOBILE_DIRECT_LOCAL_PORT,
+      // A phone refused while idle may be ahead of the slower check; re-check at once so its retry succeeds.
+      onRefused: () => { if (isAppIdle()) void refreshTailnet() },
     }, mobileSource())
-    refresh = setInterval(() => { void refreshTailnet() }, 15_000)
-    refresh.unref()
+    // While the app is idle the saved link keeps working from the last check; re-check every minute.
+    stopRefresh = idleAwareInterval(() => { void refreshTailnet() }, 15_000, 60_000)
     await refreshTailnet()
     error = ''
   } catch {
@@ -101,7 +104,8 @@ export async function mobileAccessStatus() {
 }
 
 async function closeListener() {
-  clearInterval(refresh)
+  stopRefresh?.()
+  stopRefresh = undefined
   tailnet = null
   tailnetIssue = ''
   const active = server

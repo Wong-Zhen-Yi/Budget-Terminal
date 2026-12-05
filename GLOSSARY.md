@@ -18,5 +18,6 @@ several of them are in [docs/adr](docs/adr/README.md).
 - **Demo profile**: a temporary copy of `fixtures/demo-user-data.json` used by `btd -Demo`, `npm run render` and screenshots. Never real data.
 - **Phone preview**: the mobile UI in a phone-sized desktop window (`btd -MobilePreview`, `npm run render -- <page> --mobile`).
 - **Launcher note**: the one-line `rem The shared build ...` / `# The shared build ...` comment added to both double-click launchers for every change (`npm run launcher-note`).
+- **Idle mode**: low-resource idle mode ([docs/idle-mode.md](docs/idle-mode.md)). After the timeout without desktop input the *desktop UI* is idle (polling, maintenance refreshes, quote pushes and animations pause); with no phone use either the *app* is idle (cloud sync and Tailscale checks slow down). Phones never wake the desktop UI (ADR 0006).
 - **Obscure**: privacy mode that masks values on selected pages (`VALUE_MASKED_TABS`).
 - **MCP**: the local Model Context Protocol server (`out/mcp/server.mjs`) exposing app data to Claude and other clients. Every service channel is either allowlisted in `mcp/operations.ts` or listed as desktop-only.

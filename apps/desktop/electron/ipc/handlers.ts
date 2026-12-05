@@ -27,6 +27,8 @@ import { appUpdateStatus, checkForUpdates, restartToUpdate } from '../services/a
 import { configureLaunchOnStartup, launchOnStartupStatus } from '../services/launchOnStartup.js'
 import { broadcastMobile, configureMobileAccess, mobileAccessStatus } from '../services/mobileHost.js'
 import { isMobileViewportId, type MobileViewportId } from '../shared/mobileAccess.js'
+import { createIdleUpdateBuffer } from '../shared/idleMode.js'
+import { configureIdleMode, idleModeStatus, isDesktopIdle, noteIdleActivity, subscribeIdleMode } from '../services/idleMode.js'
 
 export function registerIpcHandlers(
   isTrustedSender: (event: IpcMainInvokeEvent) => boolean,
@@ -49,15 +51,36 @@ export function registerIpcHandlers(
   finnhubQuotes.setCredentialLoader(() => marketApiKeys.getForService('finnhub'))
   finnhubQuotes.setPortfolioLoader(async () => (await readPortfolios()).portfolios
     .filter(portfolio => !portfolio.readOnly).flatMap(portfolio => portfolio.tickers))
-  finnhubQuotes.setForegroundLoader(() => BrowserWindow.getAllWindows().some(window => !window.isDestroyed() && window.isVisible() && !window.isMinimized()))
+  // An idle desktop UI is treated like a background window: Finnhub drops to its slow cadence.
+  finnhubQuotes.setForegroundLoader(() => !isDesktopIdle() &&
+    BrowserWindow.getAllWindows().some(window => !window.isDestroyed() && window.isVisible() && !window.isMinimized()))
   handle(CHANNELS.equityQuoteVisibility, (_event, symbols: unknown) => {
     if (!Array.isArray(symbols) || symbols.length > 2000 || symbols.some(symbol => typeof symbol !== 'string' || symbol.length > 32)) throw new Error('Invalid visible symbols')
     finnhubQuotes.setVisibleSymbols(symbols)
   })
-  const stopLiveQuotes = startLiveQuoteStream(update => {
-    broadcastMobile(CHANNELS.equityMarketChanged, update)
+  const sendEquity = (update: unknown) => {
     for (const window of BrowserWindow.getAllWindows()) {
       if (!window.webContents.isDestroyed()) window.webContents.send(CHANNELS.equityMarketChanged, update)
+    }
+  }
+  // Phones keep the live stream. An idle desktop UI gets nothing to render until it wakes,
+  // then one coalesced update with the latest quote per symbol and every candle bucket.
+  const idleEquity = createIdleUpdateBuffer()
+  const stopLiveQuotes = startLiveQuoteStream(update => {
+    broadcastMobile(CHANNELS.equityMarketChanged, update)
+    if (isDesktopIdle()) idleEquity.add(update)
+    else sendEquity(update)
+  })
+  handle(CHANNELS.idleModeStatus, () => idleModeStatus())
+  handle(CHANNELS.configureIdleMode, (_event, change: unknown) => configureIdleMode(change))
+  handle(CHANNELS.idleActivity, () => { noteIdleActivity('desktop') })
+  const stopIdleMode = subscribeIdleMode(status => {
+    if (!status.desktopIdle) {
+      const pending = idleEquity.drain()
+      if (pending) sendEquity(pending)
+    }
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.webContents.isDestroyed()) window.webContents.send(CHANNELS.idleModeChanged, status)
     }
   })
   const stopLiveStatus = liveStatusEvents.subscribe(event => {
@@ -234,6 +257,7 @@ export function registerIpcHandlers(
     stopLiveStatus()
     stopSavedData()
     stopLiveQuotes()
+    stopIdleMode()
     for (const channel of Object.values(CHANNELS)) ipcMain.removeHandler(channel)
   }
 }

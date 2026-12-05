@@ -7,6 +7,7 @@ import { api } from '@/api/client'
 import { configureRendererCache, rendererCacheSettings, rendererQueryPersister, RENDERER_CACHE_BUSTER, shouldPersistRemoteQuery } from '@/api/queryPersistence'
 import { Button } from '@/components/ui/Button'
 import { readQueryMemoryStats, type QueryMemoryStats } from '@/api/queryMemory'
+import { isDesktopIdleNow } from '@/api/idleMode'
 
 const labels: Record<keyof CacheSettings, string> = {
   rendererMiB: 'Page snapshots (MiB)', marketMiB: 'Market data (MiB)',
@@ -36,7 +37,7 @@ export function CachePanel() {
   const [failure, setFailure] = useState(false)
   useEffect(() => { if (settings) setDraft(settings) }, [settings?.rendererMiB, settings?.marketMiB, settings?.assetsMiB, settings?.retentionDays])
   useEffect(() => {
-    const timer = setInterval(() => setRenderer(rendererQueryPersister.stats()), 2_000)
+    const timer = setInterval(() => { if (!isDesktopIdleNow()) setRenderer(rendererQueryPersister.stats()) }, 2_000)
     return () => clearInterval(timer)
   }, [])
   useEffect(() => {
@@ -51,7 +52,7 @@ export function CachePanel() {
       } finally { busy = false }
     }
     void sample()
-    const timer = setInterval(() => void sample(), 5_000)
+    const timer = setInterval(() => { if (!isDesktopIdleNow()) void sample() }, 5_000)
     return () => { active = false; clearInterval(timer) }
   }, [client])
 

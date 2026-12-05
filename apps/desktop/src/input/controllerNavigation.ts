@@ -1,4 +1,5 @@
 import { ControllerReader, type ControllerAction } from './controller'
+import { isDesktopIdleNow, reportDesktopActivity } from '@/api/idleMode'
 
 const controls = 'button, a[href], input, select, textarea, summary, [tabindex], [contenteditable="true"]'
 const visible = (element: HTMLElement) => !element.closest('[hidden], [inert], [aria-hidden="true"]') &&
@@ -104,8 +105,21 @@ export function startControllerNavigation(getOptions: () => ControllerNavigation
   if (!navigator.getGamepads) return () => {}
   const reader = new ControllerReader()
   let frame = 0, previousTime = 0, wasTesting = false
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
   const clearFocus = () => document.querySelector('[data-controller-focus]')?.removeAttribute('data-controller-focus')
   const tick = (now: number) => {
+    // Idle mode: no per-frame loop (it keeps the renderer producing frames). Check twice a
+    // second instead, and treat any press or stick movement as activity that wakes the UI.
+    // The waking input itself is baselined, so it never triggers an action.
+    if (isDesktopIdleNow()) {
+      reader.reset()
+      const pad = document.hidden ? undefined : Array.from(navigator.getGamepads()).find(entry => entry?.connected && entry.mapping === 'standard')
+      if (pad && (pad.buttons.some(button => button.pressed) || pad.axes.some(value => Math.abs(value) > 0.35))) reportDesktopActivity()
+      else {
+        idleTimer = setTimeout(() => { idleTimer = undefined; frame = requestAnimationFrame(tick) }, 500)
+        return
+      }
+    }
     const options = getOptions()
     const testing = Boolean(document.querySelector('[data-controller-test]'))
     if (testing !== wasTesting) { reader.reset(); wasTesting = testing }
@@ -134,6 +148,7 @@ export function startControllerNavigation(getOptions: () => ControllerNavigation
   frame = requestAnimationFrame(tick)
   return () => {
     cancelAnimationFrame(frame)
+    clearTimeout(idleTimer)
     clearFocus()
     window.removeEventListener('blur', reset)
     window.removeEventListener('gamepaddisconnected', reset)

@@ -10,7 +10,7 @@ import type { MobileTailnet } from './mobileTailscale.js'
 import { startMobileDirect } from './mobileDirect.js'
 
 export type MobileRequest = (channel: string, args: unknown[]) => unknown
-type MobileAccess = { getTailnet: () => MobileTailnet | null; port?: number; directPort?: number } | { localToken: string }
+type MobileAccess = { getTailnet: () => MobileTailnet | null; port?: number; directPort?: number; onRefused?: () => void } | { localToken: string }
 export const LOCAL_MOBILE_HEADER = 'x-budget-terminal-local-mobile'
 export class MobileRequestError extends Error {
   constructor(message: string, readonly status = 400) { super(message) }
@@ -174,6 +174,7 @@ export async function createMobileHttp(directory: string, run: MobileRequest, ac
     void (async () => {
       const origin = authorizedOrigin(request)
       if (!origin) {
+        if ('getTailnet' in access) access.onRefused?.()
         const message = 'localToken' in access ? 'Open the Budget Terminal mobile window.'
           : 'Connect to Tailscale with the same account as the Budget Terminal computer.'
         response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end(message)

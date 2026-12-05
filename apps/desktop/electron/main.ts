@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, screen, shell } from 'electron'
+import { app, BrowserWindow, dialog, Menu, powerMonitor, screen, shell } from 'electron'
 import { createMemoryScaleReader, MEMORY_SAMPLE_MS, SERVICE_MEMORY_BUDGET } from './shared/memoryPolicy.js'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -21,6 +21,7 @@ import { diagnosticLog, faultCode } from './services/diagnosticLog.js'
 import { startMobileAccess, startLocalMobileAccess, stopMobileAccess } from './services/mobileHost.js'
 import { openMobileWindow } from './services/mobileWindow.js'
 import { DEFAULT_MOBILE_VIEWPORT, type MobileViewportId } from './shared/mobileAccess.js'
+import { evaluateIdleMode, noteIdleActivity, startIdleMode, stopIdleMode } from './services/idleMode.js'
 
 // Windows can retain shader-cache file locks across launches. Keep GPU rendering
 // enabled, but avoid Chromium's optional disk caches before it starts the GPU.
@@ -355,6 +356,15 @@ if (ownsInstance) app.whenReady().then(async () => {
     }
     stage = 'data-session'
     releaseDataSession = acquireDataSession(demoDirectory ? undefined : app.getAppPath())
+    stage = 'idle-mode'
+    // Low-resource idle mode (docs/idle-mode.md). Focusing any app window is desktop activity;
+    // waking or unlocking the computer is not, but re-checks at once because sleep counts as inactivity.
+    void startIdleMode({ directory: app.getPath('userData') }).catch(error => {
+      diagnosticLog.write('warn', 'app', 'startup-stage-failed', { stage: 'idle-mode', code: faultCode(error) })
+    })
+    app.on('browser-window-focus', () => noteIdleActivity('desktop'))
+    powerMonitor.on('resume', evaluateIdleMode)
+    powerMonitor.on('unlock-screen', evaluateIdleMode)
     stage = 'notifications'
     const notifications = await import('./services/notificationsHost.js')
     if (!demoDirectory) notifications.configureDesktopNotifications()
@@ -474,6 +484,7 @@ app.on('before-quit', (event) => {
 })
 
 app.on('will-quit', () => {
+  stopIdleMode()
   disposeIpc?.()
   disposeIpc = null
   void closeCache?.()

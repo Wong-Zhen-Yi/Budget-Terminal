@@ -10,6 +10,12 @@
  * operating system. `--max-renderer=<percent>` / `--max-total=<percent>` turn the
  * report into a check; without them the probe only reports. `--profile=<directory>`
  * also records a renderer CPU profile per state and prints its hottest functions.
+ *
+ * Low-resource idle mode is switched off while the active states are measured, so they are
+ * never sampled half-idle. The `idle` state turns it back on with a one-minute timeout, waits
+ * until the desktop UI goes idle on the page left open by the previous state, then samples.
+ * Each state also reports renderer work from Chrome's Performance metrics (script and task
+ * time, style recalculations, layouts) and running CSS animations, to show what stops.
  */
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
@@ -24,7 +30,7 @@ const appDirectory = resolve(import.meta.dirname, '..')
 const option = (name: string, fallback: string) => process.argv.find(arg => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback
 const warmupSeconds = Number(option('warmup', '150'))
 const sampleSeconds = Number(option('sample', '60'))
-const states = option('states', 'dashboard,charts,minimized').split(',').filter(Boolean)
+const states = option('states', 'dashboard,charts,idle,minimized').split(',').filter(Boolean)
 const maxRenderer = process.argv.some(arg => arg.startsWith('--max-renderer=')) ? Number(option('max-renderer', '0')) : undefined
 const maxTotal = process.argv.some(arg => arg.startsWith('--max-total=')) ? Number(option('max-total', '0')) : undefined
 const port = Number(option('port', String(9400 + Math.floor(Math.random() * 400))))
@@ -169,18 +175,42 @@ ${output.slice(-3_000)}`)
   resolveExit()
 }).once('error', () => resolveExit()))
 let finished = false
-const report: Record<string, { seconds: number; byProcess: Record<string, number>; total: number }> = {}
+const report: Record<string, { seconds: number; byProcess: Record<string, number>; total: number; renderer: Record<string, number> }> = {}
+const RENDER_METRICS = ['ScriptDuration', 'TaskDuration', 'RecalcStyleCount', 'LayoutCount'] as const
+async function rendererMetrics(target: Cdp): Promise<Record<string, number>> {
+  const { metrics } = await target.send('Performance.getMetrics') as { metrics: Array<{ name: string; value: number }> }
+  return Object.fromEntries(metrics.filter(metric => (RENDER_METRICS as readonly string[]).includes(metric.name)).map(metric => [metric.name, metric.value]))
+}
+const idleStatus = (target: Cdp) => target.evaluate<{ desktopIdle: boolean; enabled: boolean; timeoutMinutes: number } | null>(
+  'window.api.idleModeStatus ? window.api.idleModeStatus() : null')
 let cdp: Cdp | undefined
 try {
   cdp = await Cdp.connect((await rendererTarget()).webSocketDebuggerUrl)
+  await cdp.send('Performance.enable')
+  // Keep active states active however long warm-up and sampling take.
+  const idleSupported = Boolean(await idleStatus(cdp).catch(() => null))
+  if (idleSupported) await cdp.evaluate('window.api.configureIdleMode({ enabled: false })')
+  else assert(!states.includes('idle'), 'This build has no idle mode; remove idle from --states')
   console.log(`Startup loading: waiting ${warmupSeconds}s before sampling...`)
   await wait(warmupSeconds * 1_000)
   // Minimizing is one-way here, so it must be the last state measured.
   assert(!states.includes('minimized') || states.at(-1) === 'minimized', 'List minimized last in --states')
   for (const state of states) {
+    if (idleSupported && state !== 'idle') await cdp.evaluate('window.api.configureIdleMode({ enabled: false })')
     if (state === 'minimized') await cdp.evaluate('window.api.windowControl("minimize")')
-    else assert(await openPage(cdp, state, state === 'charts' ? 'Charts' : state === 'dashboard' ? 'Dashboard' : state), `Could not open ${state}`)
+    else if (state === 'idle') {
+      await cdp.evaluate('window.api.configureIdleMode({ enabled: true, timeoutMinutes: 1 })')
+      const deadline = Date.now() + 120_000
+      while (!(await idleStatus(cdp))?.desktopIdle) {
+        assert(Date.now() < deadline, 'The desktop UI did not go idle within two minutes of a one-minute timeout')
+        await wait(1_000)
+      }
+      assert(await cdp.evaluate<boolean>('document.documentElement.hasAttribute("data-idle")'), 'Idle state did not reach the page')
+      console.log('Idle mode: desktop UI is idle')
+    } else assert(await openPage(cdp, state, state === 'charts' ? 'Charts' : state === 'dashboard' ? 'Dashboard' : state), `Could not open ${state}`)
     await wait(10_000)
+    const animations = await cdp.evaluate<number>('document.getAnimations().filter(animation => animation.playState === "running").length')
+    const metricsBefore = await rendererMetrics(cdp)
     // Profiling adds overhead, so use --profile runs to find hot functions, not for totals.
     if (profileDirectory) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.start') }
     const before = await tree(child.pid!)
@@ -195,6 +225,13 @@ try {
     }
     assert.equal(exited, undefined, `The app exited with code ${exited} while measuring ${state}`)
     const seconds = (performance.now() - started) / 1_000
+    const metricsAfter = await rendererMetrics(cdp)
+    const renderer: Record<string, number> = { runningAnimations: animations }
+    for (const name of RENDER_METRICS) {
+      const delta = (metricsAfter[name] ?? 0) - (metricsBefore[name] ?? 0)
+      // Durations are seconds; report milliseconds of work per minute. Counts per minute.
+      renderer[name.endsWith('Duration') ? `${name}MsPerMin` : `${name}PerMin`] = Math.round((name.endsWith('Duration') ? delta * 1_000 : delta) / seconds * 60 * 10) / 10
+    }
     const byProcess: Record<string, number> = {}
     for (const [pid, sample] of after) {
       const delta = sample.cpuMs - (before.get(pid)?.cpuMs ?? 0)
@@ -202,8 +239,9 @@ try {
     }
     for (const key of Object.keys(byProcess)) byProcess[key] = Math.round(byProcess[key] * 100) / 100
     const total = Math.round(Object.values(byProcess).reduce((sum, value) => sum + value, 0) * 100) / 100
-    report[state] = { seconds: Math.round(seconds), byProcess, total }
+    report[state] = { seconds: Math.round(seconds), byProcess, total, renderer }
     console.log(`${state.padEnd(10)} total ${total.toFixed(2)}% of one core  ${Object.entries(byProcess).sort((a, b) => b[1] - a[1]).map(([name, value]) => `${name} ${value.toFixed(2)}%`).join(' · ')}`)
+    console.log(`${''.padEnd(10)} renderer work per minute: ${Object.entries(renderer).map(([name, value]) => `${name} ${value}`).join(' · ')}`)
   }
   const json = option('json', '')
   if (json) await writeFile(json, JSON.stringify(report, null, 2))

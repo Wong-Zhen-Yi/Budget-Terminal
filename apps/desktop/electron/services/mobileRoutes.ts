@@ -32,6 +32,8 @@ export interface MobileRoutesHost {
   renderArticlePdf?: (html: string) => Promise<Buffer>
   renderMobileArticleArchive?: (articles: ArticlePdfRequest['articles']) => Promise<Buffer>
   readUserDataBackup?: () => Promise<Buffer>
+  /** Records authenticated phone use for idle mode; never wakes the desktop UI. */
+  noteMobileActivity?: () => void
 }
 
 function redactPath(result: unknown) {
@@ -132,6 +134,12 @@ export function createMobileRoutes(
       }
       case 'mobile:backup':
         return readBackup()
+      case 'mobile:activity': {
+        // Only the phone page's own input sends this; its polling and event stream never do.
+        if (host.noteMobileActivity) host.noteMobileActivity()
+        else (await import('./idleMode.js')).noteIdleActivity('mobile')
+        return null
+      }
     }
     throw new MobileRequestError('This action is available in the desktop application.', 404)
   }

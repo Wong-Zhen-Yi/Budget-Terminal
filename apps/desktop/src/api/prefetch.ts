@@ -57,6 +57,7 @@ import { createProgressReporter } from './progressReporter'
 import { pageQueryKeys } from './pageQueryScope'
 import { markReloadQuery } from './pageProgress'
 import { createStartupScheduler, type ReloadPages, type StartupTask } from './startupScheduler'
+import { idleQueryKey, isDesktopIdleNow, onDesktopWake } from './idleMode'
 import { subscribeRequestInputs } from './requestInputs'
 import { portfolioMarketInputs } from '@shared/portfolioDependencies'
 import { isMobileTerminal, mobileTelegram } from '@/mobile/client'
@@ -164,6 +165,11 @@ export function buildTasks(
     tab: 'settings', label: 'Launch on startup status', refresh: false,
     run: (client, _backgroundOrder, onSnapshot) => warmStartupQuery(client, {
       queryKey: ['launchOnStartup'], queryFn: () => api.launchOnStartupStatus(), staleTime: Infinity,
+    }, onSnapshot),
+  }, {
+    tab: 'settings', label: 'Idle mode status', refresh: false,
+    run: (client, _backgroundOrder, onSnapshot) => warmStartupQuery(client, {
+      queryKey: idleQueryKey, queryFn: () => api.idleModeStatus(), staleTime: Infinity,
     }, onSnapshot),
   }, {
     tab: 'settings', label: 'Update status', refresh: false,
@@ -1378,6 +1384,7 @@ export function useWarmPages(settings: AppSettings | undefined, settingsSettled:
         if (!snapshot.active) completeStartupRegistration(queryClient)
       })
       scheduler = createStartupScheduler({
+        paused: isDesktopIdleNow,
         onChange: complete => {
           if (complete) reporter!.flush()
           else reporter!.schedule()
@@ -1390,6 +1397,7 @@ export function useWarmPages(settings: AppSettings | undefined, settingsSettled:
         },
       })
       retry.current = page => scheduler?.retry(page)
+      unsubscribers.push(onDesktopWake(() => scheduler?.resume()))
       const update = () => {
         const latest = inputs.current
         const calendar = useCalendarPage.getState()

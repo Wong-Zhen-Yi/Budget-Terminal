@@ -124,6 +124,43 @@ export async function copyMobileText(text: string) {
   }
 }
 
+/** Report phone use to the computer's idle mode at most this often while the page is in use. */
+export const MOBILE_ACTIVITY_REPORT_MS = 30_000
+
+/**
+ * Opening the page and touching or typing in it is meaningful activity. The computer serves
+ * every request while idle either way; this only tells it a phone is in use, so services the
+ * phone relies on keep their normal pace. Polling, result checks and the event stream never
+ * report activity, so a phone left open on a page does not keep the computer busy.
+ */
+const sendMobileActivity = async () => {
+  // A direct call: it answers immediately, so it needs no result polling.
+  const response = await fetch('/api/call/mobile:activity', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-budget-terminal': 'mobile' }, body: '[]',
+  })
+  await response.body?.cancel()
+  if (!response.ok) throw new Error('Activity was not recorded.')
+}
+
+export function startMobileActivity(target: Window = window, send: () => Promise<unknown> = sendMobileActivity) {
+  let last = 0
+  const report = () => {
+    if (target.document.visibilityState === 'hidden') return
+    const time = Date.now()
+    if (time - last < MOBILE_ACTIVITY_REPORT_MS) return
+    last = time
+    void send().catch(() => { last = 0 })
+  }
+  const options = { capture: true, passive: true } as const
+  for (const event of ['pointerdown', 'keydown', 'touchstart', 'wheel'] as const) target.addEventListener(event, report, options)
+  target.document.addEventListener('visibilitychange', report)
+  report()
+  return () => {
+    for (const event of ['pointerdown', 'keydown', 'touchstart', 'wheel'] as const) target.removeEventListener(event, report, options)
+    target.document.removeEventListener('visibilitychange', report)
+  }
+}
+
 export function createMobileApi(): DesktopApi {
   const events = new Map<string, Set<(payload: unknown) => void>>()
   let stream: EventSource | undefined
@@ -156,6 +193,9 @@ export function createMobileApi(): DesktopApi {
     reportDiagnostics: () => {},
     reportFirstRender: () => {},
     setEquityQuoteVisibility: async () => {},
+    // Idle mode is configured on the computer; the phone reports its own activity (startMobileActivity).
+    onIdleModeChanged: () => () => {},
+    idleActivity: async () => {},
     // The desktop rate gate still orders provider work; this orders the browser's connections.
     startupPriority: async order => preferBackgroundOrder(order),
     onCacheFlush: () => () => {},

@@ -36,6 +36,8 @@
     "probe:inputs-ui": "tsx scripts/probe-inputs-ui.ts",
     "probe:telegram": "tsx scripts/probe-telegram.ts",
     "probe:mobile": "tsx scripts/probe-mobile.ts",
+    "probe:idle-mode": "tsx scripts/probe-idle-mode.ts",
+    "probe:idle-mode-ui": "tsx scripts/probe-idle-mode-ui.ts",
     "probe:agents": "tsx scripts/probe-agents.ts",
     "probe:agent-recovery": "tsx scripts/probe-agent-recovery.ts",
     "probe:cli-agents": "tsx scripts/probe-cli-agents.ts",

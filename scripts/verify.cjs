@@ -50,7 +50,9 @@ const RULES = [
   [/src\/components\/chrome\//, ['navigation']],
   [/electron\/services\/(appUpdates|packagedUpdates)|electron\/shared\/appUpdate|electron\/buildInfo|electron\.vite\.config|^scripts\/update/, ['app-updates']],
   [/src\/components\/settings\/|src\/pages\/SettingsPage/, ['settings', 'settings-ui']],
-  [/src\/mobile\//, ['mobile-access']],
+  [/src\/mobile\/|electron\/services\/mobile(Http|Host)\.ts$/, ['mobile']],
+  // Low-resource idle mode touches the shell, mobile host, quote stream and startup scheduler.
+  [/[iI]dleMode|electron\/services\/mobile(Http|Host|Routes)\.ts$|src\/mobile\/(client|main)\.ts$|src\/api\/startupScheduler\.ts$|electron\/ipc\/handlers\.ts$|electron\/main\.ts$|electron\/services\/cloudSyncHost\.ts$/, ['idle-mode', 'idle-mode-ui']],
   [/electron\/services\/(finnhub|yahoo\/quotes|hyperliquid|quoteRouter)/, ['finnhub', 'hyperliquid-equities', 'stocks']],
 ]
 /** Words too generic to name a probe. */

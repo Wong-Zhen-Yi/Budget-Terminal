@@ -277,6 +277,9 @@ export const SHELL_INVOKE_CHANNELS = {
   launchMobileWindow: { channel: CHANNELS.launchMobileWindow, arity: 1 },
   launchOnStartupStatus: { channel: CHANNELS.launchOnStartupStatus, arity: 0 },
   configureLaunchOnStartup: { channel: CHANNELS.configureLaunchOnStartup, arity: 1 },
+  idleModeStatus: { channel: CHANNELS.idleModeStatus, arity: 0 },
+  configureIdleMode: { channel: CHANNELS.configureIdleMode, arity: 1 },
+  idleActivity: { channel: CHANNELS.idleActivity, arity: 0 },
   diagnosticLogs: { channel: 'diagnostics:read', arity: 0 },
   diagnosticLogAction: { channel: 'diagnostics:action', arity: 1 },
   diagnosticsInitial: { channel: 'diagnostics:initial', arity: 0 },
@@ -315,4 +318,5 @@ export const EVENT_SUBSCRIPTIONS = {
   onSavedDataChanged: { channel: CHANNELS.savedDataChanged, withPayload: true },
   onYouTubePlayerAction: { channel: CHANNELS.youtubePlayerAction, withPayload: true },
   onPortfolioChanged: { channel: CHANNELS.portfolioChanged, withPayload: false },
+  onIdleModeChanged: { channel: CHANNELS.idleModeChanged, withPayload: true },
 } as const satisfies Record<string, { channel: string; withPayload: boolean }>
