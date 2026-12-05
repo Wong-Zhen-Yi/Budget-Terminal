@@ -19,7 +19,7 @@ npm run convex:setup
 
 The setup command uses the Convex CLI's deployment selection, which normally lives in the ignored `apps/desktop/.env.local`. It also accepts a deployment-scoped `CONVEX_DEPLOY_KEY` in the environment or that file. It generates component bindings, runs the application typecheck, exports the complete existing deployment (including file storage) outside the repository, deploys the v2 components and functions, and checks public authentication configuration. It stops before deployment if the typecheck, credentials check or recovery export fails. The compiler runs through the workspace's resolved TypeScript installation because Convex's built-in compiler lookup does not resolve hoisted npm dependencies.
 
-The private recovery ZIP is stored under `BudgetTerminal/convex-backups` in LOCALAPPDATA on Windows (or the user's home directory otherwise). It contains sensitive account and saved data. Never upload it to Git or share it publicly. Environment variables are not part of this export; setup preserves the existing provider credentials and legacy signing configuration.
+The private recovery ZIP is stored under `BudgetTerminal/convex-backups` in LOCALAPPDATA on Windows (or the user's home directory otherwise). It contains sensitive account and saved data. Never upload it to Git or share it publicly. Convex exports data separately from deployment environment variables. Setup leaves existing environment values in place.
 
 For a local Convex deployment, select it with `npx convex deployment select local` from `apps/desktop`, then run `npm run convex:dev:local` from the repository root. The local command uses TCP ports 3220 and 3221 so LearnHarness can use port 3211 for its sign-in callback. To export local data, run `npx convex export --include-file-storage --path <private-backup.zip>` from `apps/desktop` while that development process is running. Local database files under `.convex/` are ignored by Git.
 
@@ -29,15 +29,14 @@ For a new project, run `npm exec --workspace budget-terminal-desktop -- convex i
 | --- | --- |
 | `AUTH_GOOGLE_ID` | Google OAuth web client ID (ends in `.apps.googleusercontent.com`) |
 | `AUTH_GOOGLE_SECRET` | Google OAuth web client secret |
-| `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | Retained values for the dormant GitHub component (see below) |
 
-`convex.config.ts` declares all four, so a deploy without any of them fails, and `convex:setup` stops before exporting or deploying if one is missing. The Google pair is bound to the Google component's `CLIENT_ID` and `CLIENT_SECRET`. No value is returned by the app's configuration query. `authConfiguration` exposes only `authVersion: 2`, `accountControlsVersion: 2` and `googleConfigured`. The desktop checks both capability versions and `googleConfigured` before opening the browser, so an unconfigured backend shows "Google sign-in is not available" instead of starting OAuth.
+`convex.config.ts` declares the two Google variables. `convex:setup` stops before exporting or deploying if either is missing. The Google pair is bound to the Google component's `CLIENT_ID` and `CLIENT_SECRET`. `authConfiguration` exposes only `authVersion: 2`, `accountControlsVersion: 2` and `googleConfigured`. The desktop checks both capability versions and `googleConfigured` before opening the browser, so an unconfigured backend shows "Google sign-in is not available" instead of starting OAuth.
 
 ### Retired GitHub sign-in
 
 GitHub sign-in was removed on 2026-11-25. The backend no longer exports `startSignInWithGithub`, `completeSignInWithGithub`, the GitHub SDK adapter or the GitHub user hooks, so no client can start or redeem a GitHub flow. Pending OAuth requests without a provider, or tagged `github`, never match a Google completion.
 
-The `authGithub` component stays mounted with no sign-in entry point. Unmounting it would delete its GitHub-ID-to-account links on the next deploy, so it is kept to allow a reviewed restoration later. For the same reason, the existing `AUTH_GITHUB_*` values must stay set on the deployment. Do not delete them. The schema still accepts `githubLogin`, `authProvider: 'github'` and `provider: 'github'` on existing rows. Cloud copies owned by GitHub accounts are retained on the server but are not reachable from a Google sign-in.
+Deploying the current backend unmounts `authGithub` and removes its callback route. After the backed-up deployment succeeds, the obsolete `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET` variables can be removed from that deployment. Existing user and snapshot rows still validate, including rows from retired GitHub accounts.
 
 On the desktop, a saved session with provider `github` (or no provider, from before Google sign-in) is never restored. Startup erases it, writes the sign-out marker, and revokes the session on the server in the background without delaying startup; the marker records whether that revocation was confirmed. Settings and the startup popup then ask for a Google sign-in. Local data is untouched and syncs with the Google account as soon as the user signs in (see [Local saves, sync and recovery](#local-saves-sync-and-recovery)).
 
@@ -66,7 +65,7 @@ If Google displays **Error 400: redirect_uri_mismatch**, the Authorized redirect
 
 Production needs its own Google client, or its own redirect URI on the same client, plus its own `--prod` variables.
 
-V2 uses the deployment's built-in signing keys. Do not generate `JWT_PRIVATE_KEY` or `JWKS` for v2, run a v1 scaffolder, or put administrator keys in the renderer. Existing v1 signing variables may remain unused for rollback. `CONVEX_SITE_URL` and `CONVEX_CLOUD_URL` are managed by Convex.
+V2 uses the deployment's built-in signing keys. Do not generate `JWT_PRIVATE_KEY` or `JWKS` for v2, run a v1 scaffolder, or put administrator keys in the renderer. `CONVEX_SITE_URL` and `CONVEX_CLOUD_URL` are managed by Convex.
 
 Useful root commands:
 
@@ -80,6 +79,12 @@ npm run probe:convex-auth-live   # Validate the desktop's shared auth endpoints
 
 Production is separate: configure its own Google OAuth client and variables first. `convex:deploy` exports production before deploying it. Upgrading development does not update production.
 
+### Archived tables
+
+The current schema omits five v1 auth tables (`authSessions`, `authRefreshTokens`, `authVerificationCodes`, `authVerifiers` and `authRateLimits`) and four record-sync tables (`syncAccounts`, `syncRecords`, `syncHistory` and `syncAuthLimits`). Convex removes their index definitions on deploy. Existing documents persist until the tables are explicitly deleted. If permanent deletion is intended, use the deployment's Data page after keeping the private recovery export.
+
+Keep the root `users`, `authAccounts` and `syncSnapshots` tables. Google sign-in still checks `authAccounts` for older Google links, and the snapshot belongs to the original user ID.
+
 ## Reconnect after a v1 upgrade
 
 1. Relaunch Budget Terminal with `Launch Budget Terminal.cmd` or `btd`.
@@ -89,7 +94,7 @@ Production is separate: configure its own Google OAuth client and variables firs
 
 V1 sessions and sessions issued by a different deployment require a fresh Google sign-in. The encrypted session is preserved until successful replacement or explicit disconnect. Local data and sync checkpoints remain available. If this device previously synced with another deployment, its cloud copy stays there. After signing in, this device syncs with the shared cloud automatically under the first-sync rules below.
 
-Google accounts are keyed by Google's stable `sub` claim. `createGoogleUser` reuses a retained v1 `authAccounts` row for the same Google `sub` if one exists. Otherwise it creates a new empty user. Email addresses and display names never link accounts, so a Google sign-in never joins an account created by the retired GitHub sign-in. Account settings show the Google address only when Google marks it verified (`googleEmail` on the user row). Session-management verification ("Sign out other devices") uses Google, and its request state is bound to the Google provider on the server. Legacy auth and record-era tables and indexes are retained for recovery; no v1 sign-in endpoints are deployed.
+Google accounts are keyed by Google's stable `sub` claim. `createGoogleUser` reuses a retained v1 `authAccounts` row for the same Google `sub` if one exists. Otherwise it creates a new empty user. Email addresses and display names never link accounts, so a Google sign-in never joins an account created by the retired GitHub sign-in. Account settings show the Google address only when Google marks it verified (`googleEmail` on the user row). Session-management verification ("Sign out other devices") uses Google, and its request state is bound to the Google provider on the server.
 
 Convex Auth v2 currently lacks the old standalone email-code sign-in method, so the desktop offers Google only. An email-only legacy account without a linked Google identity needs a separately reviewed account migration; an email match does not prove ownership. Do not create a new cloud copy over that account's saved data. Local saves and recovery exports remain available.
 
@@ -145,7 +150,7 @@ Downloads validate all stores, save a recovery backup, check for intervening loc
 
 `electron/shared/cloudSnapshot.ts` defines the network schema used by both Convex writes and desktop downloads. Validation rejects malformed JSON, unsupported versions, unknown fields, incorrect nested types, non-finite numbers, duplicate finance/card/article IDs, inconsistent portfolio IDs/references and oversized collections. It does not coerce values or apply local recovery defaults. The outer snapshot remains version 1; holdings-store versions 1/2 and card-store versions 1/2 remain supported, including older optional fields. Collection ceilings match the stores for portfolios (5) and each finance category (40), with 1,000 custom cards and 10,000 entries per other collection; general text is limited to 4,096 characters, IDs to 256, card names to 80, and article fields keep the store's existing limits. Local backup import and crash recovery bypass the cloud byte cap so larger libraries remain usable locally. Validation errors contain fixed codes/messages without payload values or schema diagnostics.
 
-Each authenticated account may commit 60 changed snapshots per 60-second window and 100,000,000 UTF-8 payload bytes per 24-hour window, both starting at the account's first write in that window. `syncWriteLimits` is separate from the archived record-era tables. Allowance updates and snapshot replacement share one Convex mutation transaction. Unchanged-payload retries, stale-revision conflicts and invalid snapshots do not consume allowance. Limits return `SYNC_RATE_LIMITED` with a bounded retry duration. The desktop preserves pending work and defers further uploads until reset while continuing to inspect remote changes, download and resolve conflicts. Invalid/oversized snapshot errors remain separate and private in Settings.
+Each authenticated account may commit 60 changed snapshots per 60-second window and 100,000,000 UTF-8 payload bytes per 24-hour window, both starting at the account's first write in that window. `syncWriteLimits` tracks usage. Allowance updates and snapshot replacement share one Convex mutation transaction. Unchanged-payload retries, stale-revision conflicts and invalid snapshots do not consume allowance. Limits return `SYNC_RATE_LIMITED` with a bounded retry duration. The desktop preserves pending work and defers further uploads until reset while continuing to inspect remote changes, download and resolve conflicts. Invalid/oversized snapshot errors remain separate and private in Settings.
 
 The sync API uses generated schema-aware query/mutation builders, explicit return validators and generated API references in the Electron host. No new renderer commands, MCP tools or permissions are introduced. Deploy the current schema and functions with `npm run convex:setup` (selected development) or `npm run convex:deploy` (production) to activate server validation, reserved OAuth capacity and account write allowances. A desktop build or code generation alone does not deploy these policies.
 
@@ -167,7 +172,7 @@ npm run probe:launcher
 
 Offline probes exercise the real callback listener, state-bound redemption, hostile requests, allowed-port fallback, cancellation, account linking, revoked-session isolation, snapshot conflicts and recovery. The host lifecycle probe covers automatic first sync after sign-in, switched accounts, retired ownership records, cloud restores, concurrent/lost refreshes, filesystem and keyring failures, deletion failure across restart, late-redemption cancellation/shutdown cleanup, malformed JWT recovery and key rotation. Backend policy probes check quotas, internal-only adapters, purpose/account/session binding, grant hashing/expiry/replay and bounded cleanup. The real Electron session probe verifies asynchronous encryption and legacy file restoration.
 
-The live probe checks deployed capability versions, that no GitHub sign-in function is callable, the Google authorization entry, callback routing and rejection of unauthorized account/session/data access. It creates only an expiring OAuth request and does not modify saved user data. It fails against a deployment that has not received the GitHub removal yet. A completed live browser login, successful live token rotation and authenticated cross-device sync require a signed-in browser and are not claimed by that probe.
+The live probe checks deployed capability versions, that the GitHub sign-in functions and callback are gone, the Google authorization entry and callback, and rejection of unauthorized account/session/data access. It creates only an expiring OAuth request and does not modify saved user data. A completed live browser login, successful live token rotation and authenticated cross-device sync require a signed-in browser.
 
 The opt-in `probe:auth-acceptance` opens two human-approved Google flows using the same account and separate temporary device credential files. Each stage runs in a new Electron process, verifies restoration and persisted rotation, reads the same live snapshot from both devices, and revokes only a temporary test session to prove immediate denial while the other stays authenticated. Finally it revokes both test sessions and removes its private temporary directory. It never writes cloud snapshots or signs out existing application sessions. It does not exercise the live bulk-revocation action against a personal account; grant enforcement is covered by policy probes and live unauthorized-access checks. If server cleanup cannot be confirmed, the encrypted temporary credentials are retained outside the repository for recovery. Do not share them.
 
@@ -183,6 +188,6 @@ Live two-device acceptance on 2026-11-14: both system-browser GitHub sign-ins co
 
 Callback repair on 2026-11-14: the development GitHub OAuth App still registered only the exact v1 URI. The exact v2 URI was added alongside it with wildcard matching left disabled. A signed-in browser completed the real v2 flow; authenticated access found the existing cloud snapshot, token rotation preserved the user identity, and revoking the temporary test session immediately blocked snapshot access. No saved user data was changed and no credentials were saved by this check.
 
-GitHub sign-in removal on 2026-11-25: the desktop, backend functions, setup script and probes became Google-only. The `authGithub` component and its account links were kept mounted. The Convex functions must be deployed with `npm run convex:setup` before the live probe passes.
+GitHub sign-in removal on 2026-11-25: the desktop, backend functions, setup script and probes became Google-only. That release left the `authGithub` component mounted. See [Retired GitHub sign-in](#retired-github-sign-in) for the current deployment behavior.
 
 References: [Convex Auth v2 setup](https://docs.convex.dev/auth/convex-auth/getting-started), [OAuth providers](https://docs.convex.dev/auth/convex-auth/methods/oauth), [v1 migration status](https://docs.convex.dev/auth/convex-auth/migrating/from-convex-auth-v1).

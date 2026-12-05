@@ -45,5 +45,8 @@ assert.notEqual(googleAuthorization.status, 400, 'Google rejected the client ID 
 const googleCallback = new URL(googleStarted.redirect).searchParams.get('redirect_uri')!
 const googleRejected = await fetch(`${googleCallback}?code=invalid&state=invalid`, { redirect: 'manual', signal: AbortSignal.timeout(15_000) })
 assert.equal(googleRejected.status, 400, 'The mounted Google component must reject an unknown callback state')
-console.log('PASS: live v2 components, GitHub sign-in removed, Google authorization entry and callback routing, redirect allowlist, invalid-code/refresh rejection and unauthenticated data isolation.')
+const retiredCallback = new URL('/api/auth/callback/github/callback', googleCallback)
+const retiredResponse = await fetch(retiredCallback, { redirect: 'manual', signal: AbortSignal.timeout(15_000) })
+assert.equal(retiredResponse.status, 404, 'The retired GitHub callback must be unmounted. Deploy the current Convex functions with npm run convex:setup.')
+console.log('PASS: live v2 components, retired GitHub callback unmounted, Google authorization entry and callback routing, redirect allowlist, invalid-code/refresh rejection and unauthenticated data isolation.')
 console.log('NOT VERIFIED: a completed Google sign-in. Complete a signed-in browser flow from Settings.')

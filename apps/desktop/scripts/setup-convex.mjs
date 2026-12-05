@@ -35,10 +35,7 @@ if (!projectEnv.CONVEX_DEPLOYMENT?.trim() && !projectEnv.CONVEX_DEPLOY_KEY?.trim
   throw new Error('Select your Convex deployment first with npm exec --workspace budget-terminal-desktop -- convex init. Configure AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET on that deployment, then run this setup again.')
 }
 const names = convex(['env', ...target, 'list', '--names-only'], true).split(/\r?\n/)
-// The deployment refuses to start without every provider credential the app config declares.
-// GitHub sign-in was removed, but its component stays mounted so existing account links survive;
-// the AUTH_GITHUB_* values already on the deployment must stay set.
-const missing = ['AUTH_GITHUB_ID', 'AUTH_GITHUB_SECRET', 'AUTH_GOOGLE_ID', 'AUTH_GOOGLE_SECRET'].filter(name => !names.includes(name))
+const missing = ['AUTH_GOOGLE_ID', 'AUTH_GOOGLE_SECRET'].filter(name => !names.includes(name))
 if (missing.length) {
   throw new Error(`Configure ${missing.join(', ')} using convex env set or the Convex dashboard. Keep credentials out of the source and renderer.`)
 }
@@ -59,6 +56,6 @@ if (config.authVersion !== 2 || config.accountControlsVersion !== 2 || 'githubCo
 if (!config.googleConfigured) throw new Error('AUTH_GOOGLE_ID must be a Google web client ID ending in .apps.googleusercontent.com, with its matching AUTH_GOOGLE_SECRET.')
 const site = new URL(convex(['env', ...target, 'get', 'CONVEX_SITE_URL'], true))
 const googleCallback = new URL('/api/auth/callback/google/callback', site)
-console.log('PASS: Convex Auth v2 components deployed, Google credential variables present and GitHub sign-in removed.')
+console.log('PASS: Convex Auth v2 deployed with Google sign-in.')
 console.log(`REQUIRED Google OAuth client Authorized redirect URI: ${googleCallback.href}`)
 console.log('Complete a browser sign-in with Google from Settings to verify the flow.')

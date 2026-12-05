@@ -1,4 +1,5 @@
 @echo off
+rem Convex cleanup retires nine archived tables and the GitHub OAuth component. Cloud sign-in uses Google.
 rem The shared build routes live stock quote eligibility and the merged Finnhub/Hyperliquid live stream through one quote router.
 rem The shared build unifies service operations behind the declarative operation catalog, main-process dispatcher, and AST-based MCP schema generator.
 rem The shared build caps CLI argument nesting below the MCP SDK limit and reads CLI stdin arguments as UTF-8.

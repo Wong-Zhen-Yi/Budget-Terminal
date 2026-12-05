@@ -15,8 +15,7 @@ const { once } = require('node:events')
 // Auth lifecycle passed live two-device acceptance; the shared launcher rebuilds current source.
 // Auth workspace ownership, async credential storage and session controls rebuild on every launch.
 // Auth restores saved sign-in before opening and remembers the device's Don't show again preference.
-// Google and GitHub sign-in rebuild here for every launcher; provider credentials deploy separately.
-// GitHub sign-in requires the exact v2 callback registered in its OAuth App; see docs/convex-sync.md.
+// Google sign-in rebuilds here for every launcher. Provider credentials are configured in Convex.
 // Convex Auth v2 runs in the main process; launch always builds current desktop and MCP sources.
 // Windows terminal command: btd restart saves, rebuilds and reopens the app.
 // Telegram: natural screenshot requests use MCP and send photos without captions or follow-up text.
