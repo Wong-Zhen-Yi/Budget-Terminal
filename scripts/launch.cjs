@@ -398,6 +398,8 @@ function stopRunningDesktop({ retryCommand = 'btd restart', platform = process.p
   if (listing.status !== 0) throw new Error(`Could not list running processes. Close Budget Terminal, then retry ${retryCommand}.`)
   const running = listing.stdout.split('\n').map(line => line.trim().match(/^(\d+)\s+(.*)$/)).filter(Boolean)
     .filter(([, , args]) => (args === electron || args.startsWith(`${electron} `)) && !/\s--type=/.test(args))
+    // The background phone server hands off by itself when the new desktop starts, onto the build made here.
+    .filter(([, , args]) => !/\s--background(\s|$)/.test(args))
     .map(([, pid]) => Number(pid))
     // Leave demo and phone-preview sessions alone, as Windows does.
     .filter(pid => !/BUDGET_TERMINAL_(DEMO_DIR|MOBILE_PREVIEW)=/.test(processEnvironment(pid, platform)))

@@ -34,7 +34,7 @@ export function autostartEntry(name: string, command: AutostartCommand): string 
     '[Desktop Entry]',
     'Type=Application',
     `Name=${name}`,
-    'Comment=Open Budget Terminal when you sign in',
+    'Comment=Start the Budget Terminal phone server when you sign in',
     `Exec=${execLine(command)}`,
     ...(command.icon ? [`Icon=${command.icon.replace(/\\/g, '\\\\')}`] : []),
     'Terminal=false',

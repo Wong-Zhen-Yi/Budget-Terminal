@@ -25,7 +25,10 @@ import { finnhubQuotes } from '../services/finnhubQuotes.js'
 import { marketApiKeys } from '../services/marketApiKeysHost.js'
 import { appUpdateStatus, checkForUpdates, restartToUpdate } from '../services/appUpdates.js'
 import { configureLaunchOnStartup, launchOnStartupStatus } from '../services/launchOnStartup.js'
-import { broadcastMobile, configureMobileAccess, mobileAccessStatus } from '../services/mobileHost.js'
+import { broadcastMobile, configureMobileAccess, mobileAccessStatus, mobileIdle } from '../services/mobileHost.js'
+
+/** A phone that made a call within this window keeps Finnhub on its foreground schedule. */
+const PHONE_FOREGROUND_MS = 2 * 60_000
 import { isMobileViewportId, type MobileViewportId } from '../shared/mobileAccess.js'
 
 export function registerIpcHandlers(
@@ -49,7 +52,9 @@ export function registerIpcHandlers(
   finnhubQuotes.setCredentialLoader(() => marketApiKeys.getForService('finnhub'))
   finnhubQuotes.setPortfolioLoader(async () => (await readPortfolios()).portfolios
     .filter(portfolio => !portfolio.readOnly).flatMap(portfolio => portfolio.tickers))
-  finnhubQuotes.setForegroundLoader(() => BrowserWindow.getAllWindows().some(window => !window.isDestroyed() && window.isVisible() && !window.isMinimized()))
+  // A phone in use counts as foreground too, including when the background server has no window.
+  finnhubQuotes.setForegroundLoader(() => !mobileIdle(PHONE_FOREGROUND_MS) ||
+    BrowserWindow.getAllWindows().some(window => !window.isDestroyed() && window.isVisible() && !window.isMinimized()))
   handle(CHANNELS.equityQuoteVisibility, (_event, symbols: unknown) => {
     if (!Array.isArray(symbols) || symbols.length > 2000 || symbols.some(symbol => typeof symbol !== 'string' || symbol.length > 32)) throw new Error('Invalid visible symbols')
     finnhubQuotes.setVisibleSymbols(symbols)

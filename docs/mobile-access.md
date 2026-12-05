@@ -48,6 +48,16 @@ Select **Check connection** in **Settings → Labs → Mobile Access**, copy the
 
 For the HTTPS link, turn on **Use Tailscale DNS** in the Tailscale app. Disconnect and reconnect in Tailscale if your browser reports that it can’t find the address. [Tailscale DNS troubleshooting](https://tailscale.com/docs/reference/troubleshooting/resolve-domain-names-failure)
 
+## Start only the phone server at sign-in
+
+Turn on **Settings → Labs → Launch on startup** (Windows and Linux) with Mobile Access on. At sign-in Budget Terminal then starts in the background: no window, only the Mobile Access server, using about a fifth of the memory of the desktop app. Data services load when a phone first connects through Tailscale. The Linux entry is `~/.config/autostart/budget-terminal.desktop`, and the Windows entry is listed in **Task Manager → Startup apps**. Both run `electron <app folder> --background`.
+
+The background server and the desktop app are the same program, so only one of them runs at a time. Opening Budget Terminal (double-click launcher, `btd`, the app menu) saves pending data and switches to the desktop app on the build the launcher just made. Phones reconnect within a few seconds. Closing the desktop window switches back to the background server. `btd restart` and signing out quit as usual. With Mobile Access off, the background start exits immediately because there is nothing to serve. When the app is rebuilt, the background server restarts onto the new build once no phone has made a request for a minute.
+
+Entries made by earlier versions opened the whole desktop at sign-in. Settings still shows them as on; turn the switch off and on again to replace one with the background entry. The background server does not run the Telegram bot, so `/mobile` answers only while the desktop app is open. Design notes: [ADR 0006](adr/0006-background-mobile-server.md).
+
+To check it by hand on Linux, start `node_modules/electron/dist/electron apps/desktop --background` with `BUDGET_TERMINAL_DATA_DIR`, `APPDATA`, `LOCALAPPDATA` and `XDG_CONFIG_HOME` pointed at a scratch folder and `BUDGET_TERMINAL_MOBILE_PORT` / `BUDGET_TERMINAL_MOBILE_DIRECT_PORT` set to free ports, so it never meets a running install. `npm run probe:background-mode-ui --workspace budget-terminal-desktop` runs the whole lifecycle that way after a build. An authorised phone call needs your Tailscale route and a real phone.
+
 ## What you can do on mobile
 
 Tap the current page name to open **Workspaces**. Browse the page pills under each workspace or search by page or workspace name. Narrow screens collapse secondary tools and stack panels; wider or landscape screens reflow according to their available space. The list follows your navigation settings, including enabled Labs. Most research views use the same charts, filters, and tables. Swipe across wide tables and scroll through stacked panels on narrow screens. Wide tables keep their ticker or name column in place while the other columns move, and a fade at the edge of a table or tab row shows there is more to swipe to. Portfolio, Cards, Personal Finance, and Articles edits save to the shared desktop records. You can download a backup, export individual article PDFs, or export the article library as a ZIP of PDFs. The mobile ZIP accepts up to 60 articles and has a 64 MB output limit.

@@ -4,7 +4,7 @@ import { api } from '@/api/client'
 
 const key = ['launchOnStartup'] as const
 export const LAUNCH_ON_STARTUP_LABEL = 'Launch on startup'
-export const LAUNCH_ON_STARTUP_DESCRIPTION = 'Open Budget Terminal when you sign in to Windows or Linux, using the most recent build. Run the launcher to rebuild after updates.'
+export const LAUNCH_ON_STARTUP_DESCRIPTION = 'Start Budget Terminal in the background when you sign in to Windows or Linux. It runs only the Mobile Access server, with no window, and loads data when a phone connects. Opening Budget Terminal shows the desktop, and closing it returns to the background. Needs Mobile Access on.'
 
 /** The sign-in entry belongs to the operating system, so the switch shows what it reports rather than a saved preference. */
 export function LaunchOnStartupRow({ onResult }: { onResult: (text: string, ok: boolean) => void }) {
@@ -15,7 +15,7 @@ export function LaunchOnStartupRow({ onResult }: { onResult: (text: string, ok: 
     mutationFn: (enabled: boolean) => api.configureLaunchOnStartup(enabled),
     onSuccess: (state, enabled) => {
       client.setQueryData(key, state)
-      if (state.enabled === enabled) onResult(enabled ? 'Budget Terminal will open when you sign in.' : 'Launch on startup disabled.', true)
+      if (state.enabled === enabled) onResult(enabled ? 'Budget Terminal will start in the background when you sign in.' : 'Launch on startup disabled.', true)
       else onResult('The system did not apply the startup change. Check Task Manager → Startup apps on Windows or ~/.config/autostart on Linux.', false)
     },
     onError: () => onResult('Unable to change launch on startup. Please try again.', false),

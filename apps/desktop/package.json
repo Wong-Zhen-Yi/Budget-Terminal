@@ -67,6 +67,8 @@
     "probe:renderer-startup": "tsx scripts/probe-renderer-startup.ts",
     "probe:desktop-startup": "tsx scripts/probe-desktop-startup.ts",
     "probe:launch-on-startup": "tsx scripts/probe-launch-on-startup.ts",
+    "probe:background-mode": "tsx scripts/probe-background-mode.ts",
+    "probe:background-mode-ui": "tsx scripts/probe-background-mode-ui.ts",
     "probe:mac-relaunch": "tsx scripts/probe-mac-relaunch.ts",
     "probe:relaunch": "tsx scripts/probe-mac-relaunch.ts",
     "probe:navigation": "tsx scripts/probe-navigation.ts",
