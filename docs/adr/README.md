@@ -12,4 +12,4 @@ that enforces the old decision.
 | [0003](0003-stock-quote-routing.md) | Stock quotes: Finnhub only for the current session, then Hyperliquid perps, then Yahoo | Accepted |
 | [0004](0004-cloud-sync-is-automatic.md) | Cloud sync starts automatically after Google sign-in | Accepted |
 | [0005](0005-every-page-preloads-at-startup.md) | Every implemented page preloads at startup through a warm task | Accepted |
-| [0006](0006-background-mobile-server.md) | Sign-in starts only the phone server, inside the same app process | Accepted |
+| [0006](0006-background-mobile-server.md) | Sign-in starts only headless background services (Mobile Access and Telegram), inside the same app process | Accepted |

@@ -51,7 +51,7 @@ const RULES = [
   [/electron\/services\/(appUpdates|packagedUpdates)|electron\/shared\/appUpdate|electron\/buildInfo|electron\.vite\.config|^scripts\/update/, ['app-updates']],
   [/src\/components\/settings\/|src\/pages\/SettingsPage/, ['settings', 'settings-ui']],
   [/src\/mobile\//, ['mobile-access']],
-  [/electron\/(main|services\/(mobileHost|mobileHttp|mobileDirect|launchOnStartup|linuxAutostart))\.ts$|electron\/shared\/backgroundMode\.ts$|^scripts\/launch(\.cjs|-windows\.ps1)$/, ['background-mode', 'background-mode-ui', 'launch-on-startup']],
+  [/electron\/(main|services\/(mobileHost|mobileHttp|mobileDirect|telegramHost|launchOnStartup|linuxAutostart))\.ts$|electron\/shared\/backgroundMode\.ts$|^scripts\/launch(\.cjs|-windows\.ps1)$/, ['background-mode', 'background-mode-ui', 'launch-on-startup']],
   [/electron\/services\/(finnhub|yahoo\/quotes|hyperliquid|quoteRouter)/, ['finnhub', 'hyperliquid-equities', 'stocks']],
 ]
 /** Words too generic to name a probe. */

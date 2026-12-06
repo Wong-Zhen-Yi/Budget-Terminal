@@ -12,12 +12,12 @@ export const telegramCommands = [
   { command: 'model', description: 'Choose a model, then its reasoning level' },
   { command: 'prompts', description: 'Choose a pre-written research prompt' },
   { command: 'mobile', description: 'Turn on Mobile Access and get the private link' },
-  { command: 'restart', description: 'Restart the Budget Terminal desktop app' },
+  { command: 'restart', description: 'Restart Budget Terminal' },
 ]
 export type TelegramResearchCommand = 'model' | 'reasoning'
 const availableCommands = `Available commands: ${telegramCommands.map(({ command }) => `/${command}`).join(', ')}. Ask naturally for a screenshot of a page.`
 const help = 'Budget Terminal research agent.\n' + telegramCommands.map(command => `/${command.command} — ${command.description}`).join('\n')
-  + '\nMessages retain context in the current Telegram chat, including after app restart. /new keeps old chats in history but starts without their conversation context. Keep the desktop app open. Saved-data edits require the desktop app. Commands run after any current answer finishes.'
+  + '\nMessages retain context in the current Telegram chat, including after app restart. /new keeps old chats in history but starts without their conversation context. Keep Budget Terminal running on the computer. Saved-data edits and page screenshots require the desktop window. Commands run after any current answer finishes.'
 
 export const telegramConfigSchema = z.object({
   token: z.string().regex(/^\d+:[A-Za-z0-9_-]{20,}$/),
@@ -53,6 +53,7 @@ interface Options {
   restart?: () => void
   screenshot?: (page: string, signal: AbortSignal) => Promise<Envelope<ScreenshotPayload>>
   fetch?: typeof fetch
+  retryBaseMs?: number
 }
 
 /** Single private home chat, explicit allowlist, outbound-only HTTP and no token in diagnostics. */
@@ -64,12 +65,20 @@ export class TelegramService {
   private controller = new AbortController()
   private loop: Promise<void> | null = null
   private sending = false
+  private activeUpdates = 0
+  private lastActivityAt = 0
   private photosSent = 0
   private deliveryError = ''
   private menuError = ''
   private picker: Picker | null = null
   constructor(private options: Options) {}
   snapshot() { return { ...this.state } }
+  /** True when the saved settings enable incoming Telegram polling. */
+  receiving() { return Boolean(this.config?.enabled && this.config?.receive) }
+  /** True when no message send or authorized Telegram command/research run is active and recent activity has settled. */
+  isIdle(quietMs: number, now = Date.now()) {
+    return !this.sending && this.activeUpdates === 0 && now - this.lastActivityAt >= quietMs
+  }
   async initialize() {
     try {
       const saved = await this.options.load()
@@ -96,7 +105,7 @@ export class TelegramService {
                   : reason.includes('bots') ? 'The recipient is a bot. Enter your personal numeric Telegram user ID, not the bot ID.'
                     : code === 403 ? 'Telegram denied access to this chat. Check the user ID and unblock/start this exact bot.'
                       : 'Telegram rejected the request. Check the bot and private chat settings.'
-        throw new TelegramError(`Telegram ${method} failed (${code}). ${advice}`)
+        throw new TelegramError(`Telegram ${method} failed (${code}). ${advice}`, code)
       }
       return result.result
     } catch (error) {
@@ -137,7 +146,15 @@ export class TelegramService {
         await this.publishMenu()
         this.loop = this.poll(this.controller.signal)
       }
-    } catch (error) { this.state.error = (error as Error).message }
+    } catch (error) {
+      this.state.error = (error as Error).message
+      // At OS sign-in, networking can come up a few seconds after launch. Keep polling with
+      // backoff unless Telegram explicitly rejected the bot token.
+      const code = error instanceof TelegramError ? error.statusCode : undefined
+      if (config.receive && !this.controller.signal.aborted && code !== 401 && code !== 404) {
+        this.loop = this.poll(this.controller.signal, 1)
+      }
+    }
   }
   /**
    * Publish the command menu in the authorized private chat only. Telegram rejects a
@@ -316,11 +333,25 @@ export class TelegramService {
     // A screenshot response is photo-only, even if the model writes a delivery summary.
     if (!signal.aborted && this.photosSent === photosBeforeReply) await this.send(reply.slice(0, 20_000), signal)
   }
-  private async poll(signal: AbortSignal) {
-    let failures = 0
+  private async poll(signal: AbortSignal, initialFailures = 0) {
+    let failures = initialFailures
+    const retryBaseMs = this.options.retryBaseMs ?? 3000
+    const backoff = () => new Promise<void>(resolve => {
+      const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve() }
+      const timer = setTimeout(done, Math.min(30_000, failures * retryBaseMs))
+      signal.addEventListener('abort', done, { once: true })
+      if (signal.aborted) done()
+    })
+    if (failures > 0) await backoff()
     while (!signal.aborted) {
       try {
         const config = this.config!
+        if (!this.state.bot) {
+          const me = await this.api<{ username: string }>('getMe', {}, signal)
+          this.state.bot = me.username; this.state.connected = true
+          await this.checkChat()
+          await this.publishMenu(signal)
+        }
         const updates = await this.api<Update[]>('getUpdates', { offset: config.offset, timeout: 25, limit: 10, allowed_updates: ['message', 'callback_query'] }, signal)
         this.state.connected = true; this.state.error = this.deliveryError || this.menuError; failures = 0
         for (const update of updates) {
@@ -329,72 +360,81 @@ export class TelegramService {
           // Persist acknowledgement before dispatch: never replay a remote action after restart.
           config.offset = update.update_id + 1
           await this.options.save(config)
-          if (update.callback_query) { await this.selectPicker(update.callback_query, signal); continue }
-          const message = update.message
-          if (!message || message.chat.type !== 'private' || String(message.chat.id) !== config.chatId || String(message.from?.id) !== config.chatId || message.from?.is_bot) continue
-          // The user's first message makes the private chat known to the bot; finish the menu now.
-          if (this.menuError) await this.publishMenu(signal)
-          if (Date.now() / 1000 - message.date > 300) continue
-          let text = message.text?.trim()
-          if (!text) { await this.send('Text messages are supported. Send your research question as text.', signal); continue }
-          if (text.startsWith('/')) {
-            const match = /^\/([a-z_]+)(?:@([a-z\d_]+))?(?:\s+([\s\S]*))?$/i.exec(text)
-            if (match?.[2] && match[2].toLowerCase() !== this.state.bot.toLowerCase()) continue
-            const command = match?.[1].toLowerCase()
-            const argument = match?.[3]?.trim() ?? ''
-            if (command === 'start') { await this.send(help, signal); continue }
-            if (command === 'mobile') {
-              await this.sendMobileLink(signal, true)
-              continue
-            }
-            if (command === 'prompts') {
-              if (argument) await this.send('Send /prompts by itself to choose a pre-written prompt.', signal)
-              else await this.showPromptPicker(signal)
-              continue
-            }
-            if (command === 'restart') {
-              if (argument || !this.options.restart) {
-                await this.send(argument ? 'Send /restart by itself to restart Budget Terminal.' : 'Restart is unavailable for this Budget Terminal session.', signal)
-                continue
-              }
-              await this.send('Restarting Budget Terminal. The bot will reconnect when the app opens.', signal)
-              if (signal.aborted) return
-              try { this.options.restart(); return }
-              catch { await this.send('Budget Terminal could not restart. Check the desktop app and try again.', signal) }
-              continue
-            }
-            if (command === 'new') {
-              this.picker = null
-              try { await this.options.reset() }
-              catch { await this.send('Could not confirm a new chat. Check local history and Agents in the desktop app.', signal); continue }
-              await this.send('Started a new Telegram conversation without previous conversation context. Old chats remain in desktop Agents History.', signal)
-              if (!argument) continue
-              text = argument
-            } else if (command === 'model') {
-              try {
-                await this.showModelPicker(signal)
-              }
-              catch { await this.send('Telegram command could not complete. Check Agents and local history in the desktop app. No research request was sent.', signal) }
-              continue
-            } else { await this.send(availableCommands, signal); continue }
-          }
-          if (/^(?:please )?(?:send|give|get|show)(?: me)? (?:the |a |my )?(?:(?:private )?(?:tailscale|mobile|budget terminal(?: mobile)?) link|(?:private )?link (?:for|to) (?:budget terminal|my iphone|my ipad|mobile access))[.!?]*$/i.test(text)) {
-            await this.sendMobileLink(signal, false)
+          if (update.callback_query) {
+            const query = update.callback_query
+            if (query.from.is_bot || String(query.from.id) !== config.chatId || query.message?.chat.type !== 'private' || String(query.message.chat.id) !== config.chatId) continue
+            this.activeUpdates++
+            try { await this.selectPicker(query, signal) } finally { this.activeUpdates--; this.lastActivityAt = Date.now() }
             continue
           }
-          await this.replyToResearch(text, signal)
+          const message = update.message
+          if (!message || message.chat.type !== 'private' || String(message.chat.id) !== config.chatId || String(message.from?.id) !== config.chatId || message.from?.is_bot) continue
+          this.activeUpdates++
+          try {
+            // The user's first message makes the private chat known to the bot; finish the menu now.
+            if (this.menuError) await this.publishMenu(signal)
+            if (Date.now() / 1000 - message.date > 300) continue
+            let text = message.text?.trim()
+            if (!text) { await this.send('Text messages are supported. Send your research question as text.', signal); continue }
+            if (text.startsWith('/')) {
+              const match = /^\/([a-z_]+)(?:@([a-z\d_]+))?(?:\s+([\s\S]*))?$/i.exec(text)
+              if (match?.[2] && match[2].toLowerCase() !== this.state.bot.toLowerCase()) continue
+              const command = match?.[1].toLowerCase()
+              const argument = match?.[3]?.trim() ?? ''
+              if (command === 'start') { await this.send(help, signal); continue }
+              if (command === 'mobile') {
+                await this.sendMobileLink(signal, true)
+                continue
+              }
+              if (command === 'prompts') {
+                if (argument) await this.send('Send /prompts by itself to choose a pre-written prompt.', signal)
+                else await this.showPromptPicker(signal)
+                continue
+              }
+              if (command === 'restart') {
+                if (argument || !this.options.restart) {
+                  await this.send(argument ? 'Send /restart by itself to restart Budget Terminal.' : 'Restart is unavailable for this Budget Terminal session.', signal)
+                  continue
+                }
+                await this.send('Restarting Budget Terminal. The bot will reconnect once it starts.', signal)
+                if (signal.aborted) return
+                try { this.options.restart(); return }
+                catch { await this.send('Budget Terminal could not restart. Check the desktop app and try again.', signal) }
+                continue
+              }
+              if (command === 'new') {
+                this.picker = null
+                try { await this.options.reset() }
+                catch { await this.send('Could not confirm a new chat. Check local history and Agents in the desktop app.', signal); continue }
+                await this.send('Started a new Telegram conversation without previous conversation context. Old chats remain in desktop Agents History.', signal)
+                if (!argument) continue
+                text = argument
+              } else if (command === 'model') {
+                try {
+                  await this.showModelPicker(signal)
+                }
+                catch { await this.send('Telegram command could not complete. Check Agents and local history in the desktop app. No research request was sent.', signal) }
+                continue
+              } else { await this.send(availableCommands, signal); continue }
+            }
+            if (/^(?:please )?(?:send|give|get|show)(?: me)? (?:the |a |my )?(?:(?:private )?(?:tailscale|mobile|budget terminal(?: mobile)?) link|(?:private )?link (?:for|to) (?:budget terminal|my iphone|my ipad|mobile access))[.!?]*$/i.test(text)) {
+              await this.sendMobileLink(signal, false)
+              continue
+            }
+            await this.replyToResearch(text, signal)
+          } finally {
+            this.activeUpdates--
+            this.lastActivityAt = Date.now()
+          }
         }
       } catch (error) {
         if (signal.aborted) return
         this.state.connected = false
         this.state.error = error instanceof Error && error.message.startsWith('Telegram') ? error.message : 'Telegram research or settings save failed. Check Agents and local storage in the desktop app.'
+        const code = error instanceof TelegramError ? error.statusCode : undefined
+        if (code === 401 || code === 404) return
         failures++
-        await new Promise<void>(resolve => {
-          const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve() }
-          const timer = setTimeout(done, Math.min(30_000, failures * 3000))
-          signal.addEventListener('abort', done, { once: true })
-          if (signal.aborted) done()
-        })
+        await backoff()
       }
     }
   }

@@ -22,11 +22,12 @@ import { diagnosticLog, faultCode } from './services/diagnosticLog.js'
 import {
   configureMobileServices, mobileAccessEnabled, mobileHttpPort, mobileAccessListening, mobileIdle, startMobileAccess, startLocalMobileAccess, stopMobileAccess,
 } from './services/mobileHost.js'
+import { configureTelegramHost, startTelegram, stopTelegram, telegramHasShutdownWork, telegramIdle, telegramReceiving } from './services/telegramHost.js'
 import { openMobileWindow } from './services/mobileWindow.js'
 import { launchOnStartupStatus } from './services/launchOnStartup.js'
 import { DEFAULT_MOBILE_VIEWPORT, type MobileViewportId } from './shared/mobileAccess.js'
 import {
-  BACKGROUND_IDLE_MS, OPEN_DIAGNOSTICS_FLAG, OPEN_MOBILE_FLAG, isBackgroundLaunch, relaunchArgs, secondInstanceAction,
+  BACKGROUND_IDLE_MS, OPEN_DIAGNOSTICS_FLAG, OPEN_MOBILE_FLAG, hasBackgroundWork, isBackgroundLaunch, relaunchArgs, secondInstanceAction,
   shouldRestartOntoBuild, shouldReturnToBackground, type HandoffRequest, type InstanceRequest,
 } from './shared/backgroundMode.js'
 
@@ -45,7 +46,7 @@ const dirname = fileURLToPath(new URL('.', import.meta.url))
 const isDev = !app.isPackaged
 const demoDirectory = process.env.BUDGET_TERMINAL_DEMO_DIR
 const mobilePreview = Boolean(demoDirectory) && process.env.BUDGET_TERMINAL_MOBILE_PREVIEW === '1'
-// The sign-in entry starts only the Mobile Access server (shared/backgroundMode.ts).
+// The sign-in entry starts the headless background services (shared/backgroundMode.ts).
 const backgroundLaunch = isBackgroundLaunch(process.argv) && !demoDirectory && !mobilePreview
 // It never draws, so it starts no GPU process. Hidden PDF export windows render in software.
 if (backgroundLaunch) app.disableHardwareAcceleration()
@@ -95,7 +96,10 @@ function relaunchAs(mode: 'desktop' | 'background', request: HandoffRequest = {}
 function returnsToBackground() {
   let signInEntry = false
   try { signInEntry = launchOnStartupStatus().enabled } catch { /* treat an unreadable entry as off */ }
-  return shouldReturnToBackground({ platform: process.platform, demo: Boolean(demoDirectory), signInEntry, mobileAccess: mobileAccessEnabled() })
+  return shouldReturnToBackground({
+    platform: process.platform, demo: Boolean(demoDirectory), signInEntry,
+    mobileAccess: mobileAccessEnabled(), telegram: telegramReceiving(),
+  })
 }
 
 let disposeIpc: (() => void) | null = null
@@ -403,6 +407,10 @@ if (ownsInstance) app.whenReady().then(async () => {
     stage = 'data-session'
     releaseDataSession = acquireDataSession(demoDirectory ? undefined : app.getAppPath())
     configureMobileServices(() => startServices())
+    configureTelegramHost({
+      prepareServices: () => startServices(),
+      restart: demoDirectory ? undefined : () => relaunchAs(backgroundLaunch ? 'background' : 'desktop'),
+    })
     if (backgroundLaunch) {
       stage = 'background-server'
       await startBackgroundServer()
@@ -516,31 +524,48 @@ function startServices(report: (stage: string) => void = () => {}) {
 }
 
 /**
- * The sign-in start: only the Mobile Access listener. No window, MCP host, agents or update
- * checks. Data services load on the first authorised phone call, and the process restarts onto a
- * rebuilt bundle once phones are quiet, so a later lazy import never meets deleted chunk files.
+ * The sign-in start: Mobile Access and Telegram polling without opening a window, renderer,
+ * external MCP bridge, desktop agents or update checks. Data services load on demand on the
+ * first authorised phone call or Telegram research request, and the process restarts onto a
+ * rebuilt bundle once both phones and Telegram are quiet, so a later lazy import never meets
+ * deleted chunk files.
  */
 async function startBackgroundServer() {
-  await startMobileAccess()
-  if (!mobileAccessEnabled()) {
+  await Promise.all([startMobileAccess(), startTelegram()])
+  const mobileOn = mobileAccessEnabled()
+  const telegramOn = telegramReceiving()
+  if (!hasBackgroundWork({ mobileAccess: mobileOn, telegram: telegramOn })) {
     diagnosticLog.write('info', 'app', 'background-idle')
-    console.log('Mobile Access is off, so the Budget Terminal background server has nothing to serve. Turn it on in Settings → Labs.')
+    console.log('Mobile Access and Telegram receiving are off, so the Budget Terminal background server has nothing to run. Turn on Mobile Access in Settings → Labs or Telegram receiving in Agents → Telegram.')
     app.quit()
     return
   }
-  if (!mobileAccessListening()) {
+  const mobileReady = mobileAccessListening()
+  if (mobileOn && !mobileReady) {
     diagnosticLog.write('error', 'app', 'startup-failed', { stage: 'background-listen' })
     console.error(`Budget Terminal background server could not listen on 127.0.0.1:${mobileHttpPort()}. Another program may be using the port.`)
-    app.quit()
-    return
+    if (!telegramOn) {
+      app.quit()
+      return
+    }
   }
-  console.log(`Budget Terminal background server is listening on 127.0.0.1:${mobileHttpPort()}. Open Budget Terminal to show the desktop.`)
+  const active = [
+    ...(mobileReady ? [`Mobile Access on 127.0.0.1:${mobileHttpPort()}`] : []),
+    ...(telegramOn ? ['Telegram'] : []),
+  ]
+  console.log(`Budget Terminal background server is running (${active.join(' and ')}). Open Budget Terminal to show the desktop.`)
   const bundle = fileURLToPath(import.meta.url)
   const builtAt = () => { try { return statSync(bundle).mtimeMs } catch { return null } }
   const startedBuild = builtAt()
   if (startedBuild === null) return
   const watch = setInterval(() => {
-    if (shouldRestartOntoBuild({ startedBuild, currentBuild: builtAt(), now: Date.now(), phoneIdle: mobileIdle(BACKGROUND_IDLE_MS) })) {
+    if (shouldRestartOntoBuild({
+      startedBuild,
+      currentBuild: builtAt(),
+      now: Date.now(),
+      phoneIdle: mobileIdle(BACKGROUND_IDLE_MS),
+      telegramIdle: telegramIdle(BACKGROUND_IDLE_MS),
+    })) {
       clearInterval(watch)
       relaunchAs('background')
     }
@@ -570,13 +595,13 @@ let drainedQuit = false
 app.on('before-quit', (event) => {
   quitRequested = true
   diagnosticLog.write('info', 'app', 'shutdown-requested')
-  if (drainedQuit || (!stopMcp && !flushAgents && !flushNotifications && !closeCache && !backupPending?.())) return
+  if (drainedQuit || (!stopMcp && !flushAgents && !flushNotifications && !closeCache && !backupPending?.() && !mobileAccessListening() && !telegramHasShutdownWork())) return
   event.preventDefault()
   if (finishingQuit) return
   finishingQuit = true
   void (async () => {
     try {
-      await Promise.all([stopMcp?.(), flushAgents?.(), stopMobileAccess()])
+      await Promise.all([stopMcp?.(), flushAgents ? flushAgents() : stopTelegram(), stopMobileAccess()])
       await flushNotifications?.()
       await closeCloudSync?.()
       await flushBackup?.()

@@ -419,3 +419,93 @@ console.log('PASS: /prompts uses the shared quick prompts, requires an authorize
 
 
 console.log('PASS: inline multipart screenshot photos, original PNG bytes, private recipient, photo-only natural replies, photo limits, cancellation and no delivery retries')
+
+// Headless startup resilience and idle tracking:
+// 1. Offline at OS sign-in: receiving() stays true, polling backs off until networking returns, then connects and answers.
+{
+  let online = false
+  let meCalls = 0
+  let menuCalls = 0
+  let delivered = ''
+  let polls = 0
+  const bootBot = new TelegramService({
+    load: async () => ({ token, chatId: '123', enabled: true, receive: true, offset: 0 }),
+    save: async () => {},
+    reset: async () => {},
+    retryBaseMs: 25,
+    reply: async text => {
+      assert.equal(bootBot.isIdle(60_000), false, 'Telegram must not report idle while answering a research question')
+      return `reply:${text}`
+    },
+    fetch: (async (url, init) => {
+      const method = String(url).split('/').pop()
+      if (!online) throw new Error('network down at boot')
+      if (method === 'getMe') { meCalls++; return new Response(JSON.stringify({ ok: true, result: { username: 'boot_bot' } })) }
+      if (method === 'getChat') return new Response(JSON.stringify({ ok: true, result: { id: 123, type: 'private' } }))
+      if (method === 'setMyCommands') { menuCalls++; return new Response(JSON.stringify({ ok: true, result: true })) }
+      if (method === 'sendMessage') {
+        delivered = JSON.parse(String(init?.body)).text
+        return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }))
+      }
+      if (method === 'getUpdates') {
+        polls++
+        if (polls === 1) return new Response(JSON.stringify({ ok: true, result: [update(1, 999, 'private', Date.now() / 1000, 'stranger')] }))
+        if (polls === 2) return new Response(JSON.stringify({ ok: true, result: [update(2, 123, 'private', Date.now() / 1000, 'boot check')] }))
+        await new Promise<void>((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(new Error('cancelled')), { once: true }))
+      }
+      return new Response(JSON.stringify({ ok: true, result: true }))
+    }) as typeof fetch,
+  })
+  await bootBot.initialize()
+  assert.equal(bootBot.receiving(), true, 'receiving() stays true during boot-time network outages so background mode stays alive')
+  assert.equal(bootBot.snapshot().connected, false)
+  assert.equal(bootBot.isIdle(60_000), true, 'a fresh idle bot reports idle before any messages arrive')
+  online = true
+  for (let i = 0; i < 100 && delivered !== 'reply:boot check'; i++) await new Promise(resolve => setTimeout(resolve, 10))
+  assert.equal(bootBot.snapshot().connected, true, 'polling recovers automatically once networking comes up')
+  assert.equal(bootBot.snapshot().bot, 'boot_bot')
+  assert.equal(meCalls, 1)
+  assert.equal(menuCalls, 1)
+  assert.equal(delivered, 'reply:boot check')
+  assert.equal(bootBot.isIdle(60_000, Date.now()), false, 'recent authorized activity holds off background restarts')
+  assert.equal(bootBot.isIdle(60_000, Date.now() + 60_001), true, 'idle resumes once the quiet window passes')
+  await bootBot.close()
+}
+
+// 2. Unauthorized senders do not reset Telegram idle state, and 401 on getMe does not retry forever.
+{
+  let meCalls = 0
+  const rejectedBot = new TelegramService({
+    load: async () => ({ token, chatId: '123', enabled: true, receive: true, offset: 0 }),
+    save: async () => {},
+    reset: async () => {},
+    retryBaseMs: 10,
+    reply: async () => 'unused',
+    fetch: (async (url) => {
+      if (String(url).endsWith('/getMe')) meCalls++
+      return new Response(JSON.stringify({ ok: false, error_code: 401, description: 'Unauthorized' }), { status: 401 })
+    }) as typeof fetch,
+  })
+  await rejectedBot.initialize()
+  await new Promise(resolve => setTimeout(resolve, 40))
+  assert.equal(meCalls, 1, 'a rejected bot token (401) must not spin in a retry loop')
+  await rejectedBot.close()
+}
+
+// 3. Outbound-only Telegram (receive: false) does not count as background receiving work.
+{
+  const outboundOnly = new TelegramService({
+    load: async () => ({ token, chatId: '123', enabled: true, receive: false, offset: 0 }),
+    save: async () => {},
+    reset: async () => {},
+    reply: async () => 'unused',
+    fetch: (async (url) => {
+      const method = String(url).split('/').pop()
+      return new Response(JSON.stringify({ ok: true, result: method === 'getChat' ? { id: 123, type: 'private' } : { username: 'outbound_bot' } }))
+    }) as typeof fetch,
+  })
+  await outboundOnly.initialize()
+  assert.equal(outboundOnly.receiving(), false, 'outbound-only Telegram must not keep background mode running')
+  await outboundOnly.close()
+}
+console.log('PASS: boot-time offline recovery, idle tracking, 401 stop and outbound-only receiving check')

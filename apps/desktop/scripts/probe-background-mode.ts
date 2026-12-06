@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
-  BACKGROUND_BUILD_SETTLE_MS, BACKGROUND_FLAG, OPEN_DIAGNOSTICS_FLAG, OPEN_MOBILE_FLAG, isBackgroundLaunch, relaunchArgs,
+  BACKGROUND_BUILD_SETTLE_MS, BACKGROUND_FLAG, OPEN_DIAGNOSTICS_FLAG, OPEN_MOBILE_FLAG, hasBackgroundWork, isBackgroundLaunch, relaunchArgs,
   secondInstanceAction, shouldRestartOntoBuild, shouldReturnToBackground,
 } from '../electron/shared/backgroundMode.js'
 
@@ -43,23 +43,39 @@ assert.equal(secondInstanceAction(true, {}), 'hand-off', 'opening Budget Termina
 assert.equal(secondInstanceAction(true, undefined), 'hand-off', 'an older launcher without instance data still opens the desktop')
 assert.equal(secondInstanceAction(false, { openMobile: true }), 'show-desktop', 'an open desktop handles its own requests')
 
-// Closing the desktop returns to the background only with the sign-in entry and Mobile Access on.
-const on = { platform: 'linux' as NodeJS.Platform, demo: false, signInEntry: true, mobileAccess: true }
-assert.equal(shouldReturnToBackground(on), true, 'Linux with both on must return to the background')
-assert.equal(shouldReturnToBackground({ ...on, platform: 'win32' }), true, 'Windows must behave the same as Linux')
-assert.equal(shouldReturnToBackground({ ...on, platform: 'darwin' }), false, 'macOS has no sign-in entry for source builds')
-assert.equal(shouldReturnToBackground({ ...on, signInEntry: false }), false, 'with the sign-in entry off, closing quits')
-assert.equal(shouldReturnToBackground({ ...on, mobileAccess: false }), false, 'with Mobile Access off there is nothing to serve')
-assert.equal(shouldReturnToBackground({ ...on, demo: true }), false, 'demo profiles never stay running')
+// Background work stays running when either Mobile Access or Telegram receiving is enabled.
+assert.equal(hasBackgroundWork({ mobileAccess: true, telegram: false }), true, 'Mobile Access alone keeps the background server alive')
+assert.equal(hasBackgroundWork({ mobileAccess: false, telegram: true }), true, 'Telegram receiving alone keeps the background server alive')
+assert.equal(hasBackgroundWork({ mobileAccess: true, telegram: true }), true, 'both services keep the background server alive')
+assert.equal(hasBackgroundWork({ mobileAccess: false, telegram: false }), false, 'with both off there is nothing to run')
 
-// A rebuilt bundle is picked up once it has settled and no phone is using the server.
+// Closing the desktop returns to the background when the sign-in entry and either service are on.
+const on = { platform: 'linux' as NodeJS.Platform, demo: false, signInEntry: true, mobileAccess: true, telegram: false }
+assert.equal(shouldReturnToBackground(on), true, 'Linux with Mobile Access on must return to the background')
+assert.equal(shouldReturnToBackground({ ...on, mobileAccess: false, telegram: true }), true, 'Linux with Telegram receiving on must return to the background even with Mobile Access off')
+assert.equal(shouldReturnToBackground({ ...on, platform: 'win32' }), true, 'Windows must behave the same as Linux')
+assert.equal(shouldReturnToBackground({ ...on, platform: 'win32', mobileAccess: false, telegram: true }), true, 'Windows with Telegram receiving on must return to the background')
+assert.equal(shouldReturnToBackground({ ...on, platform: 'darwin', telegram: true }), false, 'macOS has no sign-in entry for source builds')
+assert.equal(shouldReturnToBackground({ ...on, signInEntry: false, telegram: true }), false, 'with the sign-in entry off, closing quits')
+assert.equal(shouldReturnToBackground({ ...on, mobileAccess: false, telegram: false }), false, 'with Mobile Access and Telegram off there is nothing to serve')
+assert.equal(shouldReturnToBackground({ ...on, demo: true, telegram: true }), false, 'demo profiles never stay running')
+
+// A rebuilt bundle is picked up once it has settled and both phones and Telegram are idle.
 const started = 1_000_000
 const rebuilt = started + 60_000
-assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: started, now: rebuilt, phoneIdle: true }), false, 'an unchanged bundle must not restart')
-assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: null, now: rebuilt, phoneIdle: true }), false, 'a bundle mid-rebuild must not restart')
-assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: rebuilt, now: rebuilt + 1_000, phoneIdle: true }), false, 'a build still being written must settle first')
-assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: rebuilt, now: rebuilt + BACKGROUND_BUILD_SETTLE_MS, phoneIdle: false }), false, 'a phone in use must not be interrupted')
-assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: rebuilt, now: rebuilt + BACKGROUND_BUILD_SETTLE_MS, phoneIdle: true }), true, 'an idle server must move onto the new build')
+assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: started, now: rebuilt, phoneIdle: true, telegramIdle: true }), false, 'an unchanged bundle must not restart')
+assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: null, now: rebuilt, phoneIdle: true, telegramIdle: true }), false, 'a bundle mid-rebuild must not restart')
+assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: rebuilt, now: rebuilt + 1_000, phoneIdle: true, telegramIdle: true }), false, 'a build still being written must settle first')
+assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: rebuilt, now: rebuilt + BACKGROUND_BUILD_SETTLE_MS, phoneIdle: false, telegramIdle: true }), false, 'a phone in use must not be interrupted')
+assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: rebuilt, now: rebuilt + BACKGROUND_BUILD_SETTLE_MS, phoneIdle: true, telegramIdle: false }), false, 'an active Telegram request must not be interrupted')
+assert.equal(shouldRestartOntoBuild({ startedBuild: started, currentBuild: rebuilt, now: rebuilt + BACKGROUND_BUILD_SETTLE_MS, phoneIdle: true, telegramIdle: true }), true, 'an idle server must move onto the new build')
+
+// telegramHost stays lightweight: it must not statically pull heavy service/agent modules into background startup.
+const telegramHostSource = readFileSync(join(import.meta.dirname, '..', 'electron', 'services', 'telegramHost.ts'), 'utf8')
+assert.doesNotMatch(telegramHostSource, /^import\s+(?!type\b).*['"]\.\/(agentsHost|agents|dispatcher|cache|notificationsHost)['"]/m,
+  'telegramHost must lazy-load agentsHost and data services only when Telegram needs research')
+assert.doesNotMatch(telegramHostSource, /^import\s+(?!type\b).*['"]\.\.\/mcp\//m,
+  'telegramHost must not statically import MCP modules at background startup')
 
 // btd restart and btd mobile leave the background process alone on both platforms; it hands off itself.
 const repo = join(import.meta.dirname, '..', '..', '..')

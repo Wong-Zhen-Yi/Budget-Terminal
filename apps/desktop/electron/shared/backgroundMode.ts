@@ -1,14 +1,15 @@
 /**
- * Background mode: the same Electron main process started with `--background` runs only the
- * Mobile Access server. It opens no window, starts no renderer or GPU process, and loads the data
- * services on the first authorised phone request. It holds the same single-instance lock and data
- * session lock as the desktop app, so there is never a second writer or a second listener on the
- * Mobile Access ports.
+ * Background mode: the same Electron main process started with `--background` runs Mobile Access
+ * and the Telegram bot without opening a window, renderer, MCP bridge or desktop agents. Data
+ * services load on demand on the first authorised phone call or Telegram research request. It
+ * holds the same single-instance lock and data session lock as the desktop app, so there is never
+ * a second writer, a second listener on the Mobile Access ports, or a competing Telegram poller.
  *
  * Opening Budget Terminal while the background server runs hands off: the background process
- * drains its saves and relaunches as the desktop app on the current build. Closing the desktop
- * window relaunches it in the background again, when the sign-in entry and Mobile Access are on.
- * See docs/adr/0006-background-mobile-server.md. Kept free of Electron imports for the probes.
+ * stops polling, drains its saves and relaunches as the desktop app on the current build. Closing
+ * the desktop window relaunches it in the background again when the sign-in entry and either
+ * Mobile Access or Telegram receiving are on. See docs/adr/0006-background-mobile-server.md.
+ * Kept free of Electron imports for the probes.
  */
 export const BACKGROUND_FLAG = '--background'
 /** Carry `btd mobile` and `btd -Logs` requests across a hand-off, where the environment is not passed on. */
@@ -52,16 +53,27 @@ export function secondInstanceAction(runningInBackground: boolean, request: Inst
   return runningInBackground ? 'hand-off' : 'show-desktop'
 }
 
+export interface BackgroundWorkInput {
+  mobileAccess: boolean
+  telegram: boolean
+}
+
+/** True when at least one headless service is configured to stay running in background mode. */
+export function hasBackgroundWork({ mobileAccess, telegram }: BackgroundWorkInput): boolean {
+  return mobileAccess || telegram
+}
+
 export interface ReturnToBackgroundInput {
   platform: NodeJS.Platform
   demo: boolean
   signInEntry: boolean
   mobileAccess: boolean
+  telegram?: boolean
 }
 
 /** Closing the desktop window returns to the background server only when there is something to serve. */
-export function shouldReturnToBackground({ platform, demo, signInEntry, mobileAccess }: ReturnToBackgroundInput): boolean {
-  return (platform === 'win32' || platform === 'linux') && !demo && signInEntry && mobileAccess
+export function shouldReturnToBackground({ platform, demo, signInEntry, mobileAccess, telegram = false }: ReturnToBackgroundInput): boolean {
+  return (platform === 'win32' || platform === 'linux') && !demo && signInEntry && hasBackgroundWork({ mobileAccess, telegram })
 }
 
 export interface RestartOntoBuildInput {
@@ -69,9 +81,10 @@ export interface RestartOntoBuildInput {
   currentBuild: number | null
   now: number
   phoneIdle: boolean
+  telegramIdle?: boolean
 }
 
-/** A background process moves onto a rebuilt bundle once the build has settled and no phone is using it. */
-export function shouldRestartOntoBuild({ startedBuild, currentBuild, now, phoneIdle }: RestartOntoBuildInput): boolean {
-  return currentBuild !== null && currentBuild !== startedBuild && now - currentBuild >= BACKGROUND_BUILD_SETTLE_MS && phoneIdle
+/** A background process moves onto a rebuilt bundle once the build has settled and no phone or Telegram work is active. */
+export function shouldRestartOntoBuild({ startedBuild, currentBuild, now, phoneIdle, telegramIdle = true }: RestartOntoBuildInput): boolean {
+  return currentBuild !== null && currentBuild !== startedBuild && now - currentBuild >= BACKGROUND_BUILD_SETTLE_MS && phoneIdle && telegramIdle
 }

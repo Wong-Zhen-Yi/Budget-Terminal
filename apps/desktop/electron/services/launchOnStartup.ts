@@ -12,8 +12,9 @@ const ENTRY_NAME = 'Budget Terminal'
 /**
  * Source builds run Electron with the app folder as its argument, the way the launcher
  * starts them, so sign-in uses the most recent build without a terminal or rebuild.
- * The entry starts only the Mobile Access server (shared/backgroundMode.ts); opening
- * Budget Terminal later shows the desktop. Electron quotes each argument itself.
+ * The entry starts the headless background services (Mobile Access and Telegram; see
+ * shared/backgroundMode.ts); opening Budget Terminal later shows the desktop. Electron quotes
+ * each argument itself.
  */
 function loginItem() {
   return { path: process.execPath, args: [app.getAppPath(), BACKGROUND_FLAG] }

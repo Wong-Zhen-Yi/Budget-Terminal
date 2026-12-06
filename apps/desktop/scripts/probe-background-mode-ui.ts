@@ -100,6 +100,7 @@ try {
   await sleep(2_000)
   assert.equal(await anyRenderer(), false, 'the background server must start no renderer process')
   assert.equal(existsSync(join(scratch, 'local', 'BudgetTerminalElectron')), false, 'services must not load before a phone calls')
+  assert.equal(existsSync(join(scratch, 'data', '.mcp', 'runtime.json')), false, 'background server must not start the external MCP bridge')
   const refused = await fetch(`http://127.0.0.1:${HTTP_PORT}/`)
   assert.equal(refused.status, 403, 'a request without a same-account Tailscale identity must be refused')
   const call = await fetch(`http://127.0.0.1:${HTTP_PORT}/api/call/dashboard:portfolio`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '[]' })
@@ -159,13 +160,13 @@ try {
   assert.equal(mains().length, 0, 'a quit must not come back as the background server')
   console.log('ok  SIGTERM on the desktop stays a quit')
 
-  // 7. With Mobile Access off there is nothing to serve.
+  // 7. With Mobile Access and Telegram receiving both off there is nothing to serve.
   renameSync(mobileSetting, `${mobileSetting}.off`)
   const idle = start('--background')
   const code = await new Promise(done => idle.once('exit', done))
   assert.equal(code, 0, 'the idle sign-in start must exit cleanly')
-  assert.equal(mains().length, 0, 'nothing may keep running with Mobile Access off')
-  console.log('ok  with Mobile Access off the sign-in start exits')
+  assert.equal(mains().length, 0, 'nothing may keep running with Mobile Access and Telegram off')
+  console.log('ok  with Mobile Access and Telegram off the sign-in start exits')
   console.log('background mode UI probe passed')
 } finally {
   for (const main of mains()) try { process.kill(main.pid, 'SIGKILL') } catch { /* already gone */ }

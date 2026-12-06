@@ -1,4 +1,5 @@
 @echo off
+rem The shared build now starts Telegram polling in --background sign-in mode without opening the desktop window, lazy-loading data services and the in-process research dispatcher on demand.
 rem The shared build adds the background phone server that Launch on startup runs at sign-in.
 rem Convex cleanup retires nine archived tables and the GitHub OAuth component. Cloud sign-in uses Google.
 rem The shared build routes live stock quote eligibility and the merged Finnhub/Hyperliquid live stream through one quote router.
