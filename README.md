@@ -50,7 +50,7 @@ research pages.
 | **Saved pages at launch** | Use cached content while every page refreshes. Settings controls separate page, market-data and image budgets, retention and cache diagnostics. |
 | **🔗 Extend your workspace** | Connect local research tools through MCP while keeping the workspace in the desktop app. |
 | **Work with Agents** | Use the agent workspace on your own signed-in Claude Code or Codex CLI for research and local alerts, with autonomous mode off by default. |
-| **Use your phone** | Open a connected phone viewport on Windows, or enable private phone and tablet access through Tailscale. Telegram provides mobile links and agent quick prompts when configured. |
+| **Use your phone** | Open a connected phone viewport on Windows, or enable private phone and tablet access through Tailscale. Telegram provides mobile links and agent quick prompts when configured. Mobile Access and Telegram can also run without the desktop window at sign-in. |
 
 ## Screenshots
 
