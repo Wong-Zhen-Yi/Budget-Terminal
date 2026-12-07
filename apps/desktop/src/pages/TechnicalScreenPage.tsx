@@ -105,11 +105,11 @@ export function TechnicalScreenPage({
       </section>
 
       <section className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border border-border bg-surface px-3 py-2 text-2xs">
-        <span><strong className="text-text">{matches}</strong> matches</span>
-        <span><strong className="text-text">{payload?.scannedCount ?? 0}</strong> scanned</span>
-        <span><strong className="text-text">{Object.keys(payload?.errors ?? {}).length}</strong> failed</span>
-        <span><strong className="text-text">{Object.keys(payload?.excluded ?? {}).length}</strong> recent listings excluded</span>
-        <span><strong className="text-text">{payload?.universeCount ?? 0}</strong> in shortlist</span>
+        <span><strong className="text-text">{payload ? matches : '—'}</strong> matches</span>
+        <span><strong className="text-text">{payload ? payload.scannedCount : '—'}</strong> scanned</span>
+        <span><strong className="text-text">{payload ? Object.keys(payload.errors ?? {}).length : '—'}</strong> failed</span>
+        <span><strong className="text-text">{payload ? Object.keys(payload.excluded ?? {}).length : '—'}</strong> recent listings excluded</span>
+        <span><strong className="text-text">{payload ? payload.universeCount : '—'}</strong> in shortlist</span>
         <span className="text-text-muted">{pointerText('Double-click', 'Double-tap')} a stock to inspect it.</span>
       </section>
 

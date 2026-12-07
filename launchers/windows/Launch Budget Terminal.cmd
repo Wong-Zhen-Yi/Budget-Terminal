@@ -1,4 +1,5 @@
 @echo off
+rem The shared build shows dashes instead of zeros in the Technical Indicators summary before a scan has run.
 rem The shared build now shows the live filtered match count in the TabPicker header.
 rem The shared build now traps keyboard focus inside Modal dialogs and restores trigger focus on close.
 rem The shared build uses the Budget Terminal name for shortcuts and the update source.
