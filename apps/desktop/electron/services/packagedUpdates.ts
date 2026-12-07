@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-export const UPDATE_REPOSITORY = 'Wong-Zhen-Yi/Budget-Terminal-2.0'
+export const UPDATE_REPOSITORY = 'Wong-Zhen-Yi/Budget-Terminal'
 export const RELEASE_TAG = 'latest-build'
 export const MANIFEST_NAME = 'budget-terminal-update.json'
 const releaseBase = `https://github.com/${UPDATE_REPOSITORY}/releases/download/${RELEASE_TAG}/`

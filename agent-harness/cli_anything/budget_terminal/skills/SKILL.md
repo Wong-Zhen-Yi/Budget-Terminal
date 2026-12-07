@@ -38,7 +38,7 @@ receives `{}`.
 ## Examples
 
 ```bash
-export BUDGET_TERMINAL_MCP_SERVER=~/Budget-Terminal-2.0/apps/desktop/out/mcp/server.mjs
+export BUDGET_TERMINAL_MCP_SERVER=~/Budget-Terminal/apps/desktop/out/mcp/server.mjs
 cli-anything-budget-terminal --json connection status
 cli-anything-budget-terminal tools list
 cli-anything-budget-terminal --json tools schema budget_terminal_mutate_portfolio

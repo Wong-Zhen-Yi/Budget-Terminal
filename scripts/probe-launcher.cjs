@@ -220,7 +220,8 @@ assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: tr
   const installer = readFileSync(join(__dirname, 'install-windows-app.ps1'), 'utf8')
   assert.match(installer, /windows-app\.cs/)
   assert.match(installer, /install-bt\.ps1/, 'setup:windows installs btd, like setup:linux')
-  assert(!installer.includes("'Budget Terminal.lnk'"), 'The app owns Start Menu\\Programs\\Budget Terminal.lnk for notifications')
+  assert.match(readFileSync(resolve(__dirname, '../apps/desktop/electron/services/notificationsHost.ts'), 'utf8'), /launchesCheckout \? checkoutExe/,
+    'The app and setup:windows share the Start Menu shortcut, so both must target the checkout exe')
   assert.match(require('../package.json').scripts['setup:windows'], /install-windows-app\.ps1/)
   assert.match(readFileSync(resolve(__dirname, '../.gitignore'), 'utf8'), /^\/Budget Terminal\.exe$/m, 'The compiled exe must stay out of Git')
 }
@@ -560,7 +561,7 @@ async function probeUpdates() {
     git(directory, 'clone', source, local)
     const updater = createUpdater(local, async (command, args, options) => {
       assert.equal(command, 'git')
-      const fixtureArgs = args.map(arg => arg === 'https://github.com/Wong-Zhen-Yi/Budget-Terminal-2.0.git' ? source : arg)
+      const fixtureArgs = args.map(arg => arg === 'https://github.com/Wong-Zhen-Yi/Budget-Terminal.git' ? source : arg)
       const result = spawnSync(command, ['-c', 'protocol.file.allow=always', ...fixtureArgs], options)
       if (result.error) throw result.error
       if (result.status !== 0) throw Object.assign(new Error(result.stderr), { code: result.status })
