@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build uses the Budget Terminal name for shortcuts and the update source.
 # The README describes background Mobile Access and Telegram.
 # The shared build now starts Telegram polling in --background sign-in mode without opening the desktop window, lazy-loading data services and the in-process research dispatcher on demand.
 # The shared build adds the background phone server that Launch on startup runs at sign-in.

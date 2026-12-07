@@ -1,7 +1,7 @@
 # Updates
 
 Budget Terminal updates from commits on the published `main` branch of
-`github.com/Wong-Zhen-Yi/Budget-Terminal-2.0`. There are two channels, chosen by how the app runs:
+`github.com/Wong-Zhen-Yi/Budget-Terminal`. There are two channels, chosen by how the app runs:
 
 | | Source (Git checkout) | Packaged (installed .exe or AppImage) |
 |---|---|---|
