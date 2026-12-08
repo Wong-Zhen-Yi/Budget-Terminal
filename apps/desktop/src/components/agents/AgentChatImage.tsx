@@ -25,7 +25,7 @@ export function AgentChatImage({ artifact, locked, onUse }: {
     queryFn: async () => {
       const result = await api.agentsImage(artifact.id)
       if (result.errors.length || !result.data) throw new Error(result.errors.map(error => error.reason).join(' · ') || 'Image unavailable.')
-      if (result.data.dataUrl.length > 12_000_000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(result.data.dataUrl)) throw new Error('Unsupported chat image format.')
+      if (result.data.dataUrl.length > 12_000_000 || !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(result.data.dataUrl)) throw new Error('Unsupported chat image format.')
       return result.data
     },
   })

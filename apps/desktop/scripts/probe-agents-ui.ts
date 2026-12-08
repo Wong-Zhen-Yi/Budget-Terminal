@@ -73,6 +73,7 @@ try {
       const models = [
         { id: 'claude-code/claude-haiku-5-5', name: 'Claude Haiku 5.5 · Claude Code', defaultThinking: 'low', thinkingModes: [{ id: 'low', description: 'Quick' }, { id: 'high', description: 'Deeper' }] },
         { id: 'codex/gpt-6-luna', name: 'GPT-6-Luna · Codex', defaultThinking: 'medium', thinkingModes: [{ id: 'medium', description: 'Balanced' }] },
+        { id: 'ollama/qwen3:8b', name: 'Qwen3 8B · Ollama', defaultThinking: 'off', thinkingModes: [{ id: 'off', description: 'Direct answers.' }] },
       ]
       const trackerFixture = { id: 'tracker-fixture', title: 'Custom catalyst research', instructions: 'Use fresh research tools to evaluate my custom catalyst conditions. Compare with saved evidence and report unknown if coverage is missing.', intervalMinutes: 15, cooldownMinutes: 60, runLimit: 4, runsRemaining: 4, enabled: false, running: false, createdAt: Date.now(), updatedAt: Date.now(), nextRunAt: null, lastRunAt: null, lastNotifiedAt: null, lastOutcome: null, lastSummary: '', memory: '', error: '' }
       const state = { currentChatId: 'chat-current', history: [{ id: 'chat-current', title: 'New chat', createdAt: Date.now(), updatedAt: Date.now(), model: null, thinking: null, messageCount: 0 }, { id: 'chat-saved', title: 'Saved research', createdAt: Date.now(), updatedAt: Date.now(), model: 'claude-code/claude-haiku-5-5', thinking: null, messageCount: 2 }], notifications: [{ id: 'notice-1', title: 'Monitoring update', body: 'Synthetic cited evidence · fresh. <img src=x onerror=alert(1)>', at: Date.now(), read: false, eventKey: 'fixture-1', source: 'autonomy', deliveryError: 'OS notifications blocked' }], trackers: [trackerFixture], storageError: '', portfolioProposal: null, model: null, thinking: null, models: [], connected: false, busy: false, autonomy: false, objective: '', intervalMinutes: 15, runsRemaining: 0, nextRunAt: null, messages: [], error: '', navigation: null }
@@ -183,8 +184,12 @@ try {
         check(document.querySelector('[aria-label="Remove page from favorites"]').getAttribute('aria-pressed') === 'true', 'Toolbar favorite toggle stays accessible')
         await click('Remove page from favorites')
         check(document.getElementById('agent-controls').hidden, 'Chat starts with controls tucked away')
+        const localModel = document.querySelector('.agents-local')
+        check(localModel && !localModel.closest('#agent-controls') && localModel.textContent.includes('Local model') && localModel.textContent.includes('Ollama'), 'Local model stays visible without opening Controls')
+        check(localModel.querySelector('button')?.textContent === 'Use local model', 'Use local model is on the page')
         await click('Controls')
         check(!document.getElementById('agent-controls').hidden, 'Controls can be expanded')
+        check(document.querySelector('.agents-cli-settings').textContent.includes('Ollama') && document.querySelector('[aria-label="Check Claude Code, Codex and Ollama again"]'), 'Ollama is listed with Claude Code and Codex')
         check(document.querySelector('[role=switch]').getAttribute('aria-checked') === 'false', 'Autonomy starts off')
         await select('agent-run-limit', '20')
         check(commands.at(-1).type === 'configureRun' && commands.at(-1).minutes === 20 && document.getElementById('agent-run-limit').value === '20', 'Manual research budget is configurable')
@@ -193,7 +198,7 @@ try {
         check(document.querySelector('.agents-status').textContent === 'Connected', 'Startup connection status')
         check(!commands.some(command => command.type === 'connect'), 'Startup does not require a renderer Connect command')
         check(document.getElementById('agent-model').value === 'claude-code/claude-haiku-5-5', 'Current model is visible')
-        check([...document.getElementById('agent-model').options].map(option => option.value).join(',') === 'claude-code/claude-haiku-5-5,codex/gpt-6-luna', 'Only Haiku and Luna appear in the picker')
+        check([...document.getElementById('agent-model').options].map(option => option.value).join(',') === 'claude-code/claude-haiku-5-5,codex/gpt-6-luna,ollama/qwen3:8b', 'Haiku, Luna and the local Ollama model appear in the picker')
         check(document.getElementById('agent-thinking').textContent.includes('Default (Low)'), 'Current thinking default is visible')
         await select('agent-thinking', 'high')
         check(commands.at(-1).thinking === 'high' && document.getElementById('agent-thinking').value === 'high', 'Thinking selection reaches main process')

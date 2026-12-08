@@ -59,6 +59,6 @@ export const API_CATALOG: ApiDefinition[] = [
   { id: 'capitol', label: 'Capitol Trades', uses: [use('politics', 'Public congressional trading disclosures.')] },
   { id: 'youtube', label: 'YouTube', uses: [use('youtube', 'Portfolio video search, in-app playback and thumbnails.')] },
   { id: 'news-feeds', label: 'Public news feeds', uses: [use('news|forex', 'Publisher feeds and market headlines.')] },
-  { id: 'agent', label: 'Codex and Claude Code CLIs / web research', uses: [use('agents', 'Research and user-requested tool calls through your signed-in Codex or Claude Code CLI, plus the public pages their web search and fetch read. Agent chat can also be opened from any page.')] },
+  { id: 'agent', label: 'Claude Code, Codex and local Ollama', uses: [use('agents', 'Research and user-requested tool calls through your signed-in Claude Code or Codex CLI, or a local Ollama model on a discrete GPU. Claude Code and Codex can also read public pages through their web search. Ollama has no web search. Agent chat can also be opened from any page.')] },
   { id: 'browser', label: 'User-selected websites', uses: [use('browser', 'Navigation and search in the embedded browser; destinations depend on user activity.')] },
 ]

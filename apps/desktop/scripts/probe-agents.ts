@@ -7,21 +7,25 @@ import { AgentsService, agentTools } from '../electron/services/agents.js'
 import { CliAgentClient } from '../electron/services/cliAgentClient.js'
 import { CodexAccount, CodexAgent } from '../electron/services/codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient } from '../electron/services/claudeCodeClient.js'
+import { OllamaAccount, OllamaClient } from '../electron/services/ollamaClient.js'
 import { catalog, connectionTool } from '../mcp/catalog.js'
 import type { AgentTransport } from '../electron/services/agentTransport.js'
 import type { Operation } from '../mcp/operations.js'
 import { validateAgentImages } from '../electron/services/agentImages.js'
 import { failed, ok } from '../electron/shared/envelope.js'
+import { formatAgentDuration } from '../electron/shared/agentRuns.js'
 import { AGENT_CANDLESTICK_MAX_CANDLES, AGENT_CANDLESTICK_MAX_LENGTH, AGENT_PIE_MAX_LENGTH, parseAgentCandlestick, parseAgentPie } from '../electron/shared/agentCharts.js'
 
 const directory = await mkdtemp(join(tmpdir(), 'budget-agents-'))
-/** Live checks use this computer's own signed-in Codex and Claude Code CLIs. */
+/** Live checks use this computer's own signed-in Codex and Claude Code CLIs, and local Ollama when it is serving a model. */
 async function liveCli() {
   const codex = new CodexAccount()
   const claude = new ClaudeCodeAccount()
+  const ollama = new OllamaAccount()
   return (receive: (packet: any) => void, disconnected: (error: string) => void) => new CliAgentClient({
     codex: (forward, lost) => new CodexAgent(codex, directory, forward, lost),
     'claude-code': (forward, lost) => new ClaudeCodeClient(claude, join(directory, 'claude-code'), forward, lost),
+    ollama: (forward, lost) => new OllamaClient(ollama, forward, lost),
   }, receive, disconnected)
 }
 const previous = { APPDATA: process.env.APPDATA, LOCALAPPDATA: process.env.LOCALAPPDATA }
@@ -70,6 +74,11 @@ const complete = (status = 'completed') => {
   receiver({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { status } } })
 }
 
+assert.equal(formatAgentDuration(0), '0s')
+assert.equal(formatAgentDuration(12_400), '12s')
+assert.equal(formatAgentDuration(60_000), '1m 0s')
+assert.equal(formatAgentDuration(90_500), '1m 30s')
+
 try {
   const pie = { title: 'Allocation', unit: 'USD', slices: [{ label: 'Stocks', value: 75 }, { label: 'Cash', value: 25 }, { label: 'Empty', value: 0 }], caption: 'Fixture source' }
   assert.deepEqual(parseAgentPie(JSON.stringify(pie)), pie)
@@ -116,7 +125,7 @@ try {
   ]) assert.equal(parseAgentCandlestick(invalid), null, `Reject invalid candlestick: ${invalid.slice(0, 100)}`)
   console.log('PASS: native pie and candlestick parsing, OHLC bounds, UTC dates, chronological uniqueness, finite numbers and bounded payloads')
   assert.equal(calls.length, 0, 'Constructing a service or reading its snapshot never runs inference; the desktop host starts the connection')
-  await assert.rejects(() => service.command({ type: 'send', text: 'hello' }), /Connect Codex or Claude Code/)
+  await assert.rejects(() => service.command({ type: 'send', text: 'hello' }), /Connect Claude Code, Codex or Ollama/)
   await assert.rejects(() => service.command({ type: 'autonomy', enabled: true, objective: 'test', intervalMinutes: 1 }), /too_small|Too small/)
   await service.command({ type: 'connect' })
   assert(service.snapshot().connected)
@@ -271,7 +280,7 @@ try {
   assert(closes > 0)
   authenticated = false
   await service.command({ type: 'connect' })
-  assert(service.snapshot().error.includes('Sign in to Codex (codex login) or Claude Code'))
+  assert(service.snapshot().error.includes('Sign in to Claude Code (claude, then /login) or Codex (codex login), or start Ollama'))
   await service.command({ type: 'newChat' })
   assert.equal(service.snapshot().messages.length, 0)
   assert.equal(service.snapshot().autonomy, false)
@@ -365,6 +374,9 @@ try {
   const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg=='
   const image = { name: 'Portfolio.png', dataUrl: pixel }
   assert.equal(validateAgentImages([image]).length, 1)
+  const gif = `data:image/gif;base64,${Buffer.from('GIF89a').toString('base64')}`
+  assert.equal(validateAgentImages([{ name: 'motion.gif', dataUrl: gif }]).length, 1)
+  assert.throws(() => validateAgentImages([{ name: 'motion.gif', dataUrl: `data:image/gif;base64,${Buffer.from('XXXXXX').toString('base64')}` }]), /do not match/)
   assert.throws(() => validateAgentImages([{ ...image, dataUrl: 'file:///private/portfolio.png' }]), /not links/)
   assert.throws(() => validateAgentImages([{ ...image, dataUrl: pixel.replace('image/png', 'image/jpeg') }]), /do not match/)
   assert.throws(() => validateAgentImages(Array(5).fill(image)))
