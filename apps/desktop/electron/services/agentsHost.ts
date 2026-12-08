@@ -39,9 +39,11 @@ let viewedTelegramChat: string | null = null
 const label = () => agentRuntimeLabel(service?.snapshot().model)
 
 /**
- * Agents run on the user's own CLIs and, when it is serving a model, local Ollama.
- * Budget Terminal only checks whether each CLI is installed and signed in, and whether Ollama
- * answers on this computer. It never reads, stores or forwards credentials and never signs in for the user.
+ * Agents run on the user's own CLIs and on local Ollama.
+ * Budget Terminal checks whether each CLI is installed and signed in. When Ollama is installed
+ * on a computer with a discrete GPU, it starts `ollama serve` if that server is not already up.
+ * Connecting lists models and does not load one. It never reads, stores or forwards credentials
+ * and never signs in for the user.
  */
 const codexAccount = new CodexAccount()
 const claudeAccount = new ClaudeCodeAccount()
