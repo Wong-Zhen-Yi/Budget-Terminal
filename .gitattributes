@@ -9,3 +9,8 @@
 # Windows batch files can misparse labels and goto with LF endings.
 *.cmd text eol=crlf
 *.bat text eol=crlf
+
+# Generated as LF. autocrlf must not check them out as CRLF, or every Windows
+# MCP build rewrites them and Git reports a change to stash.
+apps/desktop/mcp/schemas.json text eol=lf
+apps/desktop/mcp/output-schemas.json text eol=lf

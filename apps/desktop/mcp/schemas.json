@@ -2214,9 +2214,9 @@
     }
   },
   "marketCapSales": {
-    "$ref": "#/definitions/def-(structure-150963582-126257-126296-150963582-126257-126316-150963582-126249-126316-150963582-126231-126367-150963582-119926-132288-150963582-0-133039%26def-interface-1)",
+    "$ref": "#/definitions/def-(structure-1%26def-interface-1)",
     "definitions": {
-      "def-(structure-150963582-126257-126296-150963582-126257-126316-150963582-126249-126316-150963582-126231-126367-150963582-119926-132288-150963582-0-133039&def-interface-1)": {
+      "def-(structure-1&def-interface-1)": {
         "type": "object",
         "additionalProperties": false,
         "properties": {

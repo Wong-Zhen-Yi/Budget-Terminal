@@ -45,7 +45,17 @@ interface CompilerLike {
 
 // Use the generator's compiler: the workspace compiler may expose only CLI APIs.
 const schemaRequire = createRequire(createRequire(import.meta.url).resolve('ts-json-schema-generator'))
-const compiler = schemaRequire('typescript') as CompilerLike
+const compiler = schemaRequire('typescript') as CompilerLike & {
+  sys: { readFile(fileName: string, encoding?: string): string | undefined }
+}
+// Anonymous schema ids are built from source byte offsets. A Windows checkout
+// is CRLF, so those offsets differ from the LF text Git stores. Read every
+// source as LF before TypeScript records positions.
+const readSourceFile = compiler.sys.readFile
+compiler.sys.readFile = (fileName, encoding) => {
+  const text = readSourceFile.call(compiler.sys, fileName, encoding)
+  return typeof text === 'string' ? text.replace(/\r\n/g, '\n').replace(/\r/g, '\n') : text
+}
 
 const root = resolve(import.meta.dirname, '..')
 const contractPath = resolve(root, 'electron/shared/contract.ts')
@@ -157,16 +167,75 @@ function cleanInputSchema(value: unknown): unknown {
   return result
 }
 
-// Anonymous definitions are named from source byte offsets, which differ between
-// CRLF (Windows) and LF (macOS/Linux) checkouts. Number them by first appearance
-// so every platform generates identical schemas.
+// ts-json-schema-generator names anonymous types from a file hash plus source
+// offsets (`def-interface-...`, or `structure-...` nested in an intersection as
+// `def-(structure-...&def-interface-...)`). Offsets follow the working-tree bytes
+// and the hash follows the current directory, so number each distinct id by
+// first appearance. `def-` and bare ids have separate counters: a newly
+// rewritten `structure-` id must not renumber every existing `def-interface-N`.
+const anonymousKinds = ['typeof-enum', 'indexed-type', 'structure', 'interface', 'promise', 'object', 'alias', 'class', 'enum']
+
+function anonymousIdPattern(): RegExp {
+  return new RegExp(`(?:def-)?(?:${anonymousKinds.join('|')})-[A-Za-z0-9_.]+(?:-[A-Za-z0-9_.]+)+`, 'g')
+}
+
+function isSourceKeyedId(id: string): boolean {
+  const parts = splitAnonymousId(id)
+  if (!parts) return false
+  const key = id.slice((parts.def ? 4 : 0) + parts.kind.length + 1)
+  // A real getKey() chain contains byte offsets, Math.random(), or a short
+  // filename such as mcp_features.ts. Ordinary words do not.
+  return key.split('-').some(segment => /^\d+(?:\.\d+)?$/.test(segment) || segment.includes('.'))
+}
+
+function splitAnonymousId(id: string): { def: boolean, kind: string } | undefined {
+  const def = id.startsWith('def-')
+  const rest = def ? id.slice(4) : id
+  const kind = anonymousKinds.find(candidate => rest.startsWith(`${candidate}-`))
+  if (!kind) return undefined
+  const key = rest.slice(kind.length + 1)
+  if (!key.includes('-')) return undefined
+  return { def, kind }
+}
+
 function stableIds(text: string): string {
-  const ids = new Map<string, string>()
-  return text.replace(/def-([a-z]+)-\d+(?:-\d+)+/g, (id, kind: string) => {
-    if (!ids.has(id)) ids.set(id, `def-${kind}-${ids.size + 1}`)
-    return ids.get(id)!
+  const names = new Map<string, string>()
+  let defCount = 0
+  let bareCount = 0
+  return text.replace(anonymousIdPattern(), id => {
+    const parts = splitAnonymousId(id)
+    if (!parts || !isSourceKeyedId(id)) return id
+    const existing = names.get(id)
+    if (existing) return existing
+    const name = parts.def ? `def-${parts.kind}-${++defCount}` : `${parts.kind}-${++bareCount}`
+    names.set(id, name)
+    return name
   })
 }
+
+function assertStableIds(label: string, text: string): void {
+  const leaked = text.match(anonymousIdPattern())?.filter(isSourceKeyedId) ?? []
+  if (leaked.length > 0) {
+    throw new Error(`${label} still contains source-keyed schema ids (${leaked[0]}).`)
+  }
+}
+
+function expectStable(input: string, expected: string): void {
+  const actual = stableIds(input)
+  if (actual !== expected) throw new Error(`stableIds failed\n in: ${input}\n out: ${actual}\n want: ${expected}`)
+}
+
+expectStable(
+  'def-(structure-150963582-125574-125613%26def-interface-99-10-20)',
+  'def-(structure-1%26def-interface-1)',
+)
+expectStable(
+  'def-(structure-150963582-1-2&def-interface-mcp_features.ts-150963582-3-4)',
+  'def-(structure-1&def-interface-1)',
+)
+expectStable('structure-0.48291-10-20 structure-0.48291-10-20', 'structure-1 structure-1')
+expectStable('def-interface-1', 'def-interface-1')
+expectStable('Use the interface-name-here setting', 'Use the interface-name-here setting')
 
 function schemaForNode(node: AstNode, label: string): Record<string, unknown> {
   try {
@@ -186,6 +255,10 @@ const emptyRequestSchema = {
 }
 
 const contractFile = requireSourceFile(contractPath)
+const contractText = (contractFile as SourceFileNode & { text?: string }).text
+if (!contractText || contractText.includes('\r')) {
+  throw new Error('MCP schema generation saw CRLF sources. Anonymous definition ids would differ from an LF checkout.')
+}
 const featuresFile = requireSourceFile(featuresPath)
 const screenshotFile = requireSourceFile(screenshotPath)
 const desktopApiMethods = extractDesktopApiMethods(contractFile)
@@ -214,13 +287,8 @@ for (const key of Object.keys(operations)) {
 
 const inputPath = resolve(root, 'mcp/schemas.json')
 const inputContents = stableIds(`${JSON.stringify(schemas, null, 2)}\n`)
-if (process.argv.includes('--check')) {
-  if (await readFile(inputPath, 'utf8') !== inputContents) {
-    throw new Error('MCP schemas are out of date. Run npm run generate:mcp --workspace budget-terminal-desktop.')
-  }
-} else {
-  await writeFile(inputPath, inputContents)
-}
+assertStableIds('MCP schemas', inputContents)
+await publishSchema(inputPath, inputContents, 'MCP schemas are out of date. Run npm run generate:mcp --workspace budget-terminal-desktop.')
 
 const outputs: Record<string, unknown> = {}
 for (const key of Object.keys(operations)) {
@@ -236,10 +304,21 @@ for (const key of Object.keys(operations)) {
 
 const outputPath = resolve(root, 'mcp/output-schemas.json')
 const outputContents = stableIds(`${JSON.stringify(outputs, null, 2)}\n`)
-if (process.argv.includes('--check')) {
-  if (await readFile(outputPath, 'utf8') !== outputContents) {
-    throw new Error('MCP output schemas are out of date.')
+assertStableIds('MCP output schemas', outputContents)
+await publishSchema(outputPath, outputContents, 'MCP output schemas are out of date.')
+
+// A Windows checkout is CRLF. Rewriting an unchanged schema with LF makes
+// Git status report the file even when the normalized text matches, which is
+// the change people then have to stash. Compare and keep the bytes on disk
+// when only the line endings differ.
+async function publishSchema(path: string, contents: string, staleMessage: string): Promise<void> {
+  let current: string | undefined
+  try {
+    current = await readFile(path, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
-} else {
-  await writeFile(outputPath, outputContents)
+  if (current?.replace(/\r\n/g, '\n') === contents) return
+  if (process.argv.includes('--check')) throw new Error(staleMessage)
+  await writeFile(path, contents)
 }
