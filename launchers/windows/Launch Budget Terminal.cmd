@@ -1,4 +1,5 @@
 @echo off
+rem The shared build shortens Personal Finance chart motion, drops visit autoplay, and respects reduced motion.
 rem The shared build tightens local Ollama prompts, prefers text models over vision twins, and keeps portfolio briefing steps clear.
 rem The shared build keeps Ollama failure text readable in Agents run details.
 rem The shared build stops telling the local Ollama agent it can search the public web.

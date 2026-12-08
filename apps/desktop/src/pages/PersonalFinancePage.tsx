@@ -35,8 +35,10 @@ import { PrivateNumber } from '@/components/ui/NumberPrivacy'
 import { money, moneyExplicit } from '@/lib/format'
 import { easeOutCubic, useAnimatedProgress } from '@/lib/useAnimatedProgress'
 
-const DONUT_ANIMATION_MS = 1000
-const GOAL_ANIMATION_MS = 900
+/** Crisp dashboard reveal — under the 300ms UI budget. */
+const CHART_ANIMATION_MS = 250
+/** Non-uniform stagger between donut and goal (choreograph 30–80ms). */
+const CHART_STAGGER_MS = 50
 
 const emptyBook: PersonalFinancePayload = {
   cash: [],
@@ -152,19 +154,28 @@ export function PersonalFinancePage({
     [book, breakdown, display, rate],
   )
 
-  const donut = useAnimatedProgress(DONUT_ANIMATION_MS)
-  const ring = useAnimatedProgress(GOAL_ANIMATION_MS, easeOutCubic)
+  // Settled at rest; motion only from the deliberate Show Animation control.
+  const donut = useAnimatedProgress(CHART_ANIMATION_MS, easeOutCubic)
+  const ring = useAnimatedProgress(CHART_ANIMATION_MS, easeOutCubic)
+  const ringReplay = ring.replay
+  const [replayArmed, setReplayArmed] = useState(false)
+  const staggerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Both charts play themselves in once per visit, like `_p6_on_show` does.
-  const autoplayed = useRef(false)
-  const replayDonut = donut.replay
-  const replayRing = ring.replay
-  useEffect(() => {
-    if (autoplayed.current) return
-    autoplayed.current = true
-    replayDonut()
-    replayRing()
-  }, [replayDonut, replayRing])
+  useEffect(() => () => {
+    if (staggerRef.current !== null) clearTimeout(staggerRef.current)
+  }, [])
+
+  const replayCharts = useCallback(() => {
+    if (replayArmed || donut.playing || ring.playing) return
+    setReplayArmed(true)
+    if (staggerRef.current !== null) clearTimeout(staggerRef.current)
+    donut.replay()
+    staggerRef.current = setTimeout(() => {
+      staggerRef.current = null
+      ringReplay()
+      setReplayArmed(false)
+    }, CHART_STAGGER_MS)
+  }, [replayArmed, donut.playing, donut.replay, ring.playing, ringReplay])
 
   const [error, setError] = useState('')
   const [saveStatus, setSaveStatus] = useState('')
@@ -308,7 +319,8 @@ export function PersonalFinancePage({
           fxLoading={fxQuery.isFetching}
           fxError={fxQuery.data?.meta.failureReason ?? ''}
           animationProgress={donut.progress}
-          onReplay={replayDonut}
+          animationPlaying={replayArmed || donut.playing || ring.playing}
+          onReplay={replayCharts}
           onSetCurrency={(currency) => void send({ type: 'setTotalsCurrency', currency })}
         />
         <GoalPanel

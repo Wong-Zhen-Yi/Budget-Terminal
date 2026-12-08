@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-/** Cubic ease-out, the curve the reference's goal ring fills on. */
+/** Cubic ease-out — matches `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` feel for UI reveals. */
 export function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3)
 }
@@ -9,29 +9,45 @@ export function linear(t: number): number {
   return t
 }
 
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 /**
  * A 0..1 value that sweeps from zero to one when replayed.
  *
- * The reference drives both of these off `QTimer`s ticking every 33ms; a rAF loop is
- * the same idea without pinning the cadence to a fixed frame budget. `replay` restarts
- * from zero, which is exactly what the Show Animation button does.
+ * Driven with rAF (same idea as the reference's 33ms `QTimer`s) without pinning a fixed
+ * frame budget. `replay` starts a fresh sweep; callers that fire on a button should gate
+ * on `playing` so a mid-flight press does not hard-restart from zero.
+ *
+ * `prefers-reduced-motion: reduce` snaps to the final value — keep the settled state,
+ * drop the movement.
  *
  * The start time is state rather than a ref so the loop lives in an effect keyed on it.
  * That matters under StrictMode, which mounts, tears down and remounts: a loop started
- * outside the effect would be cancelled by the teardown and never restart, leaving both
- * charts stuck at zero.
+ * outside the effect would be cancelled by the teardown and never restart, leaving the
+ * chart stuck mid-sweep.
  */
 export function useAnimatedProgress(
   durationMs: number,
   easing: (t: number) => number = linear,
-): { progress: number; replay: () => void } {
+): { progress: number; replay: () => void; playing: boolean } {
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const [progress, setProgress] = useState(1)
   const easingRef = useRef(easing)
   easingRef.current = easing
 
-  // A fresh timestamp every call, so replaying an already-finished sweep re-runs it.
-  const replay = useCallback(() => setStartedAt(performance.now()), [])
+  const replay = useCallback(() => {
+    if (prefersReducedMotion()) {
+      setStartedAt(null)
+      setProgress(1)
+      return
+    }
+    // Set 0 in the same turn as the start time so `playing` is true before paint and
+    // a gated control cannot double-fire on the pre-effect frame.
+    setProgress(0)
+    setStartedAt(performance.now())
+  }, [])
 
   useEffect(() => {
     if (startedAt === null) return
@@ -41,10 +57,10 @@ export function useAnimatedProgress(
       setProgress(easingRef.current(elapsed))
       if (elapsed < 1) frame = requestAnimationFrame(step)
     }
-    setProgress(0)
     frame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frame)
   }, [startedAt, durationMs])
 
-  return { progress, replay }
+  const playing = startedAt !== null && progress < 1
+  return { progress, replay, playing }
 }
