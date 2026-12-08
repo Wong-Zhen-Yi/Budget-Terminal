@@ -10,7 +10,7 @@
  * reset behaviour, and a Clear that leaves navigation and privacy alone.
  */
 import { mkdtempSync, rmSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -63,6 +63,13 @@ async function main(): Promise<void> {
   await mutateSettings({ type: 'setLabEnabled', id: 'dashboard-lite', enabled: true })
   await mutateSettings({ type: 'setLabEnabled', id: 'news-lite', enabled: true })
   await mutateSettings({ type: 'setMainPage', id: 'dashboard-lite' })
+  if (process.platform !== 'win32') {
+    check('settings.json is owner-only', ((await stat(settingsPath())).mode & 0o777) === 0o600)
+    await writeFile(settingsPath(), await readFile(settingsPath(), 'utf8'), { mode: 0o644 })
+    resetSettingsCache()
+    await readSettings()
+    check('an existing settings.json is restricted on the next read', ((await stat(settingsPath())).mode & 0o777) === 0o600)
+  }
   resetSettingsCache()
   const labs = await readSettings()
   check('both Labs settings and the startup choice survive disk reload', labs.enabledLabs.join(',') === 'dashboard-lite,news-lite' &&

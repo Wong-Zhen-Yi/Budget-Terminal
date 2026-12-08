@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
@@ -132,6 +132,12 @@ async function persistenceChecks(): Promise<void> {
     }, target)
     const added = state.customCards.find((card) => card.name === 'AI Basket')
     assert(added?.weights.NVDA === 70, 'custom cards should persist normalized weights')
+    if (process.platform !== 'win32') {
+      assert(((await stat(target)).mode & 0o777) === 0o600, 'strategies.json must be owner-only')
+      await writeFile(target, await readFile(target, 'utf8'), { mode: 0o644 })
+      await readCards(target)
+      assert(((await stat(target)).mode & 0o777) === 0o600, 'an existing strategies.json is restricted on the next read')
+    }
     state = await mutateCards({ type: 'setInterval', id: added.id, interval: '30d' }, target)
     assert(state.intervals[added.id] === '30d', 'per-card intervals should persist')
     state = await mutateCards({

@@ -1,4 +1,7 @@
 #!/bin/sh
+# The shared build keeps settings, cards and articles private to your user, saves exports under a file name only, and blocks external links that hide characters.
+# The shared build writes portfolio files for this user only, checks the mobile window token in constant time, and blocks external links that hide whitespace.
+# The shared build keeps saved holdings, personal finance and settings private to your user account.
 # The shared build adds a Copy reply button to Agent chats.
 # The shared build shows dashes instead of zeros in the Technical Indicators summary before a scan has run.
 # The shared build now shows the live filtered match count in the TabPicker header.

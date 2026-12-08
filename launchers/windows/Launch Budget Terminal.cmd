@@ -1,4 +1,7 @@
 @echo off
+rem The shared build keeps settings, cards and articles private to your user, saves exports under a file name only, and blocks external links that hide characters.
+rem The shared build writes portfolio files for this user only, checks the mobile window token in constant time, and blocks external links that hide whitespace.
+rem The shared build keeps saved holdings, personal finance and settings private to your user account.
 rem The shared build adds a Copy reply button to Agent chats.
 rem The shared build shows dashes instead of zeros in the Technical Indicators summary before a scan has run.
 rem The shared build now shows the live filtered match count in the TabPicker header.

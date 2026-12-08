@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
-import { mkdir, readFile, rmdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rmdir, stat, writeFile } from 'node:fs/promises'
 
 const scratch = mkdtempSync(join(tmpdir(), 'bt-store-'))
 process.env.APPDATA = scratch
@@ -55,6 +55,13 @@ async function regressionChecks(): Promise<void> {
   await mutatePersonalFinance({ type: 'addEntry', category: 'cash' })
   const baseline = await exportUserData()
   const disk = await readFile(storePath(), 'utf8')
+  if (process.platform !== 'win32') {
+    assert.equal((await stat(storePath())).mode & 0o777, 0o600, 'portfolio.json must be owner-only')
+    await writeFile(storePath(), disk, { mode: 0o644 })
+    resetStoreCache()
+    await readPortfolios()
+    assert.equal((await stat(storePath())).mode & 0o777, 0o600, 'an existing portfolio.json is restricted on the next read')
+  }
   const portfolioView = await readPortfolios()
   const financeView = await readPersonalFinance()
   assert.equal(await verifyStoredData({ kind: 'portfolio', expected: portfolioView }), true)
@@ -106,7 +113,10 @@ async function regressionChecks(): Promise<void> {
 
   // Valid current and v1 exports remain importable; concurrent v1 reads share
   // the finance backfill write just as first-run reads share their seed write.
-  await importUserData(baseline)
+  const rollback = await importUserData(baseline)
+  if (process.platform !== 'win32' && rollback) {
+    assert.equal((await stat(rollback)).mode & 0o777, 0o600, 'portfolio rollback copies must be owner-only')
+  }
   const legacy = JSON.parse(disk)
   legacy.version = 1
   delete legacy.personalFinance

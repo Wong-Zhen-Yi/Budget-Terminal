@@ -166,6 +166,7 @@ try {
   assert.equal(preview.directPort, undefined)
   assert.equal((await fetch(previewOrigin)).status, 403)
   assert.equal((await fetch(previewOrigin, { headers: { [LOCAL_MOBILE_HEADER]: 'wrong' } })).status, 403)
+  assert.equal((await fetch(previewOrigin, { headers: { [LOCAL_MOBILE_HEADER]: 'x'.repeat(previewToken.length) } })).status, 403)
   assert.match(await (await fetch(previewOrigin, { headers })).text(), /data-terminal-mobile/)
   const post = (origin: string) => fetch(`${previewOrigin}/api/call/test:echo`, {
     method: 'POST', headers: { ...headers, Origin: origin, 'x-budget-terminal': 'mobile', 'Content-Type': 'application/json' }, body: '[]',

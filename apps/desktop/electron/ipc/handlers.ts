@@ -7,6 +7,7 @@ import { CHANNELS } from '../shared/contract.js'
 import { ok } from '../shared/envelope.js'
 import { yahooProvider } from '../services/provider.js'
 import { readPortfolios, verifyStoredData, watchPortfolios } from '../services/portfolioStore.js'
+import { downloadFileName } from '../shared/downloadName.js'
 import { isSafeExternalUrl } from '../services/urls.js'
 import { registerServiceHandlers } from './serviceHandlers.js'
 import { cancelMcpCall, configureMcp, getMcpStatus, testMcpConnection } from '../mcp/host.js'
@@ -172,8 +173,8 @@ export function registerIpcHandlers(
     async (event, suggestedName: string, contents: string): Promise<string | null> => {
       const window = BrowserWindow.fromWebContents(event.sender)
       const result = window
-        ? await dialog.showSaveDialog(window, { defaultPath: suggestedName })
-        : await dialog.showSaveDialog({ defaultPath: suggestedName })
+        ? await dialog.showSaveDialog(window, { defaultPath: downloadFileName(suggestedName) })
+        : await dialog.showSaveDialog({ defaultPath: downloadFileName(suggestedName) })
       if (result.canceled || !result.filePath) return null
       await writeFile(result.filePath, contents, 'utf8')
       return result.filePath

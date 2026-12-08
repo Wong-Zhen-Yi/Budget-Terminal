@@ -8,14 +8,23 @@ import { build } from 'esbuild'
 import { createServer } from 'vite'
 import { loadConfigFromFile } from 'electron-vite'
 import { isTrustedRendererUrl } from '../electron/shared/ipcSecurity.js'
+import { downloadFileName } from '../electron/shared/downloadName.js'
 import { isSafeExternalUrl } from '../electron/services/urls.js'
 
 for (const value of [undefined, null, {}, ['https://example.com'], 'javascript:alert(1)', 'file:///private',
-  'https://user:password@example.com', 'https://example.com/\nunsafe', 'https://example.com/\u0000', 'https://example.com/' + 'x'.repeat(8192)]) {
+  'https://user:password@example.com', 'https://example.com/\nunsafe', 'https://example.com/\u0000',
+  'https://example.com/\u0085', 'https://example.com/\u00a0', 'https://example.com/\u2028', 'https://example.com/\ufeff',
+  'https://example.com/\u200b', 'https://evil.com/\u202ehttps://example.com',
+  'https://example.com/' + 'x'.repeat(8192)]) {
   assert.equal(isSafeExternalUrl(value), false, 'Unsafe external links must not reach the operating system')
 }
 assert.equal(isSafeExternalUrl('https://example.com/article?q=hello%20world#source'), true)
 assert.equal(isSafeExternalUrl('http://example.com/'), true)
+assert.equal(downloadFileName('report.txt'), 'report.txt')
+assert.equal(downloadFileName('../.ssh/id_rsa'), 'id_rsa')
+assert.equal(downloadFileName('C:\\Users\\Public\\secret.txt'), 'secret.txt')
+assert.equal(downloadFileName('..'), 'download.txt')
+assert.equal(downloadFileName(''), 'download.txt')
 
 assert.equal(isTrustedRendererUrl('http://localhost:5173/', 'http://localhost:5173'), true)
 assert.equal(isTrustedRendererUrl('http://localhost:5173/other', 'http://localhost:5173/'), false)

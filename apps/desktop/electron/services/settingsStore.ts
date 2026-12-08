@@ -1,5 +1,6 @@
 import { checkRecordRevision } from './mcpContext.js'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename } from 'node:fs/promises'
+import { keepOwnerOnly, writeOwnerOnly } from './ownerOnlyFile.js'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { DEFAULT_FAVORITE_TABS, isLabPageEnabled, isMainPageAvailable } from '../shared/navigation.js'
@@ -172,7 +173,9 @@ function isAbsentOrDamaged(error: unknown): boolean {
 async function loadSettings(): Promise<StoredSettings> {
   if (cached) return cached
   try {
-    const raw = await readFile(settingsPath(), 'utf8')
+    const path = settingsPath()
+    const raw = await readFile(path, 'utf8')
+    await keepOwnerOnly(path)
     const parsed = settingsSchema.safeParse(JSON.parse(raw))
     cached = normalize(parsed.success ? parsed.data : emptySettings())
   } catch (error) {
@@ -187,7 +190,7 @@ async function persist(settings: StoredSettings): Promise<void> {
   const target = settingsPath()
   await mkdir(dirname(target), { recursive: true })
   const temporary = `${target}.${process.pid}.tmp`
-  await writeFile(temporary, JSON.stringify(settings, null, 2), 'utf8')
+  await writeOwnerOnly(temporary, JSON.stringify(settings, null, 2))
   await rename(temporary, target)
 }
 

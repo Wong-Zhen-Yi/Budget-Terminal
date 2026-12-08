@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, stat, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { articleVisualSchema, parseArticleVisual, sensitivityReturn } from '../src/components/articles/articleVisuals.js'
@@ -25,6 +25,12 @@ try {
   const fields = { title: 'AI infrastructure', topic: 'Technology', content: '# Thesis\n\nCapacity & demand <script>plain text</script>', status: 'draft' as const }
   const created = (await mutateArticles({ type: 'add', ...fields })).articles[0]
   assert.equal((await readArticles()).articles[0].content, fields.content)
+  if (process.platform !== 'win32') {
+    assert.equal((await stat(articlesPath())).mode & 0o777, 0o600, 'articles.json must be owner-only')
+    await writeFile(articlesPath(), await readFile(articlesPath(), 'utf8'), { mode: 0o644 })
+    await readArticles()
+    assert.equal((await stat(articlesPath())).mode & 0o777, 0o600, 'an existing articles.json is restricted on the next read')
+  }
   const results = await Promise.allSettled([
     mutateArticles({ type: 'update', ...fields, title: 'Updated', id: created.id, revision: 1 }),
     mutateArticles({ type: 'update', ...fields, title: 'Stale', id: created.id, revision: 1 }),

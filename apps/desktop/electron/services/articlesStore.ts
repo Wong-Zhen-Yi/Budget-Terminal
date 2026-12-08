@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import type { ArticlesMutation, ArticlesPayload } from '../shared/articles.js'
 import { describeError, failed, ok } from '../shared/envelope.js'
 import { withAutomaticBackup } from './automaticBackup.js'
+import { keepOwnerOnly, writeOwnerOnly } from './ownerOnlyFile.js'
 
 const fields = z.object({
   title: z.string().trim().min(1).max(300),
@@ -26,7 +27,9 @@ export function articlesPath(): string {
 
 export async function readArticles(target = articlesPath()): Promise<ArticlesPayload> {
   try {
-    return { ...document.parse(JSON.parse(await readFile(target, 'utf8'))), sourcePath: target }
+    const raw = await readFile(target, 'utf8')
+    await keepOwnerOnly(target)
+    return { ...document.parse(JSON.parse(raw)), sourcePath: target }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { articles: [], sourcePath: target }
     throw error
@@ -38,7 +41,7 @@ async function persist(value: unknown, target: string): Promise<void> {
   await mkdir(dirname(target), { recursive: true })
   const temporary = `${target}.${randomUUID()}.tmp`
   try {
-    await writeFile(temporary, JSON.stringify(parsed, null, 2), 'utf8')
+    await writeOwnerOnly(temporary, JSON.stringify(parsed, null, 2))
     await rename(temporary, target)
   } finally {
     await rm(temporary, { force: true })
