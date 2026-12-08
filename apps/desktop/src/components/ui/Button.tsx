@@ -9,7 +9,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const base =
-  'no-drag inline-flex h-8 items-center justify-center border px-2 text-2xs whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40'
+  'terminal-button no-drag inline-flex h-8 items-center justify-center border px-2 text-2xs whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40'
 
 const variants: Record<Variant, (active: boolean) => string> = {
   default: () =>

@@ -79,6 +79,16 @@ try {
         await sendKey('Tab', ['shift'])
         assert.equal(await win.webContents.executeJavaScript('document.activeElement?.id'), 'modal-save', 'Shift+Tab from first control should wrap to last control')
         await sendKey('Escape')
+        // Modal exit fades ~250ms before unmount; wait for the dialog to leave the tree.
+        await win.webContents.executeJavaScript(\`new Promise((resolve) => {
+          const deadline = Date.now() + 1000
+          const tick = () => {
+            if (!document.querySelector('[role=dialog]')) return resolve(true)
+            if (Date.now() > deadline) return resolve(false)
+            setTimeout(tick, 20)
+          }
+          tick()
+        })\`)
         assert.equal(await win.webContents.executeJavaScript('document.activeElement?.id'), 'open-plain', 'Closing plain modal should restore focus to trigger')
 
         // Modal with autoFocus child: preserves child focus and still restores trigger focus on Escape.
@@ -86,6 +96,15 @@ try {
         await pause()
         assert.equal(await win.webContents.executeJavaScript('document.activeElement?.id'), 'modal-input', 'AutoFocus modal should keep focus on autoFocus input')
         await sendKey('Escape')
+        await win.webContents.executeJavaScript(\`new Promise((resolve) => {
+          const deadline = Date.now() + 1000
+          const tick = () => {
+            if (!document.querySelector('[role=dialog]')) return resolve(true)
+            if (Date.now() > deadline) return resolve(false)
+            setTimeout(tick, 20)
+          }
+          tick()
+        })\`)
         assert.equal(await win.webContents.executeJavaScript('document.activeElement?.id'), 'open-autofocus', 'Closing autoFocus modal should restore focus to trigger')
 
         console.log('PASS: focused number, text and wrapping textarea cancel Escape and commit Enter/blur; modal traps Tab and restores focus')

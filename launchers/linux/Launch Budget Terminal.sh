@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build adds restrained modal, button, context-menu and sign-in motion.
 # The shared build shortens Personal Finance chart motion, drops visit autoplay, and respects reduced motion.
 # The shared build tightens local Ollama prompts, prefers text models over vision twins, and keeps portfolio briefing steps clear.
 # The shared build keeps Ollama failure text readable in Agents run details.
