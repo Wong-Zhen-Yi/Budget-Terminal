@@ -16,6 +16,7 @@ import type { AgentPacket } from './agentTransport.js'
 import { CliAgentClient } from './cliAgentClient.js'
 import { CodexAccount, CodexAgent } from './codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient } from './claudeCodeClient.js'
+import { OllamaAccount, OllamaClient } from './ollamaClient.js'
 import { AgentWorkspace } from './agentWorkspace.js'
 import { AgentImageStore } from './agentImageStore.js'
 import type { AgentTracker } from '../shared/agentWorkspace.js'
@@ -38,24 +39,27 @@ let viewedTelegramChat: string | null = null
 const label = () => agentRuntimeLabel(service?.snapshot().model)
 
 /**
- * Agents run on the user's own CLIs. Budget Terminal only checks whether each is installed and
- * signed in; it never reads, stores or forwards their credentials and never signs in for the user.
+ * Agents run on the user's own CLIs and, when it is serving a model, local Ollama.
+ * Budget Terminal only checks whether each CLI is installed and signed in, and whether Ollama
+ * answers on this computer. It never reads, stores or forwards credentials and never signs in for the user.
  */
 const codexAccount = new CodexAccount()
 const claudeAccount = new ClaudeCodeAccount()
+const ollamaAccount = new OllamaAccount()
 let cliState: CliAgentsState = {}
 async function refreshCli(refresh = false) {
-  const [codex, claudeCode] = await Promise.all([codexAccount.status(refresh), claudeAccount.status(refresh)])
-  cliState = { codex, claudeCode }
+  const [codex, claudeCode, ollama] = await Promise.all([codexAccount.status(refresh), claudeAccount.status(refresh), ollamaAccount.status(refresh)])
+  cliState = { codex, claudeCode, ollama }
   return cliState
 }
-/** Every Agents worker (chat, trackers, Telegram) uses whichever CLIs are signed in. */
+/** Every Agents worker (chat, trackers, Telegram) uses whichever runtime is ready. */
 function transport(receive: (packet: AgentPacket) => void, disconnected: (error: string) => void) {
   const cwd = join(app.getPath('userData'), 'agents')
   mkdirSync(cwd, { recursive: true })
   return new CliAgentClient({
     codex: (forward, lost) => new CodexAgent(codexAccount, cwd, forward, lost),
     'claude-code': (forward, lost) => new ClaudeCodeClient(claudeAccount, join(cwd, 'claude-code'), forward, lost),
+    ollama: (forward, lost) => new OllamaClient(ollamaAccount, forward, lost),
   }, receive, disconnected)
 }
 
@@ -225,7 +229,7 @@ async function executeAgentsCommand(command: AgentsCommand) {
       if (!state.connected && !state.busy) await agent().command({ type: 'connect' }).catch(() => {})
       const current = snapshot()
       return current.error ? failed(current, current.error, `${label()} agent`) : ok(current, `${label()} agent`)
-    } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'Could not re-check Claude Code or Codex. Sign in in a terminal, then try Check again.', `${label()} agent`) }
+    } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'Could not re-check Claude Code, Codex or Ollama. Sign in or start Ollama, then try Check again.', `${label()} agent`) }
   }
   // Connect re-reads each CLI's sign-in, so a sign-in made while the app runs is picked up.
   if (command?.type === 'connect' && !agent().snapshot().connected && !agent().snapshot().busy) await refreshCli(true).catch(() => {})

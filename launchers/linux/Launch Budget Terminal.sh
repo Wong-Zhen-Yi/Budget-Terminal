@@ -1,5 +1,11 @@
 #!/bin/sh
 # The shared build starts the headless phone server from a Linux systemd user unit at sign-in so Mobile Access links stay available without opening the desktop.
+# The shared build shows the local Ollama model on the Agents page without opening Controls.
+# The shared build finishes local Ollama as a third Agents runtime beside Claude Code and Codex.
+# The shared build keeps Stop off scheduled trackers, accepts GIF attachments, and shows why Agents settings or chat delete are unavailable.
+# The shared build makes Agents errors, run times, focus and thinking labels easier to read.
+# The shared build requires a discrete GPU before the local Ollama agent can run.
+# The shared build adds Ollama as a local agent next to Claude Code and Codex.
 # The shared build routes Agents sign-in fixes to Check again, ignores disabled image-generation events, and keeps old generated images viewable.
 # The shared build clarifies Agents CLI/MCP copy, rejects unknown btd options, and aligns Haiku/Luna guidance.
 # The shared build replaces missing N/A with dashes, clears research-page freshness chrome, and keeps Polymarket off in-page Refresh.

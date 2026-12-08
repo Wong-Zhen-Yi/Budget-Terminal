@@ -162,7 +162,7 @@ try {
           await startAgents()
           const missingLogin = await trusted.webContents.executeJavaScript('window.api.agentsStatus()')
           assert.equal(missingLogin.meta.freshness, 'failed', 'Startup failure stays visible in readiness')
-          assert.match(missingLogin.data.error, /Sign in to Codex/)
+          assert.match(missingLogin.data.error, /start Ollama with a pulled model/)
           assert.equal(missingLogin.data.busy, false)
           assert.equal(globalThis.codexFixture.turns, 0)
           console.log('PASS: automatic CLI agent startup, single connection attempt, connected New chat, no inference, Stop without reconnect and visible sign-in failure')
@@ -226,12 +226,14 @@ try {
     plugins: [{ name: 'fixture-cli-transport', setup(builder) {
       // Exercise the real host/IPC lifecycle without using any CLI account. The CLI accounts are
       // stubbed too, so the probe never runs the user's own codex or claude binaries.
-      builder.onLoad({ filter: /[\\/](?:codexClient|claudeCodeClient)\.ts$/ }, () => ({ loader: 'ts', contents: `
+      builder.onLoad({ filter: /[\\/](?:codexClient|claudeCodeClient|ollamaClient)\.ts$/ }, () => ({ loader: 'ts', contents: `
         class Account { status() { return Promise.resolve({ installed: false, signedIn: false }) } forget() {} command() { return null } }
         export class CodexAccount extends Account {}
         export class ClaudeCodeAccount extends Account {}
+        export class OllamaAccount extends Account {}
         export class CodexAgent {}
         export class ClaudeCodeClient {}
+        export class OllamaClient {}
       ` }))
       builder.onLoad({ filter: /[\\/]cliAgentClient\.ts$/ }, () => ({ loader: 'ts', contents: `
         globalThis.codexFixture = { starts: 0, closes: 0, turns: 0, threads: 0, authenticated: true }

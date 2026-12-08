@@ -19,3 +19,6 @@ Between 2026-11-26 and 2026-11-27 this changed four times: Codex/Claude provider
 embedded Pi runtime only, then Pi with the Claude CLI as a model provider, then the two CLIs
 directly. Do not reintroduce Pi or API-key providers without the user asking; Anthropic's terms
 also rule out reading Claude.ai tokens on the user's behalf.
+
+## Update (2026-12-08)
+The user asked for a local agent. Ollama is a third runtime: one suitable tool-capable model already pulled on this computer (about 7B to 14B when one is installed), talking only to the loopback Ollama API. It runs only when a discrete GPU is present. No API key, no bundled runtime, and no web search. Claude Haiku remains the default when Claude Code is ready. Pi and API-key providers stay out.

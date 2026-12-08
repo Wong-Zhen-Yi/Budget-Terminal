@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AgentsService } from '../electron/services/agents.js'
 import { CliAgentClient, cliAgentModels, compareModelVersions } from '../electron/services/cliAgentClient.js'
 import { CodexAccount, CodexAgent, findCodex } from '../electron/services/codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient, claudeCodeArguments, claudeCodeEnvironment, claudeCodeModels, claudeCodeToolResult, findClaude } from '../electron/services/claudeCodeClient.js'
+import { OllamaAccount, OllamaClient, findOllama, ollamaEndpoint, suitableOllamaModel, type OllamaCandidate } from '../electron/services/ollamaClient.js'
+import { gpusFromPci, hasDiscreteGpu, parseWindowsDisplayDrivers, pciDeviceName, readLinuxGpus } from '../electron/services/discreteGpu.js'
+import { createServer, type Server } from 'node:http'
 import { ok } from '../electron/shared/envelope.js'
 import type { Operation } from '../mcp/operations.js'
 
@@ -174,10 +177,12 @@ try {
   // Both CLIs through the real Agents service.
   const evidence: unknown[] = []
   const routes = new Map<Operation, (request: unknown) => unknown>([['portfolio', request => { evidence.push(request); return ok({ portfolios: [], evidenceTail: 'CLI_EVIDENCE' }, 'fixture') }]])
+  const offlineOllama = () => new OllamaAccount({ locate: () => null, fetch: async () => { throw new TypeError('fetch failed') } })
   const accounts = { codex: new CodexAccount(codexCommand), claude: new ClaudeCodeAccount(claudeCommand) }
-  const factory = (codex = accounts.codex, claude = accounts.claude) => (receive: (packet: any) => void, disconnected: (error: string) => void) => new CliAgentClient({
+  const factory = (codex = accounts.codex, claude = accounts.claude, ollama = offlineOllama()) => (receive: (packet: any) => void, disconnected: (error: string) => void) => new CliAgentClient({
     codex: (forward, lost) => new CodexAgent(codex, directory, forward, lost),
     'claude-code': (forward, lost) => new ClaudeCodeClient(claude, join(directory, 'claude-code'), forward, lost),
+    ollama: (forward, lost) => new OllamaClient(ollama, forward, lost),
   }, receive, disconnected)
   const service = new AgentsService({ cwd: directory, routes, clientFactory: factory() })
   await service.command({ type: 'connect' })
@@ -253,9 +258,149 @@ try {
   const neither = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null)) })
   await neither.command({ type: 'connect' })
   assert.equal(neither.snapshot().connected, false)
-  assert.match(neither.snapshot().error, /Neither Codex nor Claude Code is ready. Claude Code was not found.*Codex was not found/)
+  assert.match(neither.snapshot().error, /None of Claude Code, Codex or Ollama is ready\. Claude Code was not found.*Codex was not found.*Ollama was not found/)
   neither.close()
-  console.log('PASS: Agents connect with either CLI alone and explain how to sign in when neither is ready')
+  console.log('PASS: Agents connect with either CLI alone and explain how to sign in when none is ready')
+
+  const candidate = (name: string, family: string, parameterSize: string, capabilities: string[], contextLength: number | null = 32768): OllamaCandidate => ({ name, family, parameterSize, capabilities, contextLength })
+  assert.equal(suitableOllamaModel([
+    candidate('llama3.1:70b', 'llama', '70.6B', ['completion', 'tools']),
+    candidate('qwen3:14b', 'qwen3', '14.8B', ['completion', 'tools']),
+    candidate('qwen3:8b', 'qwen3', '8.2B', ['completion', 'tools']),
+    candidate('llama3.2:3b', 'llama', '3.2B', ['completion', 'tools'], 2048),
+    candidate('nomic-embed-text', 'nomic-bert', '137M', ['embedding']),
+  ])?.name, 'qwen3:8b', 'The suitable local model is the smallest tool-capable model in the 7B–14B band')
+  assert.equal(suitableOllamaModel([candidate('llama3.2:3b', 'llama', '3.2B', ['completion', 'tools'])])?.name, 'llama3.2:3b')
+  assert.equal(suitableOllamaModel([candidate('nomic-embed-text', 'nomic-bert', '137M', ['embedding'])]), null)
+  assert.equal(ollamaEndpoint({}).origin, 'http://127.0.0.1:11434')
+  assert.equal(ollamaEndpoint({ OLLAMA_HOST: '127.0.0.1:11435' }).origin, 'http://127.0.0.1:11435')
+  assert.equal(ollamaEndpoint({ OLLAMA_HOST: 'http://10.1.2.3:11434' }).origin, 'http://127.0.0.1:11434', 'A non-loopback Ollama host is ignored')
+  assert.equal(ollamaEndpoint({ OLLAMA_HOST: 'https://127.0.0.1:11434' }).protocol, 'http:')
+  assert.equal(findOllama({ platform: 'linux', environment: { PATH: '', HOME: '/home/me' }, exists: file => file === '/home/me/.local/bin/ollama' }), '/home/me/.local/bin/ollama')
+  assert.equal(findOllama({ platform: 'win32', environment: { PATH: '', LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', BUDGET_TERMINAL_OLLAMA_PATH: 'D:\\ollama.exe' }, exists: file => file === 'D:\\ollama.exe' }), 'D:\\ollama.exe')
+  assert.equal(findOllama({ platform: 'linux', environment: { PATH: '' }, exists: () => false }), null)
+  const discrete = (name: string, vendorId?: string) => hasDiscreteGpu([{ name, vendorId }])
+  assert.equal(discrete('NVIDIA GeForce RTX 4070', '10de'), true)
+  assert.equal(discrete('', '10de'), true, 'An unnamed NVIDIA adapter is still a discrete GPU')
+  assert.equal(discrete('AMD Radeon RX 7800 XT', '1002'), true)
+  assert.equal(discrete('AMD Radeon Pro W6800'), true)
+  assert.equal(discrete('Intel Arc A770', '8086'), true)
+  assert.equal(discrete('Intel(R) UHD Graphics 770', '8086'), false)
+  assert.equal(discrete('Intel(R) Iris(R) Xe Graphics'), false)
+  assert.equal(discrete('AMD Radeon(TM) Graphics', '1002'), false)
+  assert.equal(discrete('', '1002'), false, 'An unnamed AMD adapter is not assumed to be discrete')
+  assert.equal(discrete('Microsoft Basic Display Adapter'), false)
+  assert.equal(discrete('VMware SVGA 3D'), false)
+  assert.equal(hasDiscreteGpu([]), false)
+  const windowsAdapters = `
+HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0000
+    DriverDesc    REG_SZ    Intel(R) UHD Graphics 770
+    MatchingDeviceId    REG_SZ    PCI\\VEN_8086&DEV_A780&SUBSYS_00000000&REV_00
+HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0001
+    DriverDesc    REG_SZ    NVIDIA GeForce RTX 4070
+    MatchingDeviceId    REG_SZ    PCI\\VEN_10DE&DEV_2782&SUBSYS_88701043&REV_A1
+`
+  assert.equal(hasDiscreteGpu(parseWindowsDisplayDrivers(windowsAdapters)), true)
+  assert.equal(hasDiscreteGpu(parseWindowsDisplayDrivers(windowsAdapters.split('0001')[0])), false)
+  const pciIds = '10de  NVIDIA Corporation\n\t2782  AD104 [GeForce RTX 4070]\n8086  Intel Corporation\n\ta780  Raptor Lake-S [UHD Graphics 770]\n1002  Advanced Micro Devices, Inc.\n\t164e  Raphael [Radeon Graphics]\n\t744c  Navi 31 [Radeon RX 7900 XT]\n'
+  assert.match(pciDeviceName(pciIds, '0x10de', '2782'), /RTX 4070/)
+  assert.equal(hasDiscreteGpu(gpusFromPci([{ vendorId: '8086', deviceId: 'a780' }, { vendorId: '1002', deviceId: '164e' }], pciIds)), false)
+  assert.equal(hasDiscreteGpu(gpusFromPci([{ vendorId: '1002', deviceId: '744c' }], pciIds)), true)
+  const sysfs = join(directory, 'pci')
+  await mkdir(join(sysfs, '0000:00:02.0'), { recursive: true })
+  await mkdir(join(sysfs, '0000:01:00.0'), { recursive: true })
+  await writeFile(join(sysfs, '0000:00:02.0', 'class'), '0x030000\n')
+  await writeFile(join(sysfs, '0000:00:02.0', 'vendor'), '0x8086\n')
+  await writeFile(join(sysfs, '0000:00:02.0', 'device'), '0xa780\n')
+  await writeFile(join(sysfs, '0000:01:00.0', 'class'), '0x030000\n')
+  await writeFile(join(sysfs, '0000:01:00.0', 'vendor'), '0x10de\n')
+  await writeFile(join(sysfs, '0000:01:00.0', 'device'), '0x2782\n')
+  await writeFile(join(sysfs, '0000:01:00.0', 'unrelated'), 'skip')
+  assert.equal(hasDiscreteGpu(await readLinuxGpus(sysfs, pciIds)), true)
+  assert.equal(hasDiscreteGpu(await readLinuxGpus(join(sysfs, '0000:00:02.0'), '')), false, 'A directory that is not a PCI tree yields no discrete GPU')
+  console.log('PASS: Ollama model choice, loopback-only endpoint, binary discovery and discrete GPU requirement on Windows and Linux')
+
+  const chats: { model?: string; think?: boolean; tools?: { function: { name: string } }[]; authorization?: string; host?: string; local?: boolean }[] = []
+  const server: Server = createServer((req, res) => {
+    const chunks: Buffer[] = []
+    req.on('data', chunk => chunks.push(chunk))
+    req.on('end', () => {
+      const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}
+      if (req.url === '/api/tags') {
+        res.end(JSON.stringify({ models: [
+          { name: 'llama3.1:70b', details: { family: 'llama', parameter_size: '70.6B' } },
+          { name: 'qwen3:8b', details: { family: 'qwen3', parameter_size: '8.2B' } },
+          { name: 'nomic-embed-text', details: { family: 'nomic-bert', parameter_size: '137M' } },
+        ] }))
+        return
+      }
+      if (req.url === '/api/show') {
+        const embed = body.model === 'nomic-embed-text'
+        res.end(JSON.stringify({ capabilities: embed ? ['embedding'] : ['completion', 'tools', 'thinking'], model_info: { 'qwen3.context_length': 32768 } }))
+        return
+      }
+      if (req.url === '/api/chat') {
+        chats.push({ model: body.model, think: body.think, tools: body.tools, authorization: req.headers.authorization, host: req.headers.host, local: JSON.stringify(body.messages ?? []).includes('local Ollama model') })
+        const answer = JSON.stringify(body).includes('CLI_EVIDENCE')
+        const lines = answer
+          ? [{ message: { role: 'assistant', content: 'Evidence CLI_EVIDENCE confirmed.' }, done: false }, { done: true }]
+          : [
+            { message: { role: 'assistant', content: 'Checking the portfolio.' }, done: false },
+            { message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'budget_terminal_portfolio', arguments: { request: {} } } }] }, done: false },
+            { done: true },
+          ]
+        res.writeHead(200, { 'content-type': 'application/x-ndjson' })
+        for (const line of lines) res.write(`${JSON.stringify(line)}\n`)
+        res.end()
+        return
+      }
+      res.writeHead(404).end()
+    })
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const port = (server.address() as { port: number }).port
+  try {
+    const rtx = async () => ({ devices: [{ name: 'NVIDIA GeForce RTX 4070', vendorId: '10de' }], failed: false })
+    const ollama = new OllamaAccount({ locate: () => null, endpoint: () => new URL(`http://127.0.0.1:${port}/`), gpus: rtx })
+    assert.deepEqual(await ollama.status(), { installed: true, signedIn: true, local: true })
+    const integrated = new OllamaAccount({ locate: () => '/usr/bin/ollama', endpoint: () => new URL(`http://127.0.0.1:${port}/`), gpus: async () => ({ devices: [{ name: 'Intel(R) UHD Graphics 770', vendorId: '8086' }], failed: false }) })
+    const blocked = await integrated.status()
+    assert.equal(blocked.installed, true)
+    assert.equal(blocked.signedIn, false)
+    assert.match(blocked.error ?? '', /needs a discrete GPU/)
+    const unreadable = await new OllamaAccount({ locate: () => '/usr/bin/ollama', endpoint: () => new URL(`http://127.0.0.1:${port}/`), gpus: async () => ({ devices: [], failed: true }) }).status()
+    assert.match(unreadable.error ?? '', /could not be read/)
+    const local = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), ollama) })
+    await local.command({ type: 'connect' })
+    assert.equal(local.snapshot().error, '')
+    assert.deepEqual(local.snapshot().models.map(model => [model.id, model.name]), [['ollama/qwen3:8b', 'Qwen3 8.2B · Ollama']])
+    assert.equal(local.snapshot().model, 'ollama/qwen3:8b', 'With only Ollama ready, Agents start on the suitable local model')
+    assert.equal(chats.length, 0, 'Connecting does not run inference')
+    const callsBefore = evidence.length
+    await local.command({ type: 'send', text: 'Review my portfolio' })
+    await wait(() => !local.snapshot().busy, 'the Ollama run')
+    assert.equal(local.snapshot().error, '', local.snapshot().error)
+    assert.equal(local.snapshot().messages.filter(message => message.role === 'assistant').at(-1)?.text, 'Evidence CLI_EVIDENCE confirmed.')
+    assert.deepEqual(evidence.slice(callsBefore), [{}])
+    assert.equal(chats[0]?.model, 'qwen3:8b')
+    assert.equal(chats[0]?.think, false)
+    assert.equal(chats[0]?.authorization, undefined, 'No API key is sent to Ollama')
+    assert.match(chats[0]?.host ?? '', /^127\.0\.0\.1:/)
+    assert(chats[0]?.tools?.some(tool => tool.function.name === 'terminal_show_page'), 'Budget Terminal tools are offered as functions')
+    assert.equal(chats[0]?.local, true, 'The local model is told it has no web search')
+    await local.command({ type: 'configure', model: 'ollama/qwen3:8b', thinking: 'on' })
+    await local.command({ type: 'send', text: 'Think first' })
+    await wait(() => !local.snapshot().busy && chats.some(chat => chat.think === true), 'the thinking Ollama run')
+    assert.equal(local.snapshot().error, '')
+    local.close()
+    const vision = new OllamaClient(ollama, () => {}, () => {})
+    await vision.start()
+    await vision.request('account/read', {})
+    const thread = await vision.request('thread/start', { model: 'qwen3:8b', baseInstructions: 'Be brief.', dynamicTools: [] })
+    await assert.rejects(() => vision.request('turn/start', { threadId: thread.thread?.id, input: [{ type: 'text', text: 'Look' }, { type: 'image', url: 'data:image/png;base64,aaaa' }] }), /text only/)
+    vision.close()
+    console.log('PASS: Ollama connects without inference, calls a Budget Terminal tool, streams the answer and stays on loopback')
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())) }
 } finally {
   process.env.FAKE_CLI_LOG = saved.log
   if (saved.key === undefined) delete process.env.ANTHROPIC_API_KEY

@@ -80,6 +80,8 @@ export function AgentHistory({ agent, locked, pending, perform }: {
               const key = `${channel}:${chat.id}`
               const metadataId = `${historyId}-${key}`
               const deleting = confirm === key
+              const deleteReason = !current ? '' : isTelegram ? 'Send /new in Telegram before deleting this chat.' : 'Open another chat before deleting this one.'
+              const deleteNoteId = `${metadataId}-delete`
               return <article key={key} className="agents-chat-history-row" data-viewing={viewing}>
                 <button type="button" className="agents-chat-history-open"
                   aria-label={isTelegram ? `View Telegram chat: ${title}` : title}
@@ -95,12 +97,13 @@ export function AgentHistory({ agent, locked, pending, perform }: {
                 </button>
                 <div className="agents-chat-history-actions">
                   <button type="button" disabled={pending || (isTelegram ? !!telegram?.busy : locked) || current}
-                    aria-label={deleting ? 'Confirm delete chat' : `Delete chat: ${title}`}
-                    title={current ? isTelegram ? 'Send /new in Telegram before deleting the active chat' : 'Open a different desktop chat before deleting this one' : undefined}
+                    aria-label={deleting ? 'Confirm delete chat' : deleteReason ? `Delete chat: ${title}. ${deleteReason}` : `Delete chat: ${title}`}
+                    aria-describedby={deleteReason ? deleteNoteId : undefined}
                     onClick={async () => {
                       if (!deleting) setConfirm(key)
                       else if (await perform({ type: deleteType, id: chat.id })) setConfirm('')
                     }}>{deleting ? 'Confirm delete' : 'Delete'}</button>
+                  {deleteReason && <span id={deleteNoteId} className="agents-chat-history-note">{deleteReason}</span>}
                   {deleting && <button type="button" onClick={() => setConfirm('')}>Cancel</button>}
                 </div>
               </article>
