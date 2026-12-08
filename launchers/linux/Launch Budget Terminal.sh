@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build adds a Copy reply button to Agent chats.
 # The shared build shows dashes instead of zeros in the Technical Indicators summary before a scan has run.
 # The shared build now shows the live filtered match count in the TabPicker header.
 # The shared build now traps keyboard focus inside Modal dialogs and restores trigger focus on close.

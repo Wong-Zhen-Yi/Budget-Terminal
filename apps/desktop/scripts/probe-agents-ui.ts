@@ -49,9 +49,14 @@ try {
       const root = createRoot(document.getElementById('root'))
       let reads = 0, commands = [], fail = false, portfolioSaves = 0, favorite = false, embedded = false
       const openedLinks = [], imageReads = []
+      let clipboardText = '', clipboardUnavailable = false
       const generatedId = '11111111-1111-4111-8111-111111111111'
       const missingId = '22222222-2222-4222-8222-222222222222'
       window.api.openExternal = async url => { openedLinks.push(url) }
+      window.api.writeClipboard = async text => {
+        if (clipboardUnavailable) throw Error('Clipboard unavailable')
+        clipboardText = text
+      }
       const formattedReply = ${JSON.stringify(formattedReply)}
       const canvas = document.createElement('canvas'); canvas.width = 900; canvas.height = 300
       const drawing = canvas.getContext('2d'); drawing.fillStyle = '#ffffff'; drawing.fillRect(0, 0, 900, 300); drawing.fillStyle = '#111111'; drawing.font = '24px monospace'
@@ -198,6 +203,18 @@ try {
         await fill('agent-message', 'Show me the charts for AAPL. Keep **my text** and -5%.')
         await click('Send message')
         check(document.querySelector('[role=log]').textContent.includes('Opened the AAPL charts page'), 'Assistant response')
+        const copyReply = document.querySelector('.agents-message.assistant button[title="Copy reply as Markdown"]')
+        check(copyReply && copyReply.textContent === 'Copy reply', 'Assistant replies offer a Copy reply button')
+        check(!document.querySelector('.agents-message.user button[title="Copy reply as Markdown"]'), 'User prompts do not show a reply copy button')
+        clipboardUnavailable = true
+        copyReply.click(); await settle()
+        const copyStatus = copyReply.parentElement.querySelector('[role=status]')
+        check(copyStatus.textContent === 'Copy failed', 'A clipboard write failure is announced')
+        clipboardUnavailable = false
+        const commandCount = commands.length
+        copyReply.click(); await settle()
+        check(copyStatus.textContent === 'Copied' && clipboardText === formattedReply, 'Retry copies the full reply Markdown and announces success')
+        check(commands.length === commandCount, 'Copying a reply does not send an Agent command')
         const reply = document.querySelector('.agents-prose')
         check(reply.querySelector('h2').textContent === 'Your portfolio at a glance', 'Markdown headings render without hash markers')
         check(reply.querySelector('strong').textContent === 'key things to review' && !reply.textContent.includes('**'), 'Bold markers become emphasis')
