@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build starts the headless phone server from a Linux systemd user unit at sign-in so Mobile Access links stay available without opening the desktop.
 # The shared build shows the local Ollama model on the Agents page without opening Controls.
 # The shared build finishes local Ollama as a third Agents runtime beside Claude Code and Codex.
 # The shared build keeps Stop off scheduled trackers, accepts GIF attachments, and shows why Agents settings or chat delete are unavailable.

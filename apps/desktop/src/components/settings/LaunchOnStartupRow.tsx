@@ -4,7 +4,7 @@ import { api } from '@/api/client'
 
 const key = ['launchOnStartup'] as const
 export const LAUNCH_ON_STARTUP_LABEL = 'Launch on startup'
-export const LAUNCH_ON_STARTUP_DESCRIPTION = 'Start Budget Terminal in the background when you sign in to Windows or Linux. It runs Mobile Access and Telegram without opening a window, and loads data on demand when a phone connects or Telegram runs research. Opening Budget Terminal shows the desktop, and closing it returns to the background. Needs Mobile Access or Telegram receiving on.'
+export const LAUNCH_ON_STARTUP_DESCRIPTION = 'Start Budget Terminal in the background when you sign in to Windows or Linux. It runs Mobile Access and Telegram without opening a window, and loads data on demand when a phone connects or Telegram runs research. Opening Budget Terminal shows the desktop, and closing it returns to the background. On Linux this uses a systemd user service that also restarts after a crash. Needs Mobile Access or Telegram receiving on.'
 
 /** The sign-in entry belongs to the operating system, so the switch shows what it reports rather than a saved preference. */
 export function LaunchOnStartupRow({ onResult }: { onResult: (text: string, ok: boolean) => void }) {
@@ -16,7 +16,7 @@ export function LaunchOnStartupRow({ onResult }: { onResult: (text: string, ok: 
     onSuccess: (state, enabled) => {
       client.setQueryData(key, state)
       if (state.enabled === enabled) onResult(enabled ? 'Budget Terminal will start in the background when you sign in.' : 'Launch on startup disabled.', true)
-      else onResult('The system did not apply the startup change. Check Task Manager → Startup apps on Windows or ~/.config/autostart on Linux.', false)
+      else onResult('The system did not apply the startup change. Check Task Manager → Startup apps on Windows or systemctl --user status budget-terminal-background.service on Linux.', false)
     },
     onError: () => onResult('Unable to change launch on startup. Please try again.', false),
   })

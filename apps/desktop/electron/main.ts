@@ -24,7 +24,7 @@ import {
 } from './services/mobileHost.js'
 import { configureTelegramHost, startTelegram, stopTelegram, telegramHasShutdownWork, telegramIdle, telegramReceiving } from './services/telegramHost.js'
 import { openMobileWindow } from './services/mobileWindow.js'
-import { launchOnStartupStatus } from './services/launchOnStartup.js'
+import { launchOnStartupStatus, returnToBackgroundService } from './services/launchOnStartup.js'
 import { DEFAULT_MOBILE_VIEWPORT, type MobileViewportId } from './shared/mobileAccess.js'
 import {
   BACKGROUND_IDLE_MS, OPEN_DIAGNOSTICS_FLAG, OPEN_MOBILE_FLAG, hasBackgroundWork, isBackgroundLaunch, relaunchArgs, secondInstanceAction,
@@ -89,6 +89,12 @@ function relaunchAs(mode: 'desktop' | 'background', request: HandoffRequest = {}
   if (relaunching) return
   relaunching = true
   diagnosticLog.write('info', 'app', 'relaunch-requested', { mode })
+  // Prefer the systemd user unit for background returns so Launch on startup keeps crash-restart
+  // coverage in-session. Desktop hand-off still uses Electron relaunch onto the build on disk.
+  if (mode === 'background' && returnToBackgroundService()) {
+    app.quit()
+    return
+  }
   app.relaunch({ args: relaunchArgs(launchArgv, mode, request) })
   app.quit()
 }
