@@ -3610,6 +3610,9 @@ export const CHANNELS = {
   launchMobileWindow: 'mobile-access:launch-window',
   launchOnStartupStatus: 'system:launch-on-startup',
   configureLaunchOnStartup: 'system:launch-on-startup:configure',
+  localAgentStatus: 'system:local-agent',
+  configureLocalAgent: 'system:local-agent:configure',
+  localAgentChanged: 'system:local-agent-changed',
   idleModeStatus: 'system:idle-mode',
   configureIdleMode: 'system:idle-mode:configure',
   idleActivity: 'system:idle-activity',
@@ -3853,6 +3856,27 @@ export interface LaunchOnStartupStatus {
   reason?: string
 }
 
+export type LocalAgentGpu = 'ready' | 'missing' | 'unreadable'
+export type LocalAgentPhase = 'idle' | 'installing' | 'pulling'
+export type LocalAgentAction = 'install' | 'pull' | 'check' | 'cancel'
+
+/** Settings → Labs → Local agent. The model name is fixed; the buttons install Ollama and download it. */
+export interface LocalAgentSetupStatus {
+  supported: boolean
+  gpu: LocalAgentGpu
+  installed: boolean
+  running: boolean
+  /** qwen3:8b when that model is already on this computer. */
+  model: 'qwen3:8b' | null
+  recommended: 'qwen3:8b'
+  phase: LocalAgentPhase
+  progress: string
+  summary: string
+  error?: string
+  /** Why install is unavailable on this computer, when it is. */
+  reason?: string
+}
+
 /** A Git checkout updates from the published main branch; a packaged build from its release package. See docs/updates.md. */
 export type AppUpdateChannel = 'source' | 'packaged'
 export type AppUpdateState = 'off' | 'idle' | 'checking' | 'current' | 'ahead' | 'available' | 'downloading' | 'ready' | 'held' | 'failed'
@@ -3888,6 +3912,10 @@ export interface DesktopApi {
   /** Desktop only: Settings → Labs reads and changes the Windows sign-in entry. */
   launchOnStartupStatus(): Promise<LaunchOnStartupStatus>
   configureLaunchOnStartup(enabled: boolean): Promise<LaunchOnStartupStatus>
+  /** Desktop only: Settings → Labs installs Ollama and downloads the local model. */
+  localAgentStatus(): Promise<LocalAgentSetupStatus>
+  configureLocalAgent(action: LocalAgentAction): Promise<LocalAgentSetupStatus>
+  onLocalAgentChanged(listener: () => void): () => void
   /** Desktop only: Settings reads and changes low-resource idle mode (docs/idle-mode.md). */
   idleModeStatus(): Promise<import('./idleMode.js').IdleModeStatus>
   configureIdleMode(change: Partial<import('./idleMode.js').IdleModeSettings>): Promise<import('./idleMode.js').IdleModeStatus>

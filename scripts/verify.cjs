@@ -55,6 +55,7 @@ const RULES = [
   // Low-resource idle mode touches the shell, mobile host, quote stream and startup scheduler.
   [/[iI]dleMode|electron\/services\/mobile(Http|Host|Routes)\.ts$|src\/mobile\/(client|main)\.ts$|src\/api\/startupScheduler\.ts$|electron\/ipc\/handlers\.ts$|electron\/main\.ts$|electron\/services\/cloudSyncHost\.ts$/, ['idle-mode', 'idle-mode-ui']],
   [/electron\/services\/(finnhub|yahoo\/quotes|hyperliquid|quoteRouter)/, ['finnhub', 'hyperliquid-equities', 'stocks']],
+  [/electron\/services\/(ollamaClient|localAgentSetup)\.ts$/, ['cli-agents', 'local-agent-setup']],
 ]
 /** Words too generic to name a probe. */
 const STOP = new Set(['index', 'types', 'type', 'utils', 'util', 'main', 'app', 'page', 'pages', 'shared', 'client', 'queries', 'query', 'api',

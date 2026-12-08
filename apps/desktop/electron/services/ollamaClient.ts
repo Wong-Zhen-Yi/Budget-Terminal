@@ -104,13 +104,24 @@ export function ollamaServeEnvironment(endpoint: URL, environment: NodeJS.Proces
   return result
 }
 
+/** A user-folder install keeps its libraries beside the binary. System installs already do. */
+export function ollamaServeLaunchEnv(binary: string, endpoint: URL, environment: NodeJS.ProcessEnv = process.env, exists: (file: string) => boolean = existsSync): NodeJS.ProcessEnv {
+  const env = ollamaServeEnvironment(endpoint, environment)
+  const lib = path.resolve(path.dirname(binary), '..', 'lib', 'ollama')
+  if (!exists(lib)) return env
+  const current = env.LD_LIBRARY_PATH
+  if (!current) env.LD_LIBRARY_PATH = lib
+  else if (!current.split(path.delimiter).includes(lib)) env.LD_LIBRARY_PATH = `${lib}${path.delimiter}${current}`
+  return env
+}
+
 /** Start `ollama serve` with no model and no terminal prompt. Detached so quitting the app leaves the server process alone. */
 export function launchOllamaServe(binary: string, endpoint: URL, environment: NodeJS.ProcessEnv = process.env): void {
   const child = spawn(binary, ['serve'], {
     detached: true,
     stdio: 'ignore',
     windowsHide: true,
-    env: ollamaServeEnvironment(endpoint, environment),
+    env: ollamaServeLaunchEnv(binary, endpoint, environment),
   })
   child.on('error', () => {})
   child.unref()
@@ -220,11 +231,16 @@ function connectionFailure(error: unknown): boolean {
   return /ECONNREFUSED|ECONNRESET|fetch failed|network/i.test(text)
 }
 
-const notFound = 'Ollama was not found. Install Ollama and run `ollama pull qwen3:8b`, then select Check again.'
-const notRunning = 'Ollama is installed but did not start. Select Check again.'
-const noModel = 'Ollama is running but has no tool-capable model. Run `ollama pull qwen3:8b`, then select Check again.'
-const needsGpu = 'Ollama needs a discrete GPU. Integrated graphics and virtual displays cannot run the local agent.'
-const gpuUnreadable = 'Ollama needs a discrete GPU. The graphics adapters on this computer could not be read, so the local agent stays off.'
+export const ollamaNotFound = 'Ollama was not found. Open Settings → Labs → Local agent and select Install Ollama.'
+export const ollamaNotRunning = 'Ollama is installed but did not start. Select Check again in Settings → Labs → Local agent.'
+export const ollamaNoModel = 'Ollama is running but has no tool-capable model. Open Settings → Labs → Local agent and select Download model.'
+export const ollamaNeedsGpu = 'Ollama needs a discrete GPU. Integrated graphics and virtual displays cannot run the local agent.'
+export const ollamaGpuUnreadable = 'Ollama needs a discrete GPU. The graphics adapters on this computer could not be read, so the local agent stays off.'
+const notFound = ollamaNotFound
+const notRunning = ollamaNotRunning
+const noModel = ollamaNoModel
+const needsGpu = ollamaNeedsGpu
+const gpuUnreadable = ollamaGpuUnreadable
 
 /** Whether the local server is up, and which pulled model is suitable. No account and no API key. Starts `ollama serve` when the binary is installed and a discrete GPU is present. */
 export class OllamaAccount {

@@ -167,6 +167,11 @@ export function buildTasks(
       queryKey: ['launchOnStartup'], queryFn: () => api.launchOnStartupStatus(), staleTime: Infinity,
     }, onSnapshot),
   }, {
+    tab: 'settings', label: 'Local agent setup', refresh: false,
+    run: (client, _backgroundOrder, onSnapshot) => warmStartupQuery(client, {
+      queryKey: ['localAgentSetup'], queryFn: () => api.localAgentStatus(), staleTime: Infinity,
+    }, onSnapshot),
+  }, {
     tab: 'settings', label: 'Idle mode status', refresh: false,
     run: (client, _backgroundOrder, onSnapshot) => warmStartupQuery(client, {
       queryKey: idleQueryKey, queryFn: () => api.idleModeStatus(), staleTime: Infinity,

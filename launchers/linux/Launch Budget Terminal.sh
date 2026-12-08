@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build adds Settings → Labs buttons to install Ollama and download the local model.
 # The shared build starts Ollama on its own and unloads the local model when a reply finishes.
 # The shared build keeps generated MCP schemas the same on Windows and Linux.
 # The shared build adds low-resource idle mode (Settings, Labs): desktop rendering and polling pause after inactivity while Mobile Access keeps serving the same link.

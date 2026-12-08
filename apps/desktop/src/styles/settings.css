@@ -94,6 +94,18 @@
 .settings-labs { display: grid; gap: 8px; }
 .settings-labs h3 { margin-bottom: 4px; font-size: 13px; font-weight: 600; }
 .settings-labs .obscure-switch:disabled { opacity: .6; }
+.local-agent-setup > div:first-child { flex: 1 1 16rem; min-width: 0; }
+.local-agent-setup p + p { margin-top: 4px; }
+.local-agent-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.local-agent-actions button {
+  min-height: 34px; padding: 5px 9px; border: 1px solid var(--color-border-strong); border-radius: 5px;
+  background: var(--color-bg); color: var(--color-text); font-size: 12px;
+}
+.local-agent-actions button:hover { background: var(--color-surface-hover); }
+.local-agent-actions button:focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 2px; }
+.local-agent-actions button:disabled { opacity: .6; }
+.local-agent-actions button.local-agent-primary { background: var(--color-accent-dim); border-color: var(--color-accent); }
+.local-agent-setup [role="alert"] { color: var(--color-down); }
 .idle-mode-timeout { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; color: var(--color-text-muted); font-size: 12px; }
 .idle-mode-timeout input {
   width: 4.5rem; min-height: 28px; padding: 3px 6px; border: 1px solid var(--color-border-strong); border-radius: 5px;

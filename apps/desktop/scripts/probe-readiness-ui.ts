@@ -158,6 +158,9 @@ try {
     let fixtureAuth = { url: '', signedIn: false, encryptionAvailable: true, state: 'disconnected', pending: false }, authUnavailable = false, authRejected = false
     const fixture = (method, request = {}) => {
       request ??= {} // Native player teardown accepts null instead of a request object.
+      if (method === 'localAgentStatus' || method === 'configureLocalAgent') {
+        return { supported: true, gpu: 'ready', installed: true, running: true, model: 'qwen3:8b', recommended: 'qwen3:8b', phase: 'idle', progress: '', summary: 'Ready. Qwen3 8B is on this computer. Select Use local model on the Agents page.' }
+      }
       if (method === 'mobileAccessStatus' || method === 'configureMobileAccess') {
         if (method === 'configureMobileAccess') mobileEnabled = request === true
         return { available: true, enabled: mobileEnabled, canSetUpLinks: mobileEnabled, url: mobileEnabled && mobileHttpsReady ? 'https://fixture.test-tailnet.ts.net:8443/' : '',
