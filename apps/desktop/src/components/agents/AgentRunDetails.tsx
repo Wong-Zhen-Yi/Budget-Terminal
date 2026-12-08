@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { AgentRun } from '@shared/agentRuns'
+import { formatAgentDuration, type AgentRun } from '@shared/agentRuns'
 
 const toolName = (name: string) => name.replace(/^(budget_terminal_|terminal_)/, '').replace(/_/g, ' ')
-const duration = (ms: number) => `${Math.floor(ms / 60_000)}m ${Math.floor(ms / 1000) % 60}s`
+const duration = formatAgentDuration
 
 export function AgentRunDetails({ run }: { run: AgentRun }) {
   const [now, setNow] = useState(Date.now())

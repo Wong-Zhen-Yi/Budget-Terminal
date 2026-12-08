@@ -151,7 +151,7 @@ try {
     await disabled.command({ type: 'send', text: 'Unexpected image event' })
     disabledReceive({ method: 'item/completed', params: { threadId: disabledThread, item: { id: 'unexpected', type: 'imageGeneration', status: 'completed', result: pixel.split(',')[1] }, turn: { status: 'completed' } } })
     assert(!disabled.snapshot().messages.some(message => message.imageStatus === 'generating'))
-    assert(disabled.snapshot().messages.some(message => /not available for Claude Code or Codex/i.test(message.text)))
+    assert(disabled.snapshot().messages.some(message => /not available for Claude Code, Codex or Ollama/i.test(message.text)))
     assert.notEqual(disabled.snapshot().activity, 'generating')
   } finally { disabled.close() }
 

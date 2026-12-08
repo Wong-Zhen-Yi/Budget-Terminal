@@ -45,7 +45,7 @@ export function useAgentComposer() {
     update({ error: '', readingImages: true })
     try {
       if (current.images.length + files.length > 4) throw new Error('Attach up to four images per message.')
-      if (files.some(file => !['image/png', 'image/jpeg', 'image/webp'].includes(file.type))) throw new Error('Use PNG, JPEG or WebP images.')
+      if (files.some(file => !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type))) throw new Error('Use PNG, JPEG, WebP or GIF images.')
       if (files.some(file => file.size > 8 * 1024 * 1024)) throw new Error('Each image must be at most 8 MB.')
       if (files.reduce((total, file) => total + file.size, current.images.reduce((total, image) => total + image.dataUrl.length * 3 / 4, 0)) > 20 * 1024 * 1024) throw new Error('Attachments must total at most 20 MB.')
       const added = await Promise.all(files.map(file => new Promise<AgentImage>((resolve, reject) => {
