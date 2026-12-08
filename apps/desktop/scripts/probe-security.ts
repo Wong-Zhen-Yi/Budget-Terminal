@@ -8,14 +8,26 @@ import { build } from 'esbuild'
 import { createServer } from 'vite'
 import { loadConfigFromFile } from 'electron-vite'
 import { isTrustedRendererUrl } from '../electron/shared/ipcSecurity.js'
+import { downloadFileName } from '../electron/shared/downloadName.js'
 import { isSafeExternalUrl } from '../electron/services/urls.js'
 
 for (const value of [undefined, null, {}, ['https://example.com'], 'javascript:alert(1)', 'file:///private',
-  'https://user:password@example.com', 'https://example.com/\nunsafe', 'https://example.com/\u0000', 'https://example.com/' + 'x'.repeat(8192)]) {
+  'https://user:password@example.com', 'https://example.com/\nunsafe', 'https://example.com/\u0000',
+  'https://example.com/\u0085', 'https://example.com/\u00a0', 'https://example.com/\u2028', 'https://example.com/\ufeff',
+  'https://example.com/\u200b', 'https://evil.com/\u202ehttps://example.com',
+  'https://example.com/' + 'x'.repeat(8192)]) {
   assert.equal(isSafeExternalUrl(value), false, 'Unsafe external links must not reach the operating system')
 }
 assert.equal(isSafeExternalUrl('https://example.com/article?q=hello%20world#source'), true)
 assert.equal(isSafeExternalUrl('http://example.com/'), true)
+assert.equal(downloadFileName('report.txt'), 'report.txt')
+assert.equal(downloadFileName('../.ssh/id_rsa'), 'id_rsa')
+assert.equal(downloadFileName('C:\\Users\\Public\\secret.txt'), 'secret.txt')
+assert.equal(downloadFileName('..'), 'download.txt')
+assert.equal(downloadFileName(''), 'download.txt')
+assert.equal(downloadFileName('CON'), 'download.txt')
+assert.equal(downloadFileName('aux.txt'), 'download.txt')
+assert.equal(downloadFileName('report.txt.'), 'report.txt')
 
 assert.equal(isTrustedRendererUrl('http://localhost:5173/', 'http://localhost:5173'), true)
 assert.equal(isTrustedRendererUrl('http://localhost:5173/other', 'http://localhost:5173/'), false)
@@ -56,6 +68,7 @@ try {
   const policy = sourceHtml.match(/content="(default-src[^"\n]+)"/)?.[1]
   assert.ok(policy)
   assert(!/localhost|127\.0\.0\.1|ws:/.test(policy), 'Production shell must not allow connections to local services')
+  assert(policy.includes("frame-ancestors 'none'"), 'Production shell cannot be embedded in another page')
   await writeFile(trustedPath, `<head><meta http-equiv="Content-Security-Policy" content="${policy}"></head><body><h1>Trusted shell</h1></body>`)
   await writeFile(otherPath, '<h1>Another document</h1>')
   await build({
@@ -149,7 +162,7 @@ try {
           await startAgents()
           const missingLogin = await trusted.webContents.executeJavaScript('window.api.agentsStatus()')
           assert.equal(missingLogin.meta.freshness, 'failed', 'Startup failure stays visible in readiness')
-          assert.match(missingLogin.data.error, /Sign in to Codex/)
+          assert.match(missingLogin.data.error, /start Ollama with a pulled model/)
           assert.equal(missingLogin.data.busy, false)
           assert.equal(globalThis.codexFixture.turns, 0)
           console.log('PASS: automatic CLI agent startup, single connection attempt, connected New chat, no inference, Stop without reconnect and visible sign-in failure')
@@ -213,12 +226,14 @@ try {
     plugins: [{ name: 'fixture-cli-transport', setup(builder) {
       // Exercise the real host/IPC lifecycle without using any CLI account. The CLI accounts are
       // stubbed too, so the probe never runs the user's own codex or claude binaries.
-      builder.onLoad({ filter: /[\\/](?:codexClient|claudeCodeClient)\.ts$/ }, () => ({ loader: 'ts', contents: `
+      builder.onLoad({ filter: /[\\/](?:codexClient|claudeCodeClient|ollamaClient)\.ts$/ }, () => ({ loader: 'ts', contents: `
         class Account { status() { return Promise.resolve({ installed: false, signedIn: false }) } forget() {} command() { return null } }
         export class CodexAccount extends Account {}
         export class ClaudeCodeAccount extends Account {}
+        export class OllamaAccount extends Account {}
         export class CodexAgent {}
         export class ClaudeCodeClient {}
+        export class OllamaClient {}
       ` }))
       builder.onLoad({ filter: /[\\/]cliAgentClient\.ts$/ }, () => ({ loader: 'ts', contents: `
         globalThis.codexFixture = { starts: 0, closes: 0, turns: 0, threads: 0, authenticated: true }

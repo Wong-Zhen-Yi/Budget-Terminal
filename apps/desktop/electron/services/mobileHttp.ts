@@ -1,5 +1,5 @@
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from 'node:http'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -146,12 +146,16 @@ export async function createMobileHttp(directory: string, run: MobileRequest, ac
     type: 'application/json',
     body: Buffer.from(JSON.stringify({ message: error instanceof MobileRequestError ? error.message : 'Budget Terminal could not complete this request.' })),
   })
+  function localPreview(request: IncomingMessage, token: string) {
+    const header = request.headers[LOCAL_MOBILE_HEADER]
+    const presented = typeof header === 'string' ? Buffer.from(header) : Buffer.alloc(0)
+    const expected = Buffer.from(token)
+    const host = `127.0.0.1:${request.socket.localPort}`
+    return request.headers.host === host && presented.length === expected.length && timingSafeEqual(presented, expected)
+      ? `http://${host}` : null
+  }
   function authorizedOrigin(request: IncomingMessage) {
-    if ('localToken' in access) {
-      const host = `127.0.0.1:${request.socket.localPort}`
-      return request.headers.host === host && request.headers[LOCAL_MOBILE_HEADER] === access.localToken
-        ? `http://${host}` : null
-    }
+    if ('localToken' in access) return localPreview(request, access.localToken)
     const tailnet = access.getTailnet()
     const source = directSources.get(request.socket)
     if (source) {

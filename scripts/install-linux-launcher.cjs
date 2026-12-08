@@ -1,4 +1,4 @@
-const { chmodSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
+const { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
 // Convex snapshot writes are restored; record-era cloud tables are retained as an archive.
 // Launchers open the desktop workspace directly, including Portfolio, charts and Agents.
 // Database sync restored to 3208321: optional Convex snapshots, GitHub sign-in and complete-copy conflict choices.
@@ -17,7 +17,7 @@ const home = homedir()
 const launcher = path.join(root, 'launchers', 'linux', 'Launch Budget Terminal.sh')
 const icon = path.join(root, 'apps/desktop/resources/budget-terminal-icon.png')
 const quote = value => '"' + value.replace(/[\\"`$]/g, '\\$&').replace(/%/g, '%%') + '"'
-const entry = `[Desktop Entry]\nType=Application\nName=Budget Terminal 2.0\nComment=Market research workspace with Steam Deck display support\nExec=/bin/sh ${quote(launcher)}\nIcon=${icon.replace(/\\/g, '\\\\')}\nTerminal=false\nCategories=Office;Finance;\n`
+const entry = `[Desktop Entry]\nType=Application\nName=Budget Terminal\nComment=Market research workspace with Steam Deck display support\nExec=/bin/sh ${quote(launcher)}\nIcon=${icon.replace(/\\/g, '\\\\')}\nTerminal=false\nCategories=Office;Finance;\n`
 // Terminal command: btd runs the same shared launch path from any directory, with the Windows btd commands.
 function installBtdCommand() {
   const command = path.join(home, '.local/bin/btd')
@@ -37,8 +37,11 @@ function installLinuxLauncher() {
     : path.join(home, 'Desktop')
   const destinations = [
     path.join(process.env.XDG_DATA_HOME || path.join(home, '.local/share'), 'applications/budget-terminal.desktop'),
-    path.join(desktopDirectory, 'Budget Terminal 2.0.desktop'),
+    path.join(desktopDirectory, 'Budget Terminal.desktop'),
   ]
+
+  // Remove the desktop entry installed under the previous name.
+  rmSync(path.join(desktopDirectory, 'Budget Terminal 2.0.desktop'), { force: true })
 
   for (const destination of destinations) {
     mkdirSync(path.dirname(destination), { recursive: true })
@@ -51,7 +54,7 @@ function installLinuxLauncher() {
     console.log(`Installed launcher: ${destination}`)
   }
   console.log(`Installed command: ${installBtdCommand()}`)
-  console.log('Double-click Budget Terminal 2.0 on the desktop or open it from the app menu, or type btd in a terminal (btd --help for commands).')
+  console.log('Double-click Budget Terminal on the desktop or open it from the app menu, or type btd in a terminal (btd --help for commands).')
 }
 
 if (require.main === module) installLinuxLauncher()

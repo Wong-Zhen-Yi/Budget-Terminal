@@ -4,7 +4,7 @@ import { agentRuntimeLabel } from '@shared/agents'
 import { useAgentComposer } from '@/api/agentComposer'
 import { AgentMessages } from '@/components/agents/AgentMessages'
 import { AgentWorkspacePanel } from '@/components/agents/AgentWorkspacePanel'
-import { CliSettings } from '@/components/agents/CliSettings'
+import { CliSettings, LocalModelBar } from '@/components/agents/CliSettings'
 import { useAgentTranscript } from '@/components/agents/useAgentTranscript'
 import { agentQuickPrompts } from '@shared/agentPrompts'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
@@ -40,6 +40,10 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
   const selectedModel = models.find(model => model.id === agent?.model)
   const settingsLocked = locked || !agent?.connected || !!agent?.autonomy
   const label = agentRuntimeLabel(agent?.model)
+  const settingsReason = agent?.busy ? `Settings are locked while ${label} is working.`
+    : agent?.autonomy ? 'Turn off autonomous mode to change settings.'
+      : !agent?.connected ? `Connect ${label} to load available models and thinking modes.`
+        : ''
   const modelValue = selectedModel?.id ?? agent?.model ?? ''
   const thinkingValue = modelValue ? agent?.thinking ?? '' : ''
   // Embedded panes are narrow: until a connection loads models, the Model and Thinking boxes only say "Connect to load…".
@@ -53,7 +57,8 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
   }}>
     <header className="agents-header">
       <h1>Agents <span>{label}</span></h1>
-      <div className="agents-model-settings" aria-label="Agent model settings" title={agent?.busy ? `Settings are locked while ${label} is working.` : agent?.autonomy ? 'Turn off autonomous mode to change settings.' : !agent?.connected ? `Connect ${label} to load available models and thinking modes.` : undefined}>
+      <div className="agents-model-settings" tabIndex={settingsReason ? 0 : undefined} aria-label={settingsReason ? `Agent model settings. ${settingsReason}` : 'Agent model settings'}>
+      {settingsReason && agent?.connected && <p className="agents-settings-lock">{settingsReason}</p>}
       {!compactSettings && <><label htmlFor={`${idPrefix}-model`}>Model<select id={`${idPrefix}-model`} value={modelValue} disabled={settingsLocked || !models.length}
         onChange={event => void perform({ type: 'configure', model: event.target.value, thinking: null })}>
         {!modelValue && <option value="">Connect to load models</option>}
@@ -64,28 +69,29 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
         onChange={event => agent?.model && void perform({ type: 'configure', model: agent.model, thinking: event.target.value || null })}>
         <option value="">{selectedModel ? `Default (${thinkingLabel(selectedModel.defaultThinking)})` : 'Connect to load modes'}</option>
         {thinkingValue && !selectedModel?.thinkingModes.some(mode => mode.id === thinkingValue) && <option value={thinkingValue}>{thinkingLabel(thinkingValue)} (current)</option>}
-        {selectedModel?.thinkingModes.map(mode => <option key={mode.id} value={mode.id} title={mode.description}>{thinkingLabel(mode.id)}</option>)}
+        {selectedModel?.thinkingModes.map(mode => <option key={mode.id} value={mode.id} title={mode.description}>{thinkingLabel(mode.id)}{mode.description ? ` · ${mode.description}` : ''}</option>)}
       </select></label></>}
       </div>
       <div className="agents-actions"><span className={`agents-status ${agent?.busy ? 'working' : agent?.connected ? 'connected' : ''}`}>{agent?.busy ? agent.connected ? 'Working…' : 'Connecting…' : agent?.connected ? 'Connected' : 'Disconnected'}</span>
         {agent?.autonomy && <span className="agents-monitoring" role="status">Monitoring · {agent.runsRemaining} runs remaining</span>}
         <button disabled={locked || !!agent?.connected} onClick={() => void perform({ type: 'connect' })}>Connect</button>
-        <button disabled={!agent?.busy && !agent?.autonomy && !agent?.trackers?.some(tracker => tracker.enabled) && !pending} onClick={() => void perform({ type: 'stop' })}>Stop</button>
+        <button type="button" disabled={!agent?.busy && !agent?.autonomy && !agent?.trackers?.some(tracker => tracker.running) && !pending} onClick={() => void perform({ type: 'stop' })}>Stop</button>
         <button disabled={locked || !!agent?.autonomy} onClick={() => void perform({ type: 'newChat' })}>New chat</button>
         <button aria-expanded={showControls} aria-controls={`${idPrefix}-controls`} onClick={() => setShowControls(!showControls)}>Controls</button>
         {onToggleFavorite && <button type="button" disabled={savingFavorite} onClick={onToggleFavorite} aria-pressed={favorite} aria-label={favorite ? 'Remove page from favorites' : 'Add page to favorites'} title={favorite ? 'Remove page from favorites' : 'Add page to favorites'}>{favorite ? '★' : '☆'}</button>}
       </div>
     </header>
+    <LocalModelBar agent={agent} locked={settingsLocked} perform={perform} />
     {rawError && <div role="alert" className="agents-error">{friendlyAgentError(rawError, label)}<span className="agents-error-detail" title={rawError}>{rawError}</span></div>}
     <AgentWorkspacePanel agent={agent} locked={locked} perform={perform} setDraft={setDraft} showTelegram={!embedded} pending={pending} />
     <div className={`agents-layout${showControls ? ' with-controls' : ''}`}>
       <section className="agents-chat" aria-label={`Chat with ${label}`}>
         <div ref={transcript} className="agents-transcript" role="log" aria-label="Conversation" aria-live="polite">
           {!agent?.messages.some(message => message.role !== 'activity') && <div className="agents-welcome"><div className="agents-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6h16v11H9l-5 4V6Z" strokeLinejoin="round"/><path d="m8 10 3 2-3 2m5 0h3" strokeLinecap="round" strokeLinejoin="round"/></svg></div><h2>What would you like to explore?</h2><p>Research your watchlist. Understand your portfolio. Read the web and your saved records.</p>
-            <div className="agents-suggestions">{agentQuickPrompts.map(({ label, prompt }) => <button key={label} onClick={() => {
+            <div className="agents-suggestions">{agentQuickPrompts.map(({ label, prompt }) => <button key={label} type="button" onClick={() => {
               setDraft(prompt)
               document.getElementById(`${idPrefix}-message`)?.focus()
-            }}>{label} <span>↗</span></button>)}</div>
+            }}>{label} <span aria-hidden="true">↗</span></button>)}</div>
           </div>}
           <AgentMessages assistant={label} messages={visibleMessages} imagesLocked={locked || readingImages || images.length >= 4} onUseImage={onUseImage} />
           {readingSelection && agent?.busy && <p className="agents-thinking" role="status">Reply display paused while highlighting. Clear the selection to show the latest reply.</p>}
@@ -93,12 +99,12 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
           {agent?.portfolioProposal && <section className="agents-portfolio-review" aria-label="Review portfolio update">
             <h2>Review portfolio update · {agent.portfolioProposal.portfolioName}</h2>
             <p>{agent.portfolioProposal.summary}</p><p>Check tickers, quantities, currencies and costs against your screenshot. Unlisted positions and omitted fields stay unchanged.</p>
-            <div className="agents-review-table"><table><thead><tr><th>Field</th><th>Saved value</th><th>Proposed value</th></tr></thead><tbody>{agent.portfolioProposal.changes.map((change, index) => <tr key={index}><td>{change.field}</td><td>{change.before}</td><td>{change.after}</td></tr>)}</tbody></table></div>
+            <div className="agents-review-table"><table><thead><tr><th scope="col">Field</th><th scope="col">Saved value</th><th scope="col">Proposed value</th></tr></thead><tbody>{agent.portfolioProposal.changes.map((change, index) => <tr key={index}><td>{change.field}</td><td>{change.before}</td><td>{change.after}</td></tr>)}</tbody></table></div>
             <div className="agents-review-actions"><button type="button" className="agents-primary" disabled={locked} onClick={() => void perform({ type: 'portfolioDecision', id: agent.portfolioProposal!.id, approve: true })}>Apply portfolio update</button><button type="button" disabled={locked} onClick={() => void perform({ type: 'portfolioDecision', id: agent.portfolioProposal!.id, approve: false })}>Dismiss update</button></div>
           </section>}
         </div>
         <form className="agents-composer" onSubmit={event => { event.preventDefault(); void send() }} onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }} onDrop={event => { event.preventDefault(); void addImages([...event.dataTransfer.files]) }}>
-          <input ref={imagePicker} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden aria-label="Attach images" onChange={event => { void addImages([...event.target.files ?? []]); event.target.value = '' }} />
+          <input ref={imagePicker} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden aria-label="Attach images" onChange={event => { void addImages([...event.target.files ?? []]); event.target.value = '' }} />
           {images.length > 0 && <div className="agents-image-previews" aria-label="Attached images">{images.map((image, index) => <figure key={index}><img src={image.dataUrl} alt={image.name} /><figcaption>{image.name}</figcaption><button type="button" disabled={locked} aria-label={`Remove image ${image.name}`} onClick={() => update({ images: images.filter((_, position) => position !== index) })}>×</button></figure>)}</div>}
           <label htmlFor={`${idPrefix}-message`} className="agents-sr-only">Message {label}</label><textarea id={`${idPrefix}-message`} placeholder={agent?.connected ? `Message ${label}…` : `Connect ${label} to start a conversation…`} value={draft} maxLength={20_000} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() } }} />
           <div className="agents-composer-toolbar"><button type="button" disabled={locked || readingImages || images.length >= 4} onClick={() => imagePicker.current?.click()}>{readingImages ? 'Reading image…' : 'Attach image'}</button><span>Ctrl+V to paste · Shift+Enter for a new line</span><button className="agents-primary agents-send" aria-label="Send message" disabled={locked || readingImages || !agent?.connected || !!agent?.portfolioProposal || (!draft.trim() && !images.length)} type="submit"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20V4m-7 7 7-7 7 7" strokeLinecap="round" strokeLinejoin="round"/></svg></button></div>
@@ -111,10 +117,10 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
           <button role="switch" aria-checked={agent?.autonomy ?? false} aria-label="Autonomous mode" className={agent?.autonomy ? '' : 'agents-primary'} disabled={!agent?.autonomy && (locked || !agent?.connected || !objective.trim())} onClick={() => void perform(agent?.autonomy ? { type: 'autonomy', enabled: false } : { type: 'autonomy', enabled: true, objective, intervalMinutes: interval, runs })}>{agent?.autonomy ? 'Turn off autonomous mode' : 'Enable autonomous mode'}</button>
           {agent?.autonomy && <p role="status">{agent.runsRemaining} future runs remaining{agent.nextRunAt ? ` · Next at ${new Date(agent.nextRunAt).toLocaleTimeString()}` : ' · Running now'}</p>}
         </section>
-        <section><h2>Connected to your terminal</h2><ul><li>Use Budget Terminal MCP research and saved-data tools</li><li>Edit saved records and settings when requested</li><li>Capture app screenshots, open pages and select tickers</li><li>Paste portfolio screenshots with Ctrl+V for reviewed updates</li></ul><p>Portfolio screenshot imports require Apply portfolio update. Autonomous monitoring can create notifications, but cannot edit financial records or tracker definitions. Chats, notifications and tracker definitions are saved locally; uploaded images are stored privately with chat references. Review and start trackers in the Trackers panel. Usage counts toward the plan of the Codex or Claude Code account you signed in with.</p></section>
+        <section><h2>Connected to your terminal</h2><ul><li>Use Budget Terminal MCP research and saved-data tools</li><li>Edit saved records and settings when requested</li><li>Capture app screenshots, open pages and select tickers</li><li>Paste portfolio screenshots with Ctrl+V for reviewed updates</li></ul><p>Portfolio screenshot imports require Apply portfolio update. Autonomous monitoring can create notifications, but cannot edit financial records or tracker definitions. Chats, notifications and tracker definitions are saved locally; uploaded images are stored privately with chat references. Review and start trackers in the Trackers panel. Claude Code and Codex usage counts toward the plan you signed in with. Ollama runs on a discrete GPU on this computer and does not use an account.</p></section>
         <section><h2>Images</h2><p>Models that accept images read attached images, including portfolio screenshots, and can propose reviewed portfolio updates from them. Image generation and editing are not available.</p></section>
         <section><h2>Research limits and recovery</h2><label htmlFor={`${idPrefix}-run-limit`}>Manual run limit<select id={`${idPrefix}-run-limit`} value={agent?.runLimitMinutes ?? 10} disabled={locked || !!agent?.autonomy} onChange={event => void perform({ type: 'configureRun', minutes: Number(event.target.value) })}>{[5, 10, 20, 30].map(minutes => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></label><p>Each run allows up to 80 tool attempts and reserves time to write an answer. Temporary read failures retry up to three times. Most research calls time out after one minute; large scans allow up to five minutes. Monitoring and trackers keep a ten-minute limit. Use Stop to cancel sooner.</p><p>Run details show timing, retries and failures. Continue research reconnects if needed and uses bounded saved evidence with edits and image generation disabled. Missing or stale coverage stays visible.</p></section>
-        <section><h2>Get connected</h2><p>Agents run on your own signed-in command-line tools: Claude Code (the latest Claude Haiku) and the Codex CLI (the latest GPT Luna). No API key is needed, and Budget Terminal never sees your sign-in. Sign in once in a terminal; Agents connect automatically at startup when either is ready.</p><p>Only Budget Terminal tools and the CLI's own web search and fetch are enabled. Shell, file and edit tools, plugins, hooks, skills, your MCP servers, CLAUDE.md files and other settings are off, and chats are not saved to the CLI's session history.</p><CliSettings agent={agent} locked={locked || !!agent?.autonomy} perform={perform} /></section>
+        <section><h2>Get connected</h2><p>Agents run on your own signed-in command-line tools: Claude Code (the latest Claude Haiku) and the Codex CLI (the latest GPT Luna). No API key is needed, and Budget Terminal never sees your sign-in. Sign in once in a terminal. Ollama is the local option when this computer has a discrete GPU: start it and pull a tool-capable model such as qwen3:8b. Integrated graphics are not enough. Agents connect automatically at startup when any one is ready. With no saved choice they start on Claude Haiku, then Codex Luna, then that local model.</p><p>Only Budget Terminal tools are enabled, plus web search and fetch on Claude Code and Codex. Ollama has no web search. Shell, file and edit tools, plugins, hooks, skills, your MCP servers, CLAUDE.md files and other settings are off, and chats are not saved to a CLI's session history.</p><CliSettings agent={agent} locked={locked || !!agent?.autonomy} perform={perform} /></section>
       </aside>
     </div>
   </div>
@@ -122,9 +128,12 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
 
 /** Lead a raw runtime failure with what to do next; the raw text stays underneath for diagnosis. */
 function friendlyAgentError(raw: string, label: string): string {
-  if (/neither codex nor claude code|not found|not signed in|codex login|run `?claude/i.test(raw)) return 'Sign in to Claude Code or Codex in a terminal: open Controls → Get connected for the steps, then select Connect.'
-  if (/auth|login|sign.?in|credential|401|403/i.test(raw)) return `${label} needs you to sign in again. Check Controls → Get connected, then select Connect.`
-  if (/usage limit|rate limit|429/i.test(raw)) return `${label} reached a plan usage limit. Wait for it to reset, or choose the other CLI's model.`
+  if (/none of claude code, codex or ollama|neither codex nor claude code/i.test(raw)) return 'Sign in to Claude Code or Codex, or start Ollama on a computer with a discrete GPU. Open Controls → Get connected for the steps, then select Check again.'
+  if (/discrete gpu/i.test(raw)) return 'The local agent needs a discrete GPU. Integrated graphics and virtual displays are not enough.'
+  if (/ollama/i.test(raw)) return 'Start Ollama on this computer. If no tool-capable model is pulled yet, run ollama pull qwen3:8b. Open Controls → Get connected, then select Check again.'
+  if (/not found|not signed in|codex login|run `?claude/i.test(raw)) return 'Sign in to Claude Code or Codex, or start Ollama. Open Controls → Get connected for the steps, then select Check again.'
+  if (/auth|login|sign.?in|credential|401|403/i.test(raw)) return `${label} needs you to sign in again. Check Controls → Get connected, then select Check again.`
+  if (/usage limit|rate limit|429/i.test(raw)) return `${label} reached a plan usage limit. Wait for it to reset, or choose another model.`
   if (/timed? ?out|timeout|ECONNRESET|network|offline/i.test(raw)) return `${label} lost its connection. Select Connect to retry.`
   return `${label} reported a problem.`
 }

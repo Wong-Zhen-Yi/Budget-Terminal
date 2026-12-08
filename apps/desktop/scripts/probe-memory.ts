@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CHANNELS, TABS } from '../electron/shared/contract.js'
@@ -123,6 +123,10 @@ try {
   assert.deepEqual(second.data.archive, { captures: 3, examined: 2, running: false })
   assert.deepEqual(second.errors, [])
   const saved = JSON.parse(await readFile(storePath, 'utf8'))
+  if (process.platform !== 'win32') {
+    assert.equal((await stat(storePath)).mode & 0o777, 0o600, 'memory price history must be owner-only')
+    await writeFile(storePath, JSON.stringify(saved), { mode: 0o644 })
+  }
   assert.equal(saved.captures['20251201000000'].status, 'failed')
   assert.equal(saved.captures['20250101101202'].status, 'empty')
 
@@ -131,6 +135,9 @@ try {
   fetched.length = 0
   const reopened = createMemoryService({ ...fetchers, spot: async () => { throw new Error('offline') } })
   await reopened.ensureBackfill()
+  if (process.platform !== 'win32') {
+    assert.equal((await stat(storePath)).mode & 0o777, 0o600, 'an existing memory history is restricted on the next read')
+  }
   assert.deepEqual(fetched, ['20251201000000'])
   const offlineResult = await reopened.getMemoryPrices({})
   assert.equal(offlineResult.data.history.length, 2, 'Saved history survives a provider outage')

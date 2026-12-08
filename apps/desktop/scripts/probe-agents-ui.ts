@@ -49,9 +49,14 @@ try {
       const root = createRoot(document.getElementById('root'))
       let reads = 0, commands = [], fail = false, portfolioSaves = 0, favorite = false, embedded = false
       const openedLinks = [], imageReads = []
+      let clipboardText = '', clipboardUnavailable = false
       const generatedId = '11111111-1111-4111-8111-111111111111'
       const missingId = '22222222-2222-4222-8222-222222222222'
       window.api.openExternal = async url => { openedLinks.push(url) }
+      window.api.writeClipboard = async text => {
+        if (clipboardUnavailable) throw Error('Clipboard unavailable')
+        clipboardText = text
+      }
       const formattedReply = ${JSON.stringify(formattedReply)}
       const canvas = document.createElement('canvas'); canvas.width = 900; canvas.height = 300
       const drawing = canvas.getContext('2d'); drawing.fillStyle = '#ffffff'; drawing.fillRect(0, 0, 900, 300); drawing.fillStyle = '#111111'; drawing.font = '24px monospace'
@@ -66,11 +71,12 @@ try {
           : { data: null, meta: { freshness: 'failed', source: 'fixture', fetchedAt: Date.now() }, errors: [{ reason: 'Fixture image missing' }] }
       }
       const models = [
-        { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', defaultThinking: 'low', thinkingModes: [{ id: 'low', description: 'Quick' }, { id: 'high', description: 'Deeper' }] },
-        { id: 'gpt-6-luna', name: 'GPT-6 Luna', defaultThinking: 'medium', thinkingModes: [{ id: 'medium', description: 'Balanced' }] },
+        { id: 'claude-code/claude-haiku-5-5', name: 'Claude Haiku 5.5 · Claude Code', defaultThinking: 'low', thinkingModes: [{ id: 'low', description: 'Quick' }, { id: 'high', description: 'Deeper' }] },
+        { id: 'codex/gpt-6-luna', name: 'GPT-6-Luna · Codex', defaultThinking: 'medium', thinkingModes: [{ id: 'medium', description: 'Balanced' }] },
+        { id: 'ollama/qwen3:8b', name: 'Qwen3 8B · Ollama', defaultThinking: 'off', thinkingModes: [{ id: 'off', description: 'Direct answers.' }] },
       ]
       const trackerFixture = { id: 'tracker-fixture', title: 'Custom catalyst research', instructions: 'Use fresh research tools to evaluate my custom catalyst conditions. Compare with saved evidence and report unknown if coverage is missing.', intervalMinutes: 15, cooldownMinutes: 60, runLimit: 4, runsRemaining: 4, enabled: false, running: false, createdAt: Date.now(), updatedAt: Date.now(), nextRunAt: null, lastRunAt: null, lastNotifiedAt: null, lastOutcome: null, lastSummary: '', memory: '', error: '' }
-      const state = { currentChatId: 'chat-current', history: [{ id: 'chat-current', title: 'New chat', createdAt: Date.now(), updatedAt: Date.now(), model: null, thinking: null, messageCount: 0 }, { id: 'chat-saved', title: 'Saved research', createdAt: Date.now(), updatedAt: Date.now(), model: 'gpt-6.1-terra', thinking: null, messageCount: 2 }], notifications: [{ id: 'notice-1', title: 'Monitoring update', body: 'Synthetic cited evidence · fresh. <img src=x onerror=alert(1)>', at: Date.now(), read: false, eventKey: 'fixture-1', source: 'autonomy', deliveryError: 'OS notifications blocked' }], trackers: [trackerFixture], storageError: '', portfolioProposal: null, model: null, thinking: null, models: [], connected: false, busy: false, autonomy: false, objective: '', intervalMinutes: 15, runsRemaining: 0, nextRunAt: null, messages: [], error: '', navigation: null }
+      const state = { currentChatId: 'chat-current', history: [{ id: 'chat-current', title: 'New chat', createdAt: Date.now(), updatedAt: Date.now(), model: null, thinking: null, messageCount: 0 }, { id: 'chat-saved', title: 'Saved research', createdAt: Date.now(), updatedAt: Date.now(), model: 'claude-code/claude-haiku-5-5', thinking: null, messageCount: 2 }], notifications: [{ id: 'notice-1', title: 'Monitoring update', body: 'Synthetic cited evidence · fresh. <img src=x onerror=alert(1)>', at: Date.now(), read: false, eventKey: 'fixture-1', source: 'autonomy', deliveryError: 'OS notifications blocked' }], trackers: [trackerFixture], storageError: '', portfolioProposal: null, model: null, thinking: null, models: [], connected: false, busy: false, autonomy: false, objective: '', intervalMinutes: 15, runsRemaining: 0, nextRunAt: null, messages: [], error: '', navigation: null }
       const historyMessages = new Map([['chat-saved', [{ id: 'saved-user', role: 'user', text: 'Previous research question', at: Date.now() }, { id: 'saved-answer', role: 'assistant', text: 'Saved answer with source dates', at: Date.now() }]]])
       const envelope = () => ({ data: structuredClone(state), meta: { freshness: state.telegram?.error ? 'failed' : 'fresh', source: 'fixture', fetchedAt: Date.now() }, errors: state.telegram?.error ? [{ reason: state.telegram.error }] : [] })
       window.api.agentsStatus = async () => {
@@ -178,8 +184,12 @@ try {
         check(document.querySelector('[aria-label="Remove page from favorites"]').getAttribute('aria-pressed') === 'true', 'Toolbar favorite toggle stays accessible')
         await click('Remove page from favorites')
         check(document.getElementById('agent-controls').hidden, 'Chat starts with controls tucked away')
+        const localModel = document.querySelector('.agents-local')
+        check(localModel && !localModel.closest('#agent-controls') && localModel.textContent.includes('Local model') && localModel.textContent.includes('Ollama'), 'Local model stays visible without opening Controls')
+        check(localModel.querySelector('button')?.textContent === 'Use local model', 'Use local model is on the page')
         await click('Controls')
         check(!document.getElementById('agent-controls').hidden, 'Controls can be expanded')
+        check(document.querySelector('.agents-cli-settings').textContent.includes('Ollama') && document.querySelector('[aria-label="Check Claude Code, Codex and Ollama again"]'), 'Ollama is listed with Claude Code and Codex')
         check(document.querySelector('[role=switch]').getAttribute('aria-checked') === 'false', 'Autonomy starts off')
         await select('agent-run-limit', '20')
         check(commands.at(-1).type === 'configureRun' && commands.at(-1).minutes === 20 && document.getElementById('agent-run-limit').value === '20', 'Manual research budget is configurable')
@@ -187,17 +197,29 @@ try {
         check(!shouldPersistRemoteQuery(client.getQueryCache().find({ queryKey: ['agents'] })), 'Private chat must not persist in renderer cache')
         check(document.querySelector('.agents-status').textContent === 'Connected', 'Startup connection status')
         check(!commands.some(command => command.type === 'connect'), 'Startup does not require a renderer Connect command')
-        check(document.getElementById('agent-model').value === 'gpt-6.1-terra', 'Current model is visible')
-        check([...document.getElementById('agent-model').options].map(option => option.value).join(',') === 'gpt-6.1-terra,gpt-6-luna', 'Only Terra and Luna appear in the picker')
+        check(document.getElementById('agent-model').value === 'claude-code/claude-haiku-5-5', 'Current model is visible')
+        check([...document.getElementById('agent-model').options].map(option => option.value).join(',') === 'claude-code/claude-haiku-5-5,codex/gpt-6-luna,ollama/qwen3:8b', 'Haiku, Luna and the local Ollama model appear in the picker')
         check(document.getElementById('agent-thinking').textContent.includes('Default (Low)'), 'Current thinking default is visible')
         await select('agent-thinking', 'high')
         check(commands.at(-1).thinking === 'high' && document.getElementById('agent-thinking').value === 'high', 'Thinking selection reaches main process')
-        await select('agent-model', 'gpt-6-luna')
-        check(commands.at(-1).model === 'gpt-6-luna' && commands.at(-1).thinking === null, 'Model change resets thinking to the new default')
+        await select('agent-model', 'codex/gpt-6-luna')
+        check(commands.at(-1).model === 'codex/gpt-6-luna' && commands.at(-1).thinking === null, 'Model change resets thinking to the new default')
         check(!document.getElementById('agent-thinking').textContent.includes('High') && document.getElementById('agent-thinking').textContent.includes('Medium'), 'Only supported thinking modes are offered')
         await fill('agent-message', 'Show me the charts for AAPL. Keep **my text** and -5%.')
         await click('Send message')
         check(document.querySelector('[role=log]').textContent.includes('Opened the AAPL charts page'), 'Assistant response')
+        const copyReply = document.querySelector('.agents-message.assistant button[title="Copy reply as Markdown"]')
+        check(copyReply && copyReply.textContent === 'Copy reply', 'Assistant replies offer a Copy reply button')
+        check(!document.querySelector('.agents-message.user button[title="Copy reply as Markdown"]'), 'User prompts do not show a reply copy button')
+        clipboardUnavailable = true
+        copyReply.click(); await settle()
+        const copyStatus = copyReply.parentElement.querySelector('[role=status]')
+        check(copyStatus.textContent === 'Copy failed', 'A clipboard write failure is announced')
+        clipboardUnavailable = false
+        const commandCount = commands.length
+        copyReply.click(); await settle()
+        check(copyStatus.textContent === 'Copied' && clipboardText === formattedReply, 'Retry copies the full reply Markdown and announces success')
+        check(commands.length === commandCount, 'Copying a reply does not send an Agent command')
         const reply = document.querySelector('.agents-prose')
         check(reply.querySelector('h2').textContent === 'Your portfolio at a glance', 'Markdown headings render without hash markers')
         check(reply.querySelector('strong').textContent === 'key things to review' && !reply.textContent.includes('**'), 'Bold markers become emphasis')
@@ -309,7 +331,7 @@ try {
         check(savedArticle.querySelectorAll('button')[1].disabled, 'Active chat cannot be deleted')
         const desktopChatId = state.currentChatId
         const desktopTranscript = JSON.stringify(state.messages)
-        state.telegramHistory = { history: [{ id: 'telegram-saved', title: 'Telegram research', createdAt: Date.now(), updatedAt: Date.now() + 1000, model: 'gpt-6.1-terra', thinking: null, messageCount: 2 }], currentChatId: 'telegram-current', busy: true, selected: null, error: '' }
+        state.telegramHistory = { history: [{ id: 'telegram-saved', title: 'Telegram research', createdAt: Date.now(), updatedAt: Date.now() + 1000, model: 'claude-code/claude-haiku-5-5', thinking: null, messageCount: 2 }], currentChatId: 'telegram-current', busy: true, selected: null, error: '' }
         client.setQueryData(['agents'], envelope()); await settle()
         const history = document.querySelector('[aria-label="Chat history"]')
         const rows = () => [...history.querySelectorAll('.agents-chat-history-row')]

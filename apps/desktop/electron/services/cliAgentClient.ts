@@ -19,22 +19,27 @@ export function compareModelVersions(a: { model: string }, b: { model: string })
   return a.model.length - b.model.length
 }
 
-/** Agents offer each CLI's newest low-cost model only: the latest Claude Haiku and the latest Codex Luna. */
-const LOW_TIER: Record<AgentRuntime, RegExp> = { 'claude-code': /^claude-haiku-\d/i, codex: /^gpt-\d+(?:\.\d+)*-luna$/i }
+/** Agents offer each CLI's newest low-cost model only. Ollama already narrowed its list to one suitable local model. */
+const LOW_TIER: Record<AgentRuntime, RegExp> = { 'claude-code': /^claude-haiku-\d/i, codex: /^gpt-\d+(?:\.\d+)*-luna$/i, ollama: /.+/ }
+const MISSING_MODEL: Record<AgentRuntime, string> = {
+  'claude-code': 'Claude Code did not list a Haiku model for this account. Update Claude Code, then select Check again.',
+  codex: 'Codex did not list a Luna model for this account. Update Codex, then select Check again.',
+  ollama: 'Ollama has no suitable local model. Run `ollama pull qwen3:8b`, then select Check again.',
+}
 export function cliAgentModels(runtime: AgentRuntime, models: readonly Model[]): Model[] {
   const newest = models.filter(model => !model.hidden && LOW_TIER[runtime].test(model.model)).sort(compareModelVersions)[0]
   return newest ? [newest] : []
 }
 
-/** The order the CLIs are offered in. With no saved choice, Agents start on the first one connected: Claude Haiku, then Codex Luna. */
-const RUNTIMES: AgentRuntime[] = ['claude-code', 'codex']
+/** The order runtimes are offered in. With no saved choice, Agents start on the first one connected: Claude Haiku, then Codex Luna, then the local Ollama model. */
+const RUNTIMES: AgentRuntime[] = ['claude-code', 'codex', 'ollama']
 
 /**
- * One Agents transport over both CLIs. Model ids carry their CLI (`claude-code/claude-haiku-5-5`,
- * `codex/gpt-6-luna`), a conversation runs on the CLI of its model, and tool-call replies are
- * routed back to the CLI that asked. A CLI that is missing or signed out is skipped; Agents
- * connect as long as one of them is ready. The Agents service starts a new conversation when the
- * selected model moves to the other CLI.
+ * One Agents transport over Claude Code, Codex and local Ollama. Model ids carry their runtime
+ * (`claude-code/claude-haiku-5-5`, `codex/gpt-6-luna`, `ollama/qwen3:8b`), a conversation runs on
+ * the runtime of its model, and tool-call replies are routed back to the runtime that asked.
+ * A runtime that is missing or signed out is skipped; Agents connect as long as one of them is
+ * ready. The Agents service starts a new conversation when the selected model moves to another runtime.
  */
 export class CliAgentClient implements AgentTransport {
   private backends: Backend[]
@@ -69,7 +74,7 @@ export class CliAgentClient implements AgentTransport {
             cursor = page.nextCursor ?? null
           } while (cursor)
           backend.models = cliAgentModels(backend.runtime, listed)
-          if (!backend.models.length) throw new Error(backend.runtime === 'codex' ? 'Codex did not list a Luna model for this account. Update Codex, then select Connect.' : 'Claude Code did not list a Haiku model for this account. Update Claude Code, then select Connect.')
+          if (!backend.models.length) throw new Error(MISSING_MODEL[backend.runtime])
           backend.ready = true
           return ''
         } catch (error) {
@@ -80,7 +85,7 @@ export class CliAgentClient implements AgentTransport {
       }))
       if (this.closed) throw new Error('Agents connection closed.')
       if (!this.backends.some(backend => backend.ready)) {
-        throw new Error(`Neither Codex nor Claude Code is ready. ${failures.filter(Boolean).join(' ')}`.trim())
+        throw new Error(`None of Claude Code, Codex or Ollama is ready. ${failures.filter(Boolean).join(' ')}`.trim())
       }
       return { account: { provider: 'cli' } }
     }
@@ -92,7 +97,7 @@ export class CliAgentClient implements AgentTransport {
     if (method === 'thread/start') {
       const requested = typeof input.model === 'string' ? this.resolve(input.model) : null
       const backend = requested?.backend ?? this.backends.find(entry => entry.ready)
-      if (!backend?.ready) throw new Error('Connect Codex or Claude Code before starting a conversation.')
+      if (!backend?.ready) throw new Error('Connect Claude Code, Codex or Ollama before starting a conversation.')
       const model = requested?.model ?? backend.models[0]?.model
       for (const other of this.backends) if (other !== backend) other.transport.endThread?.()
       this.active = backend

@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -74,12 +74,39 @@ function recoverLegacyPortfolio(directory: string, legacyAppPath: string): void 
     const recovered = current?.personalFinance === undefined
       ? legacyRaw
       : JSON.stringify({ ...legacy, personalFinance: current.personalFinance }, null, 2)
-    if (currentRaw !== null) copyFileSync(target, `${target}.before-legacy-recovery`)
+    if (currentRaw !== null) {
+      const backup = `${target}.before-legacy-recovery`
+      copyFileSync(target, backup)
+      ownerOnlyFile(backup)
+    }
     const temporary = `${target}.${process.pid}.migration.tmp`
-    writeFileSync(temporary, recovered, 'utf8')
+    writeFileSync(temporary, recovered, { encoding: 'utf8', mode: 0o600 })
     renameSync(temporary, target)
+    ownerOnlyFile(target)
   }
   writeFileSync(marker, '', { flag: 'wx' })
+}
+
+function ownerOnlyFile(path: string): void {
+  if (process.platform === 'win32') return
+  try { chmodSync(path, 0o600) } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code !== 'EPERM' && code !== 'EROFS' && code !== 'ENOTSUP') throw error
+  }
+}
+
+/** Holdings, personal finance, settings and saved articles live in this folder. */
+function restrictDataDirectory(directory: string): void {
+  mkdirSync(directory, { recursive: true, mode: 0o700 })
+  // mkdir leaves an existing folder at its old mode. Other accounts on this computer
+  // must not list or open it. Windows AppData is already limited to the signed-in user.
+  if (process.platform === 'win32') return
+  try {
+    if (lstatSync(directory).isDirectory()) chmodSync(directory, 0o700)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code !== 'EPERM' && code !== 'EROFS' && code !== 'ENOTSUP') throw error
+  }
 }
 
 /**
@@ -90,7 +117,7 @@ function recoverLegacyPortfolio(directory: string, legacyAppPath: string): void 
 export function acquireDataSession(legacyAppPath?: string): () => void {
   configureDataPaths()
   const directory = join(process.env.APPDATA!, 'BudgetTerminalElectron')
-  mkdirSync(directory, { recursive: true })
+  restrictDataDirectory(directory)
   const database = new DatabaseSync(join(realpathSync(directory), '.session-lock.sqlite'))
   try {
     database.exec('PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE')

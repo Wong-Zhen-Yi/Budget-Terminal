@@ -185,17 +185,19 @@ console.log('PASS: btd -MobilePreview -Dev opens the phone UI on the Vite dev se
   // Windows and Linux btd have 1:1 parity: identical help and the same commands and options.
   const windowsHelp = readFileSync(join(__dirname, 'launch-windows.ps1'), 'utf8').replace(/\r\n/g, '\n').match(/Write-Output @'\n([\s\S]*?)\n'@/)[1]
   assert.equal(commandHelp, windowsHelp, 'btd --help must match on Windows and Linux')
-  const parse = argv => { const { command, flags } = parseCommandLine(argv); return [command, [...flags].sort()] }
-  assert.deepEqual(parse([]), ['start', []])
-  assert.deepEqual(parse(['restart', '-Dev', '-Logs']), ['restart', ['--dev', '--logs']])
-  assert.deepEqual(parse(['mobile']), ['mobile', ['--mobile']])
-  assert.deepEqual(parse(['update']), ['update', []])
-  assert.deepEqual(parse(['-Demo', '-Dev']), ['start', ['--demo', '--dev']])
-  assert.deepEqual(parse(['-MobilePreview']), ['start', ['--mobile-preview']])
-  assert.deepEqual(parse(['-RuntimeOnly']), ['start', ['--runtime-only']])
-  assert.deepEqual(parse(['-Help']), ['start', ['--help']])
+  const parse = argv => { const { command, flags, unknown = [] } = parseCommandLine(argv); return [command, [...flags].sort(), unknown] }
+  assert.deepEqual(parse([]), ['start', [], []])
+  assert.deepEqual(parse(['restart', '-Dev', '-Logs']), ['restart', ['--dev', '--logs'], []])
+  assert.deepEqual(parse(['mobile']), ['mobile', ['--mobile'], []])
+  assert.deepEqual(parse(['update']), ['update', [], []])
+  assert.deepEqual(parse(['-Demo', '-Dev']), ['start', ['--demo', '--dev'], []])
+  assert.deepEqual(parse(['-MobilePreview']), ['start', ['--mobile-preview'], []])
+  assert.deepEqual(parse(['-RuntimeOnly']), ['start', ['--runtime-only'], []])
+  assert.deepEqual(parse(['-Help']), ['start', ['--help'], []])
   // launch-windows.ps1 forwards long flags after handling restart and mobile itself.
-  assert.deepEqual(parse(['--mobile', '--detach']), ['start', ['--detach', '--mobile']])
+  assert.deepEqual(parse(['--mobile', '--detach']), ['start', ['--detach', '--mobile'], []])
+  assert.deepEqual(parse(['foo']), ['start', [], ['foo']], 'Unknown bare commands must not silently start')
+  assert.deepEqual(parse(['-Bogus']), ['start', [], ['-Bogus']], 'Unknown options must not silently start')
   const linux = readFileSync(resolve(__dirname, '../launchers/linux/Launch Budget Terminal.sh'), 'utf8')
   assert.match(linux, /"\$launcher" --attached\n/, 'Linux double-click keeps the app attached, like Windows -Attached')
 }
@@ -220,7 +222,8 @@ assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: tr
   const installer = readFileSync(join(__dirname, 'install-windows-app.ps1'), 'utf8')
   assert.match(installer, /windows-app\.cs/)
   assert.match(installer, /install-bt\.ps1/, 'setup:windows installs btd, like setup:linux')
-  assert(!installer.includes("'Budget Terminal.lnk'"), 'The app owns Start Menu\\Programs\\Budget Terminal.lnk for notifications')
+  assert.match(readFileSync(resolve(__dirname, '../apps/desktop/electron/services/notificationsHost.ts'), 'utf8'), /launchesCheckout \? checkoutExe/,
+    'The app and setup:windows share the Start Menu shortcut, so both must target the checkout exe')
   assert.match(require('../package.json').scripts['setup:windows'], /install-windows-app\.ps1/)
   assert.match(readFileSync(resolve(__dirname, '../.gitignore'), 'utf8'), /^\/Budget Terminal\.exe$/m, 'The compiled exe must stay out of Git')
 }
@@ -560,7 +563,7 @@ async function probeUpdates() {
     git(directory, 'clone', source, local)
     const updater = createUpdater(local, async (command, args, options) => {
       assert.equal(command, 'git')
-      const fixtureArgs = args.map(arg => arg === 'https://github.com/Wong-Zhen-Yi/Budget-Terminal-2.0.git' ? source : arg)
+      const fixtureArgs = args.map(arg => arg === 'https://github.com/Wong-Zhen-Yi/Budget-Terminal.git' ? source : arg)
       const result = spawnSync(command, ['-c', 'protocol.file.allow=always', ...fixtureArgs], options)
       if (result.error) throw result.error
       if (result.status !== 0) throw Object.assign(new Error(result.stderr), { code: result.status })

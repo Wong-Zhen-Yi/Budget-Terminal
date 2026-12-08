@@ -7,6 +7,7 @@ import { CHANNELS } from '../shared/contract.js'
 import { ok } from '../shared/envelope.js'
 import { yahooProvider } from '../services/provider.js'
 import { readPortfolios, verifyStoredData, watchPortfolios } from '../services/portfolioStore.js'
+import { downloadFileName } from '../shared/downloadName.js'
 import { isSafeExternalUrl } from '../services/urls.js'
 import { registerServiceHandlers } from './serviceHandlers.js'
 import { cancelMcpCall, configureMcp, getMcpStatus, testMcpConnection } from '../mcp/host.js'
@@ -25,7 +26,10 @@ import { finnhubQuotes } from '../services/finnhubQuotes.js'
 import { marketApiKeys } from '../services/marketApiKeysHost.js'
 import { appUpdateStatus, checkForUpdates, restartToUpdate } from '../services/appUpdates.js'
 import { configureLaunchOnStartup, launchOnStartupStatus } from '../services/launchOnStartup.js'
-import { broadcastMobile, configureMobileAccess, mobileAccessStatus } from '../services/mobileHost.js'
+import { broadcastMobile, configureMobileAccess, mobileAccessStatus, mobileIdle } from '../services/mobileHost.js'
+
+/** A phone that made a call within this window keeps Finnhub on its foreground schedule. */
+const PHONE_FOREGROUND_MS = 2 * 60_000
 import { isMobileViewportId, type MobileViewportId } from '../shared/mobileAccess.js'
 import { createIdleUpdateBuffer } from '../shared/idleMode.js'
 import { configureIdleMode, idleModeStatus, isDesktopIdle, noteIdleActivity, subscribeIdleMode } from '../services/idleMode.js'
@@ -51,9 +55,9 @@ export function registerIpcHandlers(
   finnhubQuotes.setCredentialLoader(() => marketApiKeys.getForService('finnhub'))
   finnhubQuotes.setPortfolioLoader(async () => (await readPortfolios()).portfolios
     .filter(portfolio => !portfolio.readOnly).flatMap(portfolio => portfolio.tickers))
-  // An idle desktop UI is treated like a background window: Finnhub drops to its slow cadence.
-  finnhubQuotes.setForegroundLoader(() => !isDesktopIdle() &&
-    BrowserWindow.getAllWindows().some(window => !window.isDestroyed() && window.isVisible() && !window.isMinimized()))
+  // An idle desktop is not foreground. A phone in use still is, including when the background server has no window.
+  finnhubQuotes.setForegroundLoader(() => !mobileIdle(PHONE_FOREGROUND_MS) ||
+    (!isDesktopIdle() && BrowserWindow.getAllWindows().some(window => !window.isDestroyed() && window.isVisible() && !window.isMinimized())))
   handle(CHANNELS.equityQuoteVisibility, (_event, symbols: unknown) => {
     if (!Array.isArray(symbols) || symbols.length > 2000 || symbols.some(symbol => typeof symbol !== 'string' || symbol.length > 32)) throw new Error('Invalid visible symbols')
     finnhubQuotes.setVisibleSymbols(symbols)
@@ -181,7 +185,7 @@ export function registerIpcHandlers(
   )
 
   handle(CHANNELS.openExternal, async (_event, url: string) => {
-    if (!isSafeExternalUrl(url)) return
+    if (!isSafeExternalUrl(url)) throw new Error('That link cannot be opened.')
     await shell.openExternal(url)
   })
 
@@ -190,8 +194,8 @@ export function registerIpcHandlers(
     async (event, suggestedName: string, contents: string): Promise<string | null> => {
       const window = BrowserWindow.fromWebContents(event.sender)
       const result = window
-        ? await dialog.showSaveDialog(window, { defaultPath: suggestedName })
-        : await dialog.showSaveDialog({ defaultPath: suggestedName })
+        ? await dialog.showSaveDialog(window, { defaultPath: downloadFileName(suggestedName) })
+        : await dialog.showSaveDialog({ defaultPath: downloadFileName(suggestedName) })
       if (result.canceled || !result.filePath) return null
       await writeFile(result.filePath, contents, 'utf8')
       return result.filePath

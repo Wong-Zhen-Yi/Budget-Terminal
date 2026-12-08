@@ -46,6 +46,7 @@ $originalPath = $env:Path
 $originalTls = $env:NODE_TLS_REJECT_UNAUTHORIZED
 $originalArchitecture = $env:PROCESSOR_ARCHITECTURE
 $originalWow = $env:PROCESSOR_ARCHITEW6432
+$originalProgramFiles = $env:ProgramFiles
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('budget-windows-launcher-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 try {
@@ -187,6 +188,8 @@ ConvertTo-Json -Compress -InputObject @((Get-Location).Path, $Command, [bool]$De
 
   # No installed Node: exercise offline download, checksum, staging and reuse paths.
   function Get-Command { @() }
+  # The launcher also looks under Program Files, where this machine may have a real Node.js.
+  $env:ProgramFiles = $testRoot
   $script:downloadCount = 0
   $script:checksumMatches = $false
   function Invoke-WebRequest($Uri, $OutFile, [switch]$UseBasicParsing) {
@@ -222,6 +225,7 @@ ConvertTo-Json -Compress -InputObject @((Get-Location).Path, $Command, [bool]$De
   $env:NODE_TLS_REJECT_UNAUTHORIZED = $originalTls
   $env:PROCESSOR_ARCHITECTURE = $originalArchitecture
   $env:PROCESSOR_ARCHITEW6432 = $originalWow
+  $env:ProgramFiles = $originalProgramFiles
   $safeTemp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
   if (-not [IO.Path]::GetFullPath($testRoot).StartsWith($safeTemp, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe probe cleanup path.' }
   Remove-Item -LiteralPath $testRoot -Recurse -Force

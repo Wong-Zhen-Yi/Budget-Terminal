@@ -4,9 +4,9 @@ import type { Candle, DiscoverySnapshot } from '@shared/contract'
 import type { DiscoveryAnalysis } from '@shared/discovery'
 import { compact, decimal, money, signedPercent } from './format'
 
-const fractionPercent = (value: number | null | undefined) => value === null || value === undefined ? 'N/A' : `${(value * 100).toFixed(2)}%`
-const ratio = (value: number | null | undefined) => value === null || value === undefined ? 'N/A' : `${value.toFixed(2)}x`
-const date = (value: number | null | undefined) => value === null || value === undefined ? 'N/A' : new Date(value).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
+const fractionPercent = (value: number | null | undefined) => value === null || value === undefined ? '—' : `${(value * 100).toFixed(2)}%`
+const ratio = (value: number | null | undefined) => value === null || value === undefined ? '—' : `${value.toFixed(2)}x`
+const date = (value: number | null | undefined) => value === null || value === undefined ? '—' : new Date(value).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
 
 function tone(value: number | null | undefined): string {
   return value === null || value === undefined ? '' : value > 0 ? 'sd-positive' : value < 0 ? 'sd-negative' : ''
@@ -24,7 +24,7 @@ export function MetricRows({ rows }: { rows: Row[] }) {
 export function PriceChart({ candles }: { candles: Candle[] }) {
   const recent = candles.slice(-126)
   const values = recent.map((row) => row.close)
-  if (values.length < 2) return <div className="sd-chart-empty">PRICE HISTORY N/A</div>
+  if (values.length < 2) return <div className="sd-chart-empty">PRICE HISTORY —</div>
   const low = Math.min(...values)
   const high = Math.max(...values)
   const spread = high - low || 1
@@ -72,7 +72,7 @@ export function DiscoveryMetrics({ snapshot, analysis }: { snapshot: DiscoverySn
           ['SMA 20', money(tech.sma20)], ['SMA 50', money(tech.sma50)], ['SMA 200', money(tech.sma200)],
           ['VS SMA 200', signedPercent(tech.vsSma200), tone(tech.vsSma200)],
           ['AVG VOLUME 20D', compact(tech.avgVolume20)], ['REL VOLUME', ratio(tech.relativeVolume)],
-          ['ATR 14', money(tech.atr14)], ['52W POSITION', tech.rangePosition === null || tech.rangePosition === undefined ? 'N/A' : `${tech.rangePosition.toFixed(1)}%`],
+          ['ATR 14', money(tech.atr14)], ['52W POSITION', tech.rangePosition === null || tech.rangePosition === undefined ? '—' : `${tech.rangePosition.toFixed(1)}%`],
         ]} />
       </TerminalPanel>
     </div>
@@ -98,7 +98,7 @@ export function DiscoveryMetrics({ snapshot, analysis }: { snapshot: DiscoverySn
       </div>
       <div className="sd-stack">
         <TerminalPanel title="PERFORMANCE" aside="PRICE RETURN"><div className="sd-performance">{Object.entries(analysis.performance).map(([period, value]) => <div key={period}><span>{period}</span><strong className={tone(value)}>{signedPercent(value)}</strong></div>)}</div></TerminalPanel>
-        <TerminalPanel title="SIGNALS" aside="OBJECTIVE CONDITIONS"><div className="sd-signals">{analysis.signals.length ? analysis.signals.map((signal) => <span key={signal}>{signal}</span>) : <span>N/A</span>}</div></TerminalPanel>
+        <TerminalPanel title="SIGNALS" aside="OBJECTIVE CONDITIONS"><div className="sd-signals">{analysis.signals.length ? analysis.signals.map((signal) => <span key={signal}>{signal}</span>) : <span>—</span>}</div></TerminalPanel>
       </div>
     </div>
   </>
@@ -117,8 +117,8 @@ export function AnalystPanel({ snapshot }: { snapshot: DiscoverySnapshot }) {
 
 export function CompanyPanel({ snapshot }: { snapshot: DiscoverySnapshot }) {
   const url = snapshot.website && /^https?:\/\//i.test(snapshot.website) ? snapshot.website : null
-  return <TerminalPanel title="COMPANY INFORMATION" aside={snapshot.country ?? 'N/A'}>
-    <div className="sd-company-facts"><span>CEO <b>{snapshot.ceo ?? 'N/A'}</b></span><span>EMPLOYEES <b>{compact(snapshot.employees)}</b></span><span>IPO <b>{date(snapshot.ipoDate)}</b></span><span>WEB <b>{url ? <a href={url} target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, '')}</a> : 'N/A'}</b></span></div>
-    <p className="sd-description">{snapshot.description ?? 'Company description N/A.'}</p>
+  return <TerminalPanel title="COMPANY INFORMATION" aside={snapshot.country ?? '—'}>
+    <div className="sd-company-facts"><span>CEO <b>{snapshot.ceo ?? '—'}</b></span><span>EMPLOYEES <b>{compact(snapshot.employees)}</b></span><span>IPO <b>{date(snapshot.ipoDate)}</b></span><span>WEB <b>{url ? <a href={url} target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, '')}</a> : '—'}</b></span></div>
+    <p className="sd-description">{snapshot.description ?? 'Company description unavailable.'}</p>
   </TerminalPanel>
 }

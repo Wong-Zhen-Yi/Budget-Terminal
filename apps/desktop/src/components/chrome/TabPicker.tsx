@@ -44,8 +44,8 @@ export function TabPicker({
     return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true }) }
   }, [])
 
+  const needle = query.trim().toLowerCase()
   const matches = useMemo(() => {
-    const needle = query.trim().toLowerCase()
     return tabs
       .map((tab, order) => ({ tab, order, score: rank(tab.label, needle) ?? (workspaceFor(tab.id)?.label.toLowerCase().includes(needle) ? 3 : null) }))
       .filter((entry): entry is { tab: PickerTab; order: number; score: number } =>
@@ -55,7 +55,7 @@ export function TabPicker({
         ? (recent.includes(a.tab.id) ? recent.indexOf(a.tab.id) : Infinity) -
           (recent.includes(b.tab.id) ? recent.indexOf(b.tab.id) : Infinity) : 0) || a.order - b.order)
       .map((entry) => entry.tab)
-  }, [tabs, query, recent])
+  }, [tabs, needle, recent])
 
   useEffect(() => {
     input.current?.closest('[role=dialog]')?.querySelector(`[data-result-index="${highlighted}"]`)?.scrollIntoView({ block: 'nearest' })
@@ -93,7 +93,7 @@ export function TabPicker({
         className="flex h-fit max-h-[70vh] w-full max-w-lg flex-col rounded border border-border-strong bg-surface shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-border px-3 py-2 text-2xs text-text-muted">
-          <span>Find a page · {query ? `${tabs.length} available` : 'recent pages first'}</span>
+          <span>Find a page · {needle ? `${matches.length} of ${tabs.length} matching` : 'recent pages first'}</span>
           <button type="button" onClick={onClose} className="px-2 py-1 hover:text-text">Close (Esc)</button>
         </div>
         <input
@@ -140,7 +140,7 @@ export function TabPicker({
                 }`}
               >
                 <span className="truncate">{tab.label}</span>
-                {!query && recent.includes(tab.id) && <span className="text-text-dim">Recent</span>}
+                {!needle && recent.includes(tab.id) && <span className="text-text-dim">Recent</span>}
                 <span className="ml-auto text-text-dim">{workspaceFor(tab.id)?.label ?? 'Preferences'}</span>
                 {!tab.implemented ? (
                   <span className="ml-auto shrink-0 text-text-dim">unavailable</span>

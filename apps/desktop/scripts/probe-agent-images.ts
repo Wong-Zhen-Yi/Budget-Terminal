@@ -128,7 +128,35 @@ try {
   await mkdir(quotaDirectory)
   await Promise.all(Array.from({ length: 1000 }, () => writeFile(join(quotaDirectory, `${randomUUID()}.json`), '{}')))
   await assert.rejects(() => new AgentImageStore(quotaDirectory).save(image, 'generated'), /1000 images/)
+
+  // Claude Code and Codex advertise imageGeneration false; unexpected events must not open a Creating-image wait.
+  let disabledReceive: (packet: AgentPacket) => void = () => {}
+  let disabledThread = ''
+  const disabledTransport: AgentTransport = {
+    async start() {},
+    async request(method) {
+      if (method === 'account/read') return { account: {} }
+      if (method === 'model/list') return { data: [{ model: 'gpt-6-luna', displayName: 'Fixture Luna', defaultReasoningEffort: 'medium', supportedReasoningEfforts: [] }] }
+      if (method === 'modelProvider/capabilities/read') return { imageGeneration: false }
+      if (method === 'thread/start') { disabledThread = randomUUID(); return { thread: { id: disabledThread }, model: 'gpt-6-luna' } }
+      return {}
+    },
+    write() {}, close() {},
+  }
+  const disabled = new AgentsService({ cwd: directory, routes: new Map(), images: store, workspace,
+    clientFactory: callback => { disabledReceive = callback; return disabledTransport } })
+  try {
+    await disabled.command({ type: 'connect' })
+    assert.equal(disabled.snapshot().imageGeneration, false)
+    await disabled.command({ type: 'send', text: 'Unexpected image event' })
+    disabledReceive({ method: 'item/completed', params: { threadId: disabledThread, item: { id: 'unexpected', type: 'imageGeneration', status: 'completed', result: pixel.split(',')[1] }, turn: { status: 'completed' } } })
+    assert(!disabled.snapshot().messages.some(message => message.imageStatus === 'generating'))
+    assert(disabled.snapshot().messages.some(message => /not available for Claude Code, Codex or Ollama/i.test(message.text)))
+    assert.notEqual(disabled.snapshot().activity, 'generating')
+  } finally { disabled.close() }
+
   console.log('PASS: native generation/edit inputs, capability discovery, in-chat artifacts, private bounded storage, saved/reopened images, deletion, no pixels in snapshots, duplicate/failed/quota/invalid outputs, read-only autonomy, manual tool restoration, cancellation and late-event isolation')
+  console.log('PASS: imageGeneration false ignores unexpected generation events without a Creating-image wait')
 
 } finally {
   service.close()

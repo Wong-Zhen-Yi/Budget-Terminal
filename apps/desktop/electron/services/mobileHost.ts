@@ -2,7 +2,7 @@ import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { MOBILE_DIRECT_LOCAL_PORT, type MobileAccessStatus } from '../shared/mobileAccess.js'
+import { MOBILE_DIRECT_LOCAL_PORT, MOBILE_HTTP_PORT, type MobileAccessStatus } from '../shared/mobileAccess.js'
 import { createMobileHttp, type MobileRequest } from './mobileHttp.js'
 import { readMobileTailnet, type MobileTailnet } from './mobileTailscale.js'
 import { liveStatusEvents } from './liveStatusEvents.js'
@@ -19,10 +19,26 @@ let initialization: Promise<void> | undefined
 let changes = Promise.resolve()
 let stopRefresh: (() => void) | undefined
 let checking: Promise<void> | undefined
+let prepareServices: (() => Promise<void>) | undefined
+let activeRequests = 0
+let lastRequestAt = 0
 const localSetting = () => join(app.getPath('userData'), 'mobile-access.json')
 const demo = () => Boolean(process.env.BUDGET_TERMINAL_DEMO_DIR)
 // Development builds serve the phone UI from electron-vite's Vite dev server for hot reload.
 const mobileSource = () => ({ devServer: !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined })
+
+/**
+ * Probes move the local listeners to other ports so they never meet a running install. The
+ * Tailscale setup commands and links always assume the default ports.
+ */
+function localPort(name: string, fallback: number) {
+  const value = Number(process.env[name])
+  return Number.isInteger(value) && value >= 1024 && value <= 65535 ? value : fallback
+}
+
+export function mobileHttpPort() {
+  return localPort('BUDGET_TERMINAL_MOBILE_PORT', MOBILE_HTTP_PORT)
+}
 
 async function refreshTailnet() {
   if (!enabled || stopped) return
@@ -35,13 +51,55 @@ async function refreshTailnet() {
   await checking
 }
 
+/**
+ * The main process calls this before Mobile Access starts. The hook loads the data services and
+ * registers their host wiring; in the background server it runs on the first authorised phone call.
+ */
+export function configureMobileServices(prepare: () => Promise<void>) {
+  prepareServices = prepare
+}
+
+/** True when no phone call is running and none arrived within `quietMs`. */
+export function mobileIdle(quietMs: number, now = Date.now()) {
+  return activeRequests === 0 && now - lastRequestAt >= quietMs
+}
+
+export function mobileAccessEnabled() {
+  return enabled
+}
+
+export function mobileAccessListening() {
+  return enabled && Boolean(server)
+}
+
+/**
+ * Routes load with the services they call, on the first request that passed the Tailscale owner
+ * check. Static phone UI files are served before that without loading any provider code.
+ */
+function lazyRoutes(): MobileRequest {
+  let routes: Promise<MobileRequest> | undefined
+  const load = async () => {
+    await prepareServices?.()
+    const [{ createMobileRoutes }, { mobileTelegram }] = await Promise.all([import('./mobileRoutes.js'), import('./agentsHost.js')])
+    return createMobileRoutes(mobileTelegram)
+  }
+  return async (channel, args) => {
+    activeRequests++
+    try {
+      const run = await (routes ??= load().catch(reason => { routes = undefined; throw reason }))
+      return await run(channel, args)
+    } finally {
+      activeRequests--
+      lastRequestAt = Date.now()
+    }
+  }
+}
+
 async function listen() {
   if (stopped || !enabled) return
   try {
-    const [{ createMobileRoutes }, { mobileTelegram }] = await Promise.all([import('./mobileRoutes.js'), import('./agentsHost.js')])
-    if (stopped || !enabled) return
-    server = await createMobileHttp(join(import.meta.dirname, '../renderer'), createMobileRoutes(mobileTelegram), {
-      getTailnet: () => tailnet, directPort: MOBILE_DIRECT_LOCAL_PORT,
+    server = await createMobileHttp(join(import.meta.dirname, '../renderer'), lazyRoutes(), {
+      getTailnet: () => tailnet, port: mobileHttpPort(), directPort: localPort('BUDGET_TERMINAL_MOBILE_DIRECT_PORT', MOBILE_DIRECT_LOCAL_PORT),
       // A phone refused while idle may be ahead of the slower check; re-check at once so its retry succeeds.
       onRefused: () => { if (isAppIdle()) void refreshTailnet() },
     }, mobileSource())

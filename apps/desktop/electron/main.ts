@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, Menu, powerMonitor, screen, shell } from 'electron'
 import { createMemoryScaleReader, MEMORY_SAMPLE_MS, SERVICE_MEMORY_BUDGET } from './shared/memoryPolicy.js'
+import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -18,10 +19,18 @@ import { configureRendererCacheShutdown } from './services/rendererCacheShutdown
 import { assertDesktopCertificateSecurity } from './shared/certificateSecurity.js'
 import { startDiagnostics, observeDiagnosticWindow } from './services/diagnosticHost.js'
 import { diagnosticLog, faultCode } from './services/diagnosticLog.js'
-import { startMobileAccess, startLocalMobileAccess, stopMobileAccess } from './services/mobileHost.js'
+import {
+  configureMobileServices, mobileAccessEnabled, mobileHttpPort, mobileAccessListening, mobileIdle, startMobileAccess, startLocalMobileAccess, stopMobileAccess,
+} from './services/mobileHost.js'
+import { configureTelegramHost, startTelegram, stopTelegram, telegramHasShutdownWork, telegramIdle, telegramReceiving } from './services/telegramHost.js'
 import { openMobileWindow } from './services/mobileWindow.js'
+import { launchOnStartupStatus, returnToBackgroundService } from './services/launchOnStartup.js'
 import { DEFAULT_MOBILE_VIEWPORT, type MobileViewportId } from './shared/mobileAccess.js'
 import { evaluateIdleMode, noteIdleActivity, startIdleMode, stopIdleMode } from './services/idleMode.js'
+import {
+  BACKGROUND_IDLE_MS, OPEN_DIAGNOSTICS_FLAG, OPEN_MOBILE_FLAG, hasBackgroundWork, isBackgroundLaunch, relaunchArgs, secondInstanceAction,
+  shouldRestartOntoBuild, shouldReturnToBackground, type HandoffRequest, type InstanceRequest,
+} from './shared/backgroundMode.js'
 
 // Windows can retain shader-cache file locks across launches. Keep GPU rendering
 // enabled, but avoid Chromium's optional disk caches before it starts the GPU.
@@ -38,6 +47,11 @@ const dirname = fileURLToPath(new URL('.', import.meta.url))
 const isDev = !app.isPackaged
 const demoDirectory = process.env.BUDGET_TERMINAL_DEMO_DIR
 const mobilePreview = Boolean(demoDirectory) && process.env.BUDGET_TERMINAL_MOBILE_PREVIEW === '1'
+// The sign-in entry starts the headless background services (shared/backgroundMode.ts).
+const backgroundLaunch = isBackgroundLaunch(process.argv) && !demoDirectory && !mobilePreview
+// It never draws, so it starts no GPU process. Hidden PDF export windows render in software.
+if (backgroundLaunch) app.disableHardwareAcceleration()
+if (process.argv.includes(OPEN_DIAGNOSTICS_FLAG)) process.env.BUDGET_TERMINAL_OPEN_DIAGNOSTICS = '1'
 const windowTitle = demoDirectory ? 'Budget Terminal Demo' : 'Budget Terminal'
 if (process.platform === 'darwin') app.setName('Budget Terminal')
 if (demoDirectory) {
@@ -59,9 +73,41 @@ if (process.env.BUDGET_TERMINAL_DATA_DIR) {
   app.setPath('sessionData', profile)
 }
 const localMobileAvailable = !demoDirectory
-let openMobileOnStartup = localMobileAvailable && process.env.BUDGET_TERMINAL_OPEN_MOBILE === '1'
-const ownsInstance = app.requestSingleInstanceLock({ openDiagnostics: process.env.BUDGET_TERMINAL_OPEN_DIAGNOSTICS === '1', openMobile: openMobileOnStartup })
+let openMobileOnStartup = localMobileAvailable && !backgroundLaunch &&
+  (process.env.BUDGET_TERMINAL_OPEN_MOBILE === '1' || process.argv.includes(OPEN_MOBILE_FLAG))
+const instanceRequest: InstanceRequest = {
+  openDiagnostics: process.env.BUDGET_TERMINAL_OPEN_DIAGNOSTICS === '1', openMobile: openMobileOnStartup, background: backgroundLaunch,
+}
+const ownsInstance = app.requestSingleInstanceLock(instanceRequest)
 if (!ownsInstance) app.quit()
+
+// Relaunches name the app folder explicitly: the launcher starts source builds as `electron .`.
+const launchArgv = app.isPackaged ? process.argv : [process.argv[0], app.getAppPath(), ...process.argv.slice(2)]
+let relaunching = false
+const HANDOFF_ACK_MS = 1_000
+/** Drain saves through before-quit, then start again in the other mode on the build now on disk. */
+function relaunchAs(mode: 'desktop' | 'background', request: HandoffRequest = {}) {
+  if (relaunching) return
+  relaunching = true
+  diagnosticLog.write('info', 'app', 'relaunch-requested', { mode })
+  // Prefer the systemd user unit for background returns so Launch on startup keeps crash-restart
+  // coverage in-session. Desktop hand-off still uses Electron relaunch onto the build on disk.
+  if (mode === 'background' && returnToBackgroundService()) {
+    app.quit()
+    return
+  }
+  app.relaunch({ args: relaunchArgs(launchArgv, mode, request) })
+  app.quit()
+}
+
+function returnsToBackground() {
+  let signInEntry = false
+  try { signInEntry = launchOnStartupStatus().enabled } catch { /* treat an unreadable entry as off */ }
+  return shouldReturnToBackground({
+    platform: process.platform, demo: Boolean(demoDirectory), signInEntry,
+    mobileAccess: mobileAccessEnabled(), telegram: telegramReceiving(),
+  })
+}
 
 let disposeIpc: (() => void) | null = null
 let mainWindow: BrowserWindow | null = null
@@ -314,7 +360,18 @@ function launchConnectedMobile(parent: BrowserWindow, viewport: MobileViewportId
 
 if (ownsInstance && !mobilePreview) {
   app.on('second-instance', (_event, _argv, _directory, additionalData) => {
-    const request = additionalData as { openDiagnostics?: boolean; openMobile?: boolean } | undefined
+    const request = additionalData as InstanceRequest | undefined
+    const action = secondInstanceAction(backgroundLaunch, request)
+    if (action === 'ignore') return
+    if (action === 'hand-off') {
+      // Opening Budget Terminal from the background server: the new launch already built the
+      // current version, so restart onto it as the desktop app rather than draw a window here.
+      // Wait for Chromium to acknowledge the new launch first. An idle server quits at once, and
+      // without the acknowledgement the new launch would take the lock and race the relaunch.
+      const handoff = { openMobile: request?.openMobile === true, openDiagnostics: request?.openDiagnostics === true }
+      setTimeout(() => relaunchAs('desktop', handoff), HANDOFF_ACK_MS)
+      return
+    }
     if (request?.openMobile === true && localMobileAvailable) {
       if (mainWindow && mainWindowReady) showConnectedMobile(mainWindow)
       else openMobileOnStartup = true
@@ -365,53 +422,17 @@ if (ownsInstance) app.whenReady().then(async () => {
     app.on('browser-window-focus', () => noteIdleActivity('desktop'))
     powerMonitor.on('resume', evaluateIdleMode)
     powerMonitor.on('unlock-screen', evaluateIdleMode)
-    stage = 'notifications'
-    const notifications = await import('./services/notificationsHost.js')
-    if (!demoDirectory) notifications.configureDesktopNotifications()
-    flushNotifications = notifications.closeNotifications
-    void notifications.notificationCenter.initialize().catch(error => {
-      diagnosticLog.write('warn', 'app', 'startup-stage-failed', { stage: 'notifications', code: faultCode(error) })
-      console.warn('Notifications startup failed:', error)
+    configureMobileServices(() => startServices())
+    configureTelegramHost({
+      prepareServices: () => startServices(),
+      restart: demoDirectory ? undefined : () => relaunchAs(backgroundLaunch ? 'background' : 'desktop'),
     })
-    stage = 'automatic-backup'
-    const backup = await import('./services/automaticBackup.js')
-    backup.configureAutomaticBackup(app.getPath('downloads'))
-    backupPending = backup.automaticBackupPending
-    flushBackup = backup.flushAutomaticBackup
-    // Create a baseline only when absent; keep the last backup if local data has gone missing.
-    await backup.initializeAutomaticBackup().catch((error) => {
-      diagnosticLog.write('warn', 'app', 'startup-stage-failed', { stage: 'automatic-backup', code: faultCode(error) })
-      console.warn('Automatic backup failed:', error)
-    })
-    stage = 'cloud-sync'
-    const sync = await import('./services/cloudSyncHost.js')
-    closeCloudSync = sync.closeCloudSync
-    await sync.startCloudSync()
-    // Resolve paths and take ownership before a service opens its persistent cache.
-    stage = 'services'
-    const { registerIpcHandlers } = await import('./ipc/handlers.js')
-    const { cache } = await import('./services/cache.js')
-    closeYahooWorker = (await import('./services/yahoo/client.js')).closeYahooWorker
-    closeDefeatBetaDecoder = (await import('./services/defeatbeta/decoder.js')).closeDefeatBetaDecoder
-    const readMemoryScale = createMemoryScaleReader(() => process.getSystemMemoryInfo(), process.platform)
-    const updateCacheBudget = () => {
-      const scale = readMemoryScale()
-      cache.configureMemoryLimits(SERVICE_MEMORY_BUDGET.bytes * scale, Math.floor(SERVICE_MEMORY_BUDGET.entries * scale))
+    if (backgroundLaunch) {
+      stage = 'background-server'
+      await startBackgroundServer()
+      return
     }
-    updateCacheBudget()
-    const cacheBudgetTimer = setInterval(updateCacheBudget, MEMORY_SAMPLE_MS)
-    cacheBudgetTimer.unref()
-    closeCache = () => {
-      clearInterval(cacheBudgetTimer)
-      return cache.close()
-    }
-    closeQuantWorker = (await import('./services/quantWorker.js')).closeQuantWorker
-    stage = 'ipc-registration'
-    disposeIpc = registerIpcHandlers((event) => {
-      const frame = event.senderFrame
-      return Boolean(frame && frame === event.sender.mainFrame &&
-        BrowserWindow.fromWebContents(event.sender) && isTrustedRendererUrl(frame.url, rendererUrl))
-    }, launchConnectedMobile, openChartWindow)
+    await startServices(next => { stage = next })
     if (mobilePreview) {
       stage = 'mobile-preview'
       const { createMobileRoutes } = await import('./services/mobileRoutes.js')
@@ -446,31 +467,157 @@ if (ownsInstance) app.whenReady().then(async () => {
     })
   } catch (error) {
     diagnosticLog.write('error', 'app', 'startup-failed', { stage, code: faultCode(error) })
-    dialog.showErrorBox('Budget Terminal could not start', error instanceof Error ? error.message : String(error))
+    // The background server has no window to explain itself in; its failure stays in the application log.
+    if (backgroundLaunch) console.error('Budget Terminal background server could not start:', error)
+    else dialog.showErrorBox('Budget Terminal could not start', error instanceof Error ? error.message : String(error))
     app.quit()
     return
   }
 
   app.on('activate', () => {
-    if (!mainWindow) createWindow()
+    if (!mainWindow && !backgroundLaunch) createWindow()
   })
 })
 
+let services: Promise<void> | undefined
+/**
+ * Data services and their host wiring, shared by the desktop window, the connected mobile window
+ * and the background server. The desktop runs this during startup; the background server runs it
+ * on the first authorised phone call. IPC handlers are registered in both, because registration
+ * also wires live quotes, saved-data events and notification broadcasts to Mobile Access. With no
+ * trusted window, no IPC call is accepted.
+ */
+function startServices(report: (stage: string) => void = () => {}) {
+  return services ??= (async () => {
+    report('notifications')
+    const notifications = await import('./services/notificationsHost.js')
+    if (!demoDirectory) notifications.configureDesktopNotifications()
+    flushNotifications = notifications.closeNotifications
+    void notifications.notificationCenter.initialize().catch(error => {
+      diagnosticLog.write('warn', 'app', 'startup-stage-failed', { stage: 'notifications', code: faultCode(error) })
+      console.warn('Notifications startup failed:', error)
+    })
+    report('automatic-backup')
+    const backup = await import('./services/automaticBackup.js')
+    backup.configureAutomaticBackup(app.getPath('downloads'))
+    backupPending = backup.automaticBackupPending
+    flushBackup = backup.flushAutomaticBackup
+    // Create a baseline only when absent; keep the last backup if local data has gone missing.
+    await backup.initializeAutomaticBackup().catch((error) => {
+      diagnosticLog.write('warn', 'app', 'startup-stage-failed', { stage: 'automatic-backup', code: faultCode(error) })
+      console.warn('Automatic backup failed:', error)
+    })
+    report('cloud-sync')
+    const sync = await import('./services/cloudSyncHost.js')
+    closeCloudSync = sync.closeCloudSync
+    await sync.startCloudSync()
+    // Resolve paths and take ownership before a service opens its persistent cache.
+    report('services')
+    const { registerIpcHandlers } = await import('./ipc/handlers.js')
+    const { cache } = await import('./services/cache.js')
+    closeYahooWorker = (await import('./services/yahoo/client.js')).closeYahooWorker
+    closeDefeatBetaDecoder = (await import('./services/defeatbeta/decoder.js')).closeDefeatBetaDecoder
+    const readMemoryScale = createMemoryScaleReader(() => process.getSystemMemoryInfo(), process.platform)
+    const updateCacheBudget = () => {
+      const scale = readMemoryScale()
+      cache.configureMemoryLimits(SERVICE_MEMORY_BUDGET.bytes * scale, Math.floor(SERVICE_MEMORY_BUDGET.entries * scale))
+    }
+    updateCacheBudget()
+    const cacheBudgetTimer = setInterval(updateCacheBudget, MEMORY_SAMPLE_MS)
+    cacheBudgetTimer.unref()
+    closeCache = () => {
+      clearInterval(cacheBudgetTimer)
+      return cache.close()
+    }
+    closeQuantWorker = (await import('./services/quantWorker.js')).closeQuantWorker
+    report('ipc-registration')
+    disposeIpc = registerIpcHandlers((event) => {
+      const frame = event.senderFrame
+      return Boolean(frame && frame === event.sender.mainFrame &&
+        BrowserWindow.fromWebContents(event.sender) && isTrustedRendererUrl(frame.url, rendererUrl))
+    }, launchConnectedMobile, openChartWindow)
+  })()
+}
+
+/**
+ * The sign-in start: Mobile Access and Telegram polling without opening a window, renderer,
+ * external MCP bridge, desktop agents or update checks. Data services load on demand on the
+ * first authorised phone call or Telegram research request, and the process restarts onto a
+ * rebuilt bundle once both phones and Telegram are quiet, so a later lazy import never meets
+ * deleted chunk files.
+ */
+async function startBackgroundServer() {
+  await Promise.all([startMobileAccess(), startTelegram()])
+  const mobileOn = mobileAccessEnabled()
+  const telegramOn = telegramReceiving()
+  if (!hasBackgroundWork({ mobileAccess: mobileOn, telegram: telegramOn })) {
+    diagnosticLog.write('info', 'app', 'background-idle')
+    console.log('Mobile Access and Telegram receiving are off, so the Budget Terminal background server has nothing to run. Turn on Mobile Access in Settings → Labs or Telegram receiving in Agents → Telegram.')
+    app.quit()
+    return
+  }
+  const mobileReady = mobileAccessListening()
+  if (mobileOn && !mobileReady) {
+    diagnosticLog.write('error', 'app', 'startup-failed', { stage: 'background-listen' })
+    console.error(`Budget Terminal background server could not listen on 127.0.0.1:${mobileHttpPort()}. Another program may be using the port.`)
+    if (!telegramOn) {
+      app.quit()
+      return
+    }
+  }
+  const active = [
+    ...(mobileReady ? [`Mobile Access on 127.0.0.1:${mobileHttpPort()}`] : []),
+    ...(telegramOn ? ['Telegram'] : []),
+  ]
+  console.log(`Budget Terminal background server is running (${active.join(' and ')}). Open Budget Terminal to show the desktop.`)
+  const bundle = fileURLToPath(import.meta.url)
+  const builtAt = () => { try { return statSync(bundle).mtimeMs } catch { return null } }
+  const startedBuild = builtAt()
+  if (startedBuild === null) return
+  const watch = setInterval(() => {
+    if (shouldRestartOntoBuild({
+      startedBuild,
+      currentBuild: builtAt(),
+      now: Date.now(),
+      phoneIdle: mobileIdle(BACKGROUND_IDLE_MS),
+      telegramIdle: telegramIdle(BACKGROUND_IDLE_MS),
+    })) {
+      clearInterval(watch)
+      relaunchAs('background')
+    }
+  }, 15_000)
+  watch.unref()
+}
+
 app.on('window-all-closed', () => {
+  // The background server never owns a window; hidden PDF export windows closing must not stop it.
+  // A quit (SIGTERM from btd restart, signing out, a relaunch) can arrive here after the renderer
+  // cache flush interrupts its window close. Finish that quit; never turn it into a background start.
+  if (relaunching || quitRequested) {
+    app.quit()
+    return
+  }
+  if (backgroundLaunch) return
+  if (!mobilePreview && returnsToBackground()) {
+    relaunchAs('background')
+    return
+  }
   if (mobilePreview || process.platform !== 'darwin') app.quit()
 })
 
+let quitRequested = false
 let finishingQuit = false
 let drainedQuit = false
 app.on('before-quit', (event) => {
+  quitRequested = true
   diagnosticLog.write('info', 'app', 'shutdown-requested')
-  if (drainedQuit || (!stopMcp && !flushAgents && !flushNotifications && !closeCache && !backupPending?.())) return
+  if (drainedQuit || (!stopMcp && !flushAgents && !flushNotifications && !closeCache && !backupPending?.() && !mobileAccessListening() && !telegramHasShutdownWork())) return
   event.preventDefault()
   if (finishingQuit) return
   finishingQuit = true
   void (async () => {
     try {
-      await Promise.all([stopMcp?.(), flushAgents?.(), stopMobileAccess()])
+      await Promise.all([stopMcp?.(), flushAgents ? flushAgents() : stopTelegram(), stopMobileAccess()])
       await flushNotifications?.()
       await closeCloudSync?.()
       await flushBackup?.()

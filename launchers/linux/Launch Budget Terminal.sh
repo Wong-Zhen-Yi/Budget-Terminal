@@ -1,5 +1,30 @@
 #!/bin/sh
 # The shared build adds low-resource idle mode (Settings, Labs): desktop rendering and polling pause after inactivity while Mobile Access keeps serving the same link.
+# The shared build starts the headless phone server from a Linux systemd user unit at sign-in so Mobile Access links stay available without opening the desktop.
+# The shared build shows the local Ollama model on the Agents page without opening Controls.
+# The shared build finishes local Ollama as a third Agents runtime beside Claude Code and Codex.
+# The shared build keeps Stop off scheduled trackers, accepts GIF attachments, and shows why Agents settings or chat delete are unavailable.
+# The shared build makes Agents errors, run times, focus and thinking labels easier to read.
+# The shared build requires a discrete GPU before the local Ollama agent can run.
+# The shared build adds Ollama as a local agent next to Claude Code and Codex.
+# The shared build routes Agents sign-in fixes to Check again, ignores disabled image-generation events, and keeps old generated images viewable.
+# The shared build clarifies Agents CLI/MCP copy, rejects unknown btd options, and aligns Haiku/Luna guidance.
+# The shared build replaces missing N/A with dashes, clears research-page freshness chrome, and keeps Polymarket off in-page Refresh.
+# The shared build replaces missing N/A placeholders with dashes, drops inline freshness footers on research pages, and cleans Polymarket button types.
+# The shared build drops Polymarket page Refresh buttons, points empty states at the title-bar reload, and clears Forex panel freshness footers.
+# The shared build keeps memory prices and the up/down cache private to your user, rejects hidden characters in news links, refuses links that cannot be opened, avoids Windows device names in save dialogs, stops other pages from framing the window, and keeps ticker, Telegram, and API-key fields from browser autofill.
+# The shared build keeps settings, cards and articles private to your user, saves exports under a file name only, and blocks external links that hide characters.
+# The shared build writes portfolio files for this user only, checks the mobile window token in constant time, and blocks external links that hide whitespace.
+# The shared build keeps saved holdings, personal finance and settings private to your user account.
+# The shared build adds a Copy reply button to Agent chats.
+# The shared build shows dashes instead of zeros in the Technical Indicators summary before a scan has run.
+# The shared build now shows the live filtered match count in the TabPicker header.
+# The shared build now traps keyboard focus inside Modal dialogs and restores trigger focus on close.
+# The shared build uses the Budget Terminal name for shortcuts and the update source.
+# The README describes background Mobile Access and Telegram.
+# The shared build now starts Telegram polling in --background sign-in mode without opening the desktop window, lazy-loading data services and the in-process research dispatcher on demand.
+# The shared build adds the background phone server that Launch on startup runs at sign-in.
+# Convex cleanup retires nine archived tables and the GitHub OAuth component. Cloud sign-in uses Google.
 # The shared build routes live stock quote eligibility and the merged Finnhub/Hyperliquid live stream through one quote router.
 # The shared build unifies service operations behind the declarative operation catalog, main-process dispatcher, and AST-based MCP schema generator.
 # The shared build caps CLI argument nesting below the MCP SDK limit and reads CLI stdin arguments as UTF-8.

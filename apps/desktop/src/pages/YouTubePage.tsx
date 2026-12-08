@@ -292,9 +292,8 @@ export function YouTubePage({ onStatusChange }: { onStatusChange: (panels: Panel
 
       </div>
       <div className="youtube-status-line">
-        <span className="youtube-count">{visible.length === sorted.length ? sorted.length + ' videos' : visible.length + ' of ' + sorted.length + ' videos'} · {payload?.tickersTotal ?? tickers.length} tickers</span>
+        <span className="youtube-count" title={payload?.fetchedAt ? `Updated ${new Date(updatedAt).toLocaleString()}` : undefined}>{visible.length === sorted.length ? sorted.length + ' videos' : visible.length + ' of ' + sorted.length + ' videos'} · {payload?.tickersTotal ?? tickers.length} tickers</span>
         {status.text && <span className={'youtube-status youtube-status--' + status.tone} role="status" title={status.text}><i aria-hidden="true" /><span>{status.text}</span></span>}
-        {payload?.fetchedAt ? <span className="youtube-updated" title={new Date(updatedAt).toLocaleString()}>Updated {new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span> : null}
       </div>
 
       <div className="youtube-body">
@@ -319,7 +318,7 @@ export function YouTubePage({ onStatusChange }: { onStatusChange: (panels: Panel
                   <td className="youtube-col-ticker"><span className="youtube-ticker" title={item.ticker}>{item.ticker}</span></td>
                   <td className="youtube-col-video"><span className="youtube-video-cell"><VideoThumbnail video={item} /><span className="youtube-video-title" title={item.title}>{item.title}</span></span></td>
                   <td className="youtube-col-channel"><span title={item.channel}>{item.channel || 'Unavailable'}</span></td>
-                  <td className="youtube-col-views">{item.viewCountText || 'N/A'}</td>
+                  <td className="youtube-col-views">{item.viewCountText || '—'}</td>
                   <td className="youtube-col-published"><span title={item.publishedText}>{publishedAge(item)}</span></td>
                   <td className="youtube-col-length">{item.durationText || '—'}</td>
                 </tr>

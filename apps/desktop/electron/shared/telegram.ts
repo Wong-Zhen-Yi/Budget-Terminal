@@ -44,7 +44,9 @@ export interface MobileTelegram {
 }
 
 // Only locally authored, credential-free messages may escape Telegram's transport.
-export class TelegramError extends Error {}
+export class TelegramError extends Error {
+  constructor(message: string, readonly statusCode?: number) { super(message) }
+}
 
 export interface TelegramHistoryState {
   history: AgentConversationSummary[]

@@ -99,17 +99,17 @@ export function TechnicalScreenPage({
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search ticker or company"
             aria-label="Search technical results" className="h-7 w-48 border border-border-strong bg-surface-raised px-2 text-2xs text-text outline-none focus:border-accent" />
         </MobileDisclosure>
-        <span className="ml-auto min-w-0 flex-1 truncate text-right text-2xs text-text-muted" role="status">
-          {scan.isPending ? 'Fetching daily history…' : failure ? 'Scan failed. See Settings for details.' : payload ? `Updated ${dateTime(payload.completedAt)}` : expired ? 'Saved scan expired — run again' : 'Run a scan to find matches'}
+        <span className="ml-auto min-w-0 flex-1 truncate text-right text-2xs text-text-muted" role="status" title={payload ? `Completed ${dateTime(payload.completedAt)}` : undefined}>
+          {scan.isPending ? 'Fetching daily history…' : failure ? 'Scan failed. See Settings for details.' : expired && !payload ? 'Saved scan expired — run again' : ''}
         </span>
       </section>
 
       <section className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border border-border bg-surface px-3 py-2 text-2xs">
-        <span><strong className="text-text">{matches}</strong> matches</span>
-        <span><strong className="text-text">{payload?.scannedCount ?? 0}</strong> scanned</span>
-        <span><strong className="text-text">{Object.keys(payload?.errors ?? {}).length}</strong> failed</span>
-        <span><strong className="text-text">{Object.keys(payload?.excluded ?? {}).length}</strong> recent listings excluded</span>
-        <span><strong className="text-text">{payload?.universeCount ?? 0}</strong> in shortlist</span>
+        <span><strong className="text-text">{payload ? matches : '—'}</strong> matches</span>
+        <span><strong className="text-text">{payload ? payload.scannedCount : '—'}</strong> scanned</span>
+        <span><strong className="text-text">{payload ? Object.keys(payload.errors ?? {}).length : '—'}</strong> failed</span>
+        <span><strong className="text-text">{payload ? Object.keys(payload.excluded ?? {}).length : '—'}</strong> recent listings excluded</span>
+        <span><strong className="text-text">{payload ? payload.universeCount : '—'}</strong> in shortlist</span>
         <span className="text-text-muted">{pointerText('Double-click', 'Double-tap')} a stock to inspect it.</span>
       </section>
 

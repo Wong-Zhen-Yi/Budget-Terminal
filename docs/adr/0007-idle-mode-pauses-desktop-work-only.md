@@ -1,4 +1,4 @@
-# 0006 Idle mode pauses desktop work, never phone service, writes or active work
+# 0007 Idle mode pauses desktop work, never phone service, writes or active work
 
 - Status: Accepted (2026-12-04)
 - Where: [docs/idle-mode.md](../idle-mode.md); enforced by `probe:idle-mode` and `probe:idle-mode-ui`

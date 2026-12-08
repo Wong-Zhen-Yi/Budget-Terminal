@@ -2,7 +2,7 @@
   <img src="docs/assets/budget-terminal-banner.png" alt="Budget Terminal logo: a terminal prompt followed by three rising candlesticks" width="100%">
 </p>
 
-<h1 align="center">Budget Terminal 2.0</h1>
+<h1 align="center">Budget Terminal</h1>
 
 <p align="center">
   <strong>A desktop workspace for market research, portfolio tracking, and personal finance.</strong><br>
@@ -22,7 +22,7 @@
   <a href="#mobile-ui-showcase">Mobile UI</a> ·
   <a href="#explore-the-workspaces">Workspaces</a> ·
   <a href="#documentation">Documentation</a> ·
-  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal-2.0/issues">Report an issue</a>
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues">Report an issue</a>
 </p>
 
 ---
@@ -50,7 +50,7 @@ research pages.
 | **Saved pages at launch** | Use cached content while every page refreshes. Settings controls separate page, market-data and image budgets, retention and cache diagnostics. |
 | **🔗 Extend your workspace** | Connect local research tools through MCP while keeping the workspace in the desktop app. |
 | **Work with Agents** | Use the agent workspace on your own signed-in Claude Code or Codex CLI for research and local alerts, with autonomous mode off by default. |
-| **Use your phone** | Open a connected phone viewport on Windows, or enable private phone and tablet access through Tailscale. Telegram provides mobile links and agent quick prompts when configured. |
+| **Use your phone** | Open a connected phone viewport on Windows, or enable private phone and tablet access through Tailscale. Telegram provides mobile links and agent quick prompts when configured. Mobile Access and Telegram can also run without the desktop window at sign-in. |
 
 ## Screenshots
 
@@ -150,8 +150,8 @@ for setup and device-specific behavior.
 ### 1. Get the source
 
 ```bash
-git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal-2.0.git
-cd Budget-Terminal-2.0
+git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
+cd Budget-Terminal
 ```
 
 ### 2. Install and check the setup
@@ -180,7 +180,7 @@ the app. From the checkout, `npm.cmd run setup` runs the Windows checks without 
 
 To open the app from an exe, run `npm run setup:windows` once from the checkout. It compiles
 `Budget Terminal.exe` into the checkout root from [scripts/windows-app.cs](scripts/windows-app.cs)
-and adds **Budget Terminal 2.0** shortcuts to the Start Menu and desktop. The exe contains no app
+and adds **Budget Terminal** shortcuts to the Start Menu and desktop. The exe contains no app
 code. Each launch runs the shared launcher, which shows the startup stages, builds the current
 checkout and opens the app, then closes its terminal. Updating the repository therefore updates
 what the exe opens. The exe must stay in the checkout, and it is not a standalone installer. Re-run
@@ -214,7 +214,7 @@ npm run setup:linux
 
 On any Linux desktop, double-click [Launch Budget Terminal.sh](launchers/linux/Launch%20Budget%20Terminal.sh)
 (choose **Run** or **Execute** if the file manager asks; in Ubuntu's Files, right-click it and
-choose **Run as a Program**), double-click **Budget Terminal 2.0** on the desktop or open it from
+choose **Run as a Program**), double-click **Budget Terminal** on the desktop or open it from
 the app menu after `npm run setup:linux`, or run `sh scripts/launch-posix.sh` from the checkout.
 `npm run setup:linux` (and every regular launch) also installs a `btd` command in `~/.local/bin`.
 It has the same commands and options as on Windows, including `btd restart` and `btd mobile`.
@@ -565,6 +565,6 @@ banner and bottom status strip remain hidden. See [Diagnostic logging](docs/diag
 ---
 
 <p align="center">
-  <strong>Budget Terminal 2.0</strong><br>
+  <strong>Budget Terminal</strong><br>
   Markets, research, and personal finance in one desktop workspace.
 </p>

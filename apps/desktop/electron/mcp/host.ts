@@ -18,6 +18,7 @@ const statusChanged = () => liveStatusEvents.changed('mcpStatus')
 
 let status: McpStatus = { available: false, error: 'MCP is starting.' }
 let dispatcher: McpDispatcher | undefined
+let internalDispatcherOnly = false
 export function getMcpStatus(): McpStatus { return { ...status, diagnostics: dispatcher?.diagnostics() } }
 export async function configureMcp(value: unknown): Promise<McpStatus> {
   if (!dispatcher || !status.available) throw new Error('Local MCP is unavailable.')
@@ -72,47 +73,73 @@ export async function testMcpConnection(): Promise<McpStatus> {
   return getMcpStatus()
 }
 export async function invokeMcpTool(name: string, args: unknown, signal?: AbortSignal): Promise<unknown> {
-  if (!dispatcher || !status.available) throw new Error('Local MCP is unavailable.')
+  if (!dispatcher || (!status.available && !internalDispatcherOnly)) throw new Error('Local MCP is unavailable.')
   return dispatcher.invoke(name, args, 'agent', signal)
 }
 // One capture queue across embedded agents and external MCP clients.
 export const captureTerminalScreenshot = createScreenshotService(() => BrowserWindow.getAllWindows().find(window => !window.isDestroyed() && !isYouTubePipWindow(window)))
 
+async function createMcpDispatcher() {
+  const descriptorPath = runtimePath()
+  assertPrivateBrowserStorage(dirname(dirname(descriptorPath)), app.getAppPath())
+  const policyPath = join(dirname(descriptorPath), 'access.json')
+  let policy
+  let policyError
+  try { policy = mcpPolicySchema.parse(JSON.parse(await readFile(policyPath, 'utf8'))) }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') policyError = 'MCP permissions could not be loaded. Read-only defaults are active; save permissions locally to recover.'
+  }
+  const instance = new McpDispatcher({
+    journalPath: join(dirname(descriptorPath), 'write-journal.json'),
+    routes: createServiceRoutes(captureTerminalScreenshot), policy, policyError,
+    persistPolicy: async value => {
+      // The bridge creates this directory with owner-only permissions before IPC can save here.
+      const temporary = `${policyPath}.${process.pid}.tmp`
+      await writeFile(temporary, JSON.stringify(value), { mode: 0o600 })
+      await rename(temporary, policyPath)
+    },
+    approve: async (tool, request, signal) => {
+      const detail = JSON.stringify(request, null, 2)
+      // Never ask users to approve a silently truncated financial edit.
+      if (detail.length > 12_000) return false
+      const window = BrowserWindow.getAllWindows().find(window => !window.isDestroyed() && !isYouTubePipWindow(window))
+      if (!window || signal.aborted) return false
+      const result = await dialog.showMessageBox(window, {
+        type: 'warning', title: 'Approve Budget Terminal MCP edit',
+        message: `Allow ${tool} to edit saved records?`,
+        detail: `Only approve changes you requested. This edits local records, not broker orders.\n\n${detail}\n\nThis approval expires after 60 seconds.`,
+        buttons: ['Deny', 'Approve edit'], defaultId: 0, cancelId: 0, noLink: true, signal,
+      })
+      return !signal.aborted && result.response === 1
+    },
+  })
+  return { descriptorPath, instance }
+}
+
+/**
+ * In-process MCP dispatcher for headless Telegram research in `--background` mode. Loads the same
+ * local `access.json` permissions and read-only policy without opening the external MCP bridge or
+ * writing `.mcp/runtime.json`.
+ */
+export async function startAgentMcpDispatcher() {
+  if (dispatcher) return
+  const { instance } = await createMcpDispatcher()
+  dispatcher = instance
+  internalDispatcherOnly = true
+}
+
+export function stopAgentMcpDispatcher() {
+  if (!internalDispatcherOnly) return
+  dispatcher?.close()
+  dispatcher = undefined
+  internalDispatcherOnly = false
+}
+
 export async function startMcpHost(): Promise<() => Promise<void>> {
   try {
-    const descriptorPath = runtimePath()
-    assertPrivateBrowserStorage(dirname(dirname(descriptorPath)), app.getAppPath())
-    const policyPath = join(dirname(descriptorPath), 'access.json')
-    let policy
-    let policyError
-    try { policy = mcpPolicySchema.parse(JSON.parse(await readFile(policyPath, 'utf8'))) }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') policyError = 'MCP permissions could not be loaded. Read-only defaults are active; save permissions locally to recover.'
-    }
-    dispatcher = new McpDispatcher({
-      journalPath: join(dirname(descriptorPath), 'write-journal.json'),
-      routes: createServiceRoutes(captureTerminalScreenshot), policy, policyError,
-      persistPolicy: async value => {
-        // The bridge creates this directory with owner-only permissions before IPC can save here.
-        const temporary = `${policyPath}.${process.pid}.tmp`
-        await writeFile(temporary, JSON.stringify(value), { mode: 0o600 })
-        await rename(temporary, policyPath)
-      },
-      approve: async (tool, request, signal) => {
-        const detail = JSON.stringify(request, null, 2)
-        // Never ask users to approve a silently truncated financial edit.
-        if (detail.length > 12_000) return false
-        const window = BrowserWindow.getAllWindows().find(window => !window.isDestroyed() && !isYouTubePipWindow(window))
-        if (!window || signal.aborted) return false
-        const result = await dialog.showMessageBox(window, {
-          type: 'warning', title: 'Approve Budget Terminal MCP edit',
-          message: `Allow ${tool} to edit saved records?`,
-          detail: `Only approve changes you requested. This edits local records, not broker orders.\n\n${detail}\n\nThis approval expires after 60 seconds.`,
-          buttons: ['Deny', 'Approve edit'], defaultId: 0, cancelId: 0, noLink: true, signal,
-        })
-        return !signal.aborted && result.response === 1
-      },
-    })
+    const { descriptorPath, instance } = await createMcpDispatcher()
+    dispatcher = instance
+    internalDispatcherOnly = false
     setBrowserPrivacy(dispatcher.diagnostics().policy.browserRequireApproval ?? false)
     // Shared service handlers publish mutations once to the desktop renderer.
     const bridge = await startBridge({ dispatcher, descriptorPath, onChanged: () => {}, onStatusChanged: statusChanged })
@@ -123,6 +150,7 @@ export async function startMcpHost(): Promise<() => Promise<void>> {
   } catch {
     dispatcher?.close()
     dispatcher = undefined
+    internalDispatcherOnly = false
     status = { available: false, error: 'Local MCP could not start. Check local data-folder permissions and restart Budget Terminal.' }
     statusChanged()
     console.warn(status.error)

@@ -83,8 +83,7 @@ try {
         window.checkCardTitles()
         check(!document.querySelector('pre'), 'Raw API data should not occupy the market workspace')
         check(document.querySelector('.poly-market-metrics').textContent.includes('$10K'), 'Market statistics missing')
-        const refreshBefore = window.calls.length; button('↻ Refresh').click(); await settle()
-        check(window.calls.length >= refreshBefore + 7, 'Refresh all must force every workspace dataset')
+        check(![...document.querySelectorAll('button')].some(entry => /Refresh/i.test(entry.textContent.trim().replace(/^[^\p{L}\p{N}]+/u, ''))), 'Polymarket must not ship an in-page Refresh button')
         document.querySelector('.poly-outcomes .poly-no').click(); await settle()
         check(window.calls.some(r => r.endpoint === 'clob:/book' && r.params.token_id === '222'), 'Outcome selection did not request the corresponding book')
         button('1D').click(); await settle()
@@ -103,8 +102,7 @@ try {
         check(document.body.innerText.includes('Fixture trader'), 'Preloaded leaderboard missing')
         button('Next cursor page').click(); await settle()
         check(window.calls.some(r => r.params?.cursor === 'next-test'), 'Cursor pagination missing')
-        button('Refresh').click(); await settle()
-        check(window.calls.at(-1).force, 'Manual refresh should bypass provider cache')
+        check(button('Load dataset'), 'Explorer must reload datasets with Load dataset instead of Refresh')
         choose('Dataset', 'data:/v2/user-stats'); await settle()
         check(document.querySelector('[aria-label="user"]'), 'Public wallet field missing')
         window.fail = true
@@ -129,7 +127,7 @@ try {
         await settle(); check(document.querySelector('.poly-chart-tooltip'), 'Chart hover inspection missing')
         svg.dispatchEvent(new PointerEvent('pointerout', { bubbles: true })); await settle()
         check(document.querySelector('.poly-page').scrollHeight <= document.querySelector('.poly-page').clientHeight + 1, 'Workspace should fit one viewport')
-        return 'PASS: startup-ready market cards, outcome and range selection, chart hover, depth, typed trades/holders/rules, advanced explorer, pagination, forced refresh and failure diagnostics'
+        return 'PASS: startup-ready market cards, outcome and range selection, chart hover, depth, typed trades/holders/rules, advanced explorer, pagination, Load dataset and failure diagnostics'
       }
     ` },
     bundle: true, jsx: 'automatic', write: false, format: 'iife', outfile: join(directory, 'renderer.js'),

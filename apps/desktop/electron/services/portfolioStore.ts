@@ -1,5 +1,5 @@
 import { checkRecordRevision } from './mcpContext.js'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { watch, type FSWatcher } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -309,7 +309,9 @@ async function readDocument(): Promise<StoredDocument> {
   let document: StoredDocument
   let needsPersist = false
   try {
-    const raw = await readFile(storePath(), 'utf8')
+    const path = storePath()
+    const raw = await readFile(path, 'utf8')
+    await keepOwnerOnly(path)
     const parsed = documentSchema.safeParse(JSON.parse(raw))
     if (!parsed.success) {
       return withDefaultPortfolio(emptyDocument())
@@ -404,6 +406,23 @@ function normalize(document: StoredDocument): StoredDocument {
   return document
 }
 
+const OWNER_ONLY = 0o600
+
+/** A copied book keeps its file mode, so the folder lock is not enough on its own. */
+async function keepOwnerOnly(path: string): Promise<void> {
+  if (process.platform === 'win32') return
+  try {
+    await chmod(path, OWNER_ONLY)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code !== 'ENOENT' && code !== 'EPERM' && code !== 'EROFS' && code !== 'ENOTSUP') throw error
+  }
+}
+
+async function writeOwnerOnly(path: string, contents: string): Promise<void> {
+  await writeFile(path, contents, { encoding: 'utf8', mode: OWNER_ONLY })
+}
+
 let lastWrittenDocument: string | undefined
 async function persist(document: StoredDocument): Promise<void> {
   const target = storePath()
@@ -412,7 +431,7 @@ async function persist(document: StoredDocument): Promise<void> {
   // reader never sees a half-written document.
   const temporary = `${target}.${process.pid}.tmp`
   const contents = JSON.stringify(document, null, 2)
-  await writeFile(temporary, contents, 'utf8')
+  await writeOwnerOnly(temporary, contents)
   await rename(temporary, target)
   lastWrittenDocument = contents
 }
@@ -507,7 +526,9 @@ function portfolioPayload(document: StoredDocument): PortfolioPayload {
 /** Compare the renderer's current stored fields against the actual AppData file. */
 export async function verifyStoredData(request: StoredDataVerification): Promise<boolean> {
   await writeChain
-  const raw = await readFile(storePath(), 'utf8')
+  const path = storePath()
+  const raw = await readFile(path, 'utf8')
+  await keepOwnerOnly(path)
   const document = importDocumentSchema.parse(JSON.parse(raw))
   if (request.kind === 'personalFinance') {
     return isDeepStrictEqual(
@@ -907,7 +928,7 @@ async function writeRollback(reason: string): Promise<string> {
   }
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   const backup = `${target}.${reason}.${stamp}.bak`
-  await writeFile(backup, current, 'utf8')
+  await writeOwnerOnly(backup, current)
   return backup
 }
 

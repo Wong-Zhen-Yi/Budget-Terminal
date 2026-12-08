@@ -16,8 +16,9 @@ several of them are in [docs/adr](docs/adr/README.md).
 - **Probe**: a standalone `tsx` check at `apps/desktop/scripts/probe-<area>.ts`. `--offline` avoids live providers.
 - **UI probe**: a `*-ui` probe that renders real components in a hidden Electron window from fixtures. Needs `npm run build` first.
 - **Demo profile**: a temporary copy of `fixtures/demo-user-data.json` used by `btd -Demo`, `npm run render` and screenshots. Never real data.
+- **Background server**: the app started with `--background` by the sign-in entry. Runs Mobile Access and/or Telegram polling with no window; data services load on the first phone call or Telegram research request. Opening Budget Terminal hands off to the desktop, and closing the window returns to it (ADR 0006).
 - **Phone preview**: the mobile UI in a phone-sized desktop window (`btd -MobilePreview`, `npm run render -- <page> --mobile`).
 - **Launcher note**: the one-line `rem The shared build ...` / `# The shared build ...` comment added to both double-click launchers for every change (`npm run launcher-note`).
-- **Idle mode**: low-resource idle mode ([docs/idle-mode.md](docs/idle-mode.md)). After the timeout without desktop input the *desktop UI* is idle (polling, maintenance refreshes, quote pushes and animations pause); with no phone use either the *app* is idle (cloud sync and Tailscale checks slow down). Phones never wake the desktop UI (ADR 0006).
+- **Idle mode**: low-resource idle mode ([docs/idle-mode.md](docs/idle-mode.md)). After the timeout without desktop input the *desktop UI* is idle (polling, maintenance refreshes, quote pushes and animations pause); with no phone use either the *app* is idle (cloud sync and Tailscale checks slow down). Phones never wake the desktop UI (ADR 0007).
 - **Obscure**: privacy mode that masks values on selected pages (`VALUE_MASKED_TABS`).
 - **MCP**: the local Model Context Protocol server (`out/mcp/server.mjs`) exposing app data to Claude and other clients. Every service channel is either allowlisted in `mcp/operations.ts` or listed as desktop-only.

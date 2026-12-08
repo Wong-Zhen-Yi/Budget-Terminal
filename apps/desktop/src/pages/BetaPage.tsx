@@ -37,7 +37,7 @@ export function BetaPage({ onStatusChange }: {
         {excluded && <Button onClick={() => setExcluded('')}>Clear exclusions</Button>}
       </MobileDisclosure>
 
-      <span role="status" className="ml-auto text-2xs text-text-muted">{query.isFetching ? 'Loading Beta history...' : query.data?.meta.freshness === 'failed' ? 'Beta history unavailable. Try Refresh.' : `${rows.length} stocks shown`}</span>
+      <span role="status" className="ml-auto text-2xs text-text-muted">{query.isFetching ? 'Loading Beta history…' : query.data?.meta.freshness === 'failed' ? 'Beta history unavailable. Use the title-bar reload.' : `${rows.length} stocks shown`}</span>
     </div>
     <div className="flex min-h-0 flex-1 flex-col border border-border bg-surface">
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border p-2">

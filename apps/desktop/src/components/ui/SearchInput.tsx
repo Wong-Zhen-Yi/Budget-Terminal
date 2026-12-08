@@ -43,6 +43,8 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
         value={draft}
         placeholder={placeholder}
         aria-label={ariaLabel}
+        autoComplete="off"
+        spellCheck={false}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {

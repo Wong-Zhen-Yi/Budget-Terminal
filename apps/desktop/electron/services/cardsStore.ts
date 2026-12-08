@@ -1,6 +1,7 @@
 import { checkRecordRevision } from './mcpContext.js'
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename } from 'node:fs/promises'
+import { keepOwnerOnly, writeOwnerOnly } from './ownerOnlyFile.js'
 import { dirname, join } from 'node:path'
 
 import type { CardsMutation, CardsPayload } from '../shared/contract.js'
@@ -29,7 +30,7 @@ async function persistCards(payload: CardsPayload, targetPath: string): Promise<
     dirname(targetPath),
     `.${targetPath.split(/[\\/]/).at(-1)}.${process.pid}.${Date.now()}.tmp`,
   )
-  await writeFile(tempPath, JSON.stringify(storedDocument(payload), null, 2), 'utf8')
+  await writeOwnerOnly(tempPath, JSON.stringify(storedDocument(payload), null, 2))
   await rename(tempPath, targetPath)
 }
 
@@ -41,7 +42,9 @@ export async function readCards(
   targetPath = cardsPath(),
 ): Promise<CardsPayload> {
   try {
-    return normalizeCardsPayload(JSON.parse(await readFile(targetPath, 'utf8')), targetPath)
+    const raw = await readFile(targetPath, 'utf8')
+    await keepOwnerOnly(targetPath)
+    return normalizeCardsPayload(JSON.parse(raw), targetPath)
   } catch (error) {
     // A damaged document has nothing to recover and falls back to the starter cards; a
     // file that is merely unreadable this time (EBUSY, EPERM — an antivirus scan or a

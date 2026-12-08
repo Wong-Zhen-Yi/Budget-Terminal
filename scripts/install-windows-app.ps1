@@ -20,11 +20,16 @@ try {
 }
 Write-Host "Installed app: $exe"
 
-# Name matches the Linux entry. The app itself owns Start Menu\Programs\Budget Terminal.lnk for notifications.
+# Names match the Linux entry. The app rewrites the Start Menu one with its notification identity.
+# Remove the shortcuts installed under the previous name.
+foreach ($folder in 'Programs', 'Desktop') {
+  $old = Join-Path ([Environment]::GetFolderPath($folder)) 'Budget Terminal 2.0.lnk'
+  if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
+}
 $shell = New-Object -ComObject WScript.Shell
 $destinations = @(
-  (Join-Path ([Environment]::GetFolderPath('Programs')) 'Budget Terminal 2.0.lnk'),
-  (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Budget Terminal 2.0.lnk')
+  (Join-Path ([Environment]::GetFolderPath('Programs')) 'Budget Terminal.lnk'),
+  (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Budget Terminal.lnk')
 )
 foreach ($destination in $destinations) {
   $shortcut = $shell.CreateShortcut($destination)
@@ -37,4 +42,4 @@ foreach ($destination in $destinations) {
 }
 # Like setup:linux, also install the btd terminal command.
 & (Join-Path $PSScriptRoot 'install-bt.ps1')
-Write-Host 'Double-click Budget Terminal.exe, Budget Terminal 2.0 on the desktop or in the Start Menu. Each launch builds the current checkout first.'
+Write-Host 'Double-click Budget Terminal.exe, Budget Terminal on the desktop or in the Start Menu. Each launch builds the current checkout first.'

@@ -7,7 +7,7 @@ const { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } = require('
 const { homedir } = require('node:os')
 const path = require('node:path')
 
-const source = 'https://github.com/Wong-Zhen-Yi/Budget-Terminal-2.0.git'
+const source = 'https://github.com/Wong-Zhen-Yi/Budget-Terminal.git'
 const branch = 'refs/heads/main'
 const commitPattern = /^[a-f0-9]{40}$/
 const reopenMessage = 'Close Budget Terminal if it is open, then reopen it with the launcher to build and run the update.'

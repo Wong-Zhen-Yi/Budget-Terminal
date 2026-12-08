@@ -115,7 +115,7 @@ export class CodexClient {
       this.close()
       this.disconnected(message)
     }
-    child.on('error', error => ended((error as NodeJS.ErrnoException).code === 'ENOENT' ? 'Codex was not found. Install the Codex CLI, run `codex login`, then select Connect.' : 'Codex could not start. Check the installation, then select Connect.'))
+    child.on('error', error => ended((error as NodeJS.ErrnoException).code === 'ENOENT' ? 'Codex was not found. Install the Codex CLI, run `codex login`, then select Check again.' : 'Codex could not start. Check the installation, then select Connect.'))
     child.on('exit', (code, signal) => ended(`Codex exited (code ${code ?? 'unknown'}, signal ${signal ?? 'none'}). Use Continue research to recover.`))
     child.stdin.on('error', () => ended('The Codex connection was interrupted. Use Continue research to recover.'))
     await this.request('initialize', { clientInfo: { name: 'budget_terminal', title: 'Budget Terminal', version: '0.1.0' }, capabilities: { experimentalApi: true } })
@@ -168,14 +168,14 @@ export class CodexAgent implements AgentTransport {
     if (this.closed) throw new Error('Codex is not connected.')
     if (method === 'account/read') {
       const command = this.account.command()
-      if (!command) throw new CodexAuthError('Codex was not found. Install the Codex CLI, run `codex login`, then select Connect.')
+      if (!command) throw new CodexAuthError('Codex was not found. Install the Codex CLI, run `codex login`, then select Check again.')
       if (!this.client) {
         const client = new CodexClient(command, this.cwd, this.receive, error => { if (this.client === client) { this.client = null; this.disconnected(error) } })
         this.client = client
         try { await client.start() } catch (error) { this.client = null; client.close(); throw error }
       }
       const result = await this.client.request('account/read', {})
-      if (!result.account) throw new CodexAuthError('Codex is not signed in. Run `codex login` in a terminal, then select Connect.')
+      if (!result.account) throw new CodexAuthError('Codex is not signed in. Run `codex login` in a terminal, then select Check again.')
       return { account: { provider: 'codex' } }
     }
     const client = this.client

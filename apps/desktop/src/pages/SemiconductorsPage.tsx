@@ -99,7 +99,7 @@ export function SemiconductorsPage({ onStatusChange, onNavigate }: {
     { key: 'growth', header: 'Revenue YoY', cell: row => signed(row.profile?.revenueGrowth === null || row.profile?.revenueGrowth === undefined ? null : row.profile.revenueGrowth * 100), sortValue: row => row.profile?.revenueGrowth ?? null, numeric: true },
     { key: 'margin', header: 'Gross margin', cell: row => plainPercent(row.profile?.grossMargin === null || row.profile?.grossMargin === undefined ? null : row.profile.grossMargin * 100, 1), sortValue: row => row.profile?.grossMargin ?? null, numeric: true },
     { key: 'earnings', header: 'Earnings · est.', cell: row => dateText(row.profile?.earningsDate), sortValue: row => row.profile?.earningsDate ?? null },
-    { key: 'status', header: 'Data status', cell: row => <span title={(['market', 'profile', 'news'] as const).map(lane => `${lane}: ${semiconductorLaneStatus(row, lane, now)}`).join(' · ')}>{states(row).every(state => state === 'loaded') ? 'Ready' : states(row).every(state => state === 'unavailable') ? busy ? 'Loading' : 'Unavailable' : states(row).includes('stale') ? 'Cached / stale' : 'Partial'}</span> },
+    { key: 'status', header: 'Data status', cell: row => <span title={(['market', 'profile', 'news'] as const).map(lane => `${lane}: ${semiconductorLaneStatus(row, lane, now)}`).join(' · ')}>{states(row).every(state => state === 'loaded') ? 'Complete' : states(row).every(state => state === 'unavailable') ? busy ? 'Loading' : 'Unavailable' : states(row).includes('stale') ? 'Cached' : 'Partial'}</span> },
   ]
   const companyPanel = (
     <Panel title={`${group === 'all' ? 'Company universe' : groupName(group) + ' · companies'} · ${filtered.length}/${rows.length}`} actions={<Button variant="toggle" active={detailed} onClick={() => setDetailed(!detailed)}>Detailed columns</Button>}>
@@ -141,7 +141,6 @@ export function SemiconductorsPage({ onStatusChange, onNavigate }: {
           <p className="my-2 text-text-muted">{selected.profile?.description || (busy ? 'Loading company profile…' : 'Company description unavailable.')}</p>
           <div className="flex flex-wrap gap-3">{selected.company.sourceUrls.map((url, index) => <SourceLink key={url} url={url} label={index === 0 ? 'Annual report' : index === 1 ? 'SEC filings' : `Company source ${index - 1}`} />)}</div>
           <div className="mt-2 text-text-dim">Reviewed {selected.company.reviewedAt} · financial metrics apply to the whole company.</div>
-          {(['market', 'profile', 'news'] as const).map(lane => <div key={lane} className="mt-1 text-text-dim">{lane}: {busy && selected.progress[lane] === 'unavailable' ? 'loading' : semiconductorLaneStatus(selected, lane, now)} · fetched {selected.fetchedAt[lane] ? new Date(selected.fetchedAt[lane]!).toLocaleString() : '--'}</div>)}
         </div> : <PanelMessage>Company unavailable</PanelMessage>}
       </Panel>
   )
@@ -168,7 +167,7 @@ export function SemiconductorsPage({ onStatusChange, onNavigate }: {
   )
   const feedPanel = (
     <Panel title="News & upcoming earnings" className={view === 'news' ? 'semi-detail-panel' : ''} warning={errors.some(error => error.operation === 'semiconductors-news') ? 'Some company news feeds are unavailable or cached.' : undefined}>
-      <div className="semi-feed-tabs" aria-label="News and earnings views"><button aria-pressed={feed === 'news'} onClick={() => setFeed('news')}>Latest news</button><button aria-pressed={feed === 'earnings'} onClick={() => setFeed('earnings')}>Upcoming earnings</button></div>
+      <div className="semi-feed-tabs" aria-label="News and earnings views"><button type="button" aria-pressed={feed === 'news'} onClick={() => setFeed('news')}>Latest news</button><button type="button" aria-pressed={feed === 'earnings'} onClick={() => setFeed('earnings')}>Upcoming earnings</button></div>
       {feed === 'earnings' ? <>
         <DataTable columns={[
           { key: 'date', header: 'Date · New York', cell: row => dateText(row.profile?.earningsDate) },
@@ -192,11 +191,11 @@ export function SemiconductorsPage({ onStatusChange, onNavigate }: {
         <div title={`${overview.unchanged} unchanged · ${overview.quoteCount}/${overview.count} daily quotes`}><strong className="num">{overview.quoteCount ? <><span className="text-up">{overview.advancing} ↑</span> / <span className="text-down">{overview.declining} ↓</span></> : '--'}</strong><span>Daily breadth</span></div>
         <div title={`${overview.quoteCount}/${overview.count} observations · equal weight`}><strong className="num">{signed(overview.daily)}</strong><span>Equal-weight daily return</span></div>
       </div>
-      <div className="semi-load-status"><span role="status">{busy ? 'Loading company data…' : query.error || freshness === 'failed' ? 'Company data unavailable. See Settings for details.' : `${freshness} · ${rows.filter(row => row.market).length}/${rows.length} market snapshots`}</span></div>
+      <div className="semi-load-status"><span role="status">{busy ? 'Loading company data…' : query.error || freshness === 'failed' ? 'Company data unavailable. See Settings for details.' : `${rows.filter(row => row.market).length}/${rows.length} market snapshots`}</span></div>
     </div>
     <nav className="semi-nav" aria-label="Semiconductor views">{([
       ['supply', 'Supply chain'], ['companies', 'Companies'], ['compare', 'Compare'], ['news', 'News & earnings'],
-    ] as const).map(([id, label]) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}</nav>
+    ] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}</nav>
     {view === 'supply' ? <>
       <SupplyChainExplorer rows={rows} group={group} onSelect={selectGroup} loading={busy} />
       <div className="semi-screen-grid" data-semiconductor-universe>{companyPanel}<Panel title="Subsector performance"><SubsectorPerformance rows={rows} group={group} onSelect={selectGroup} /></Panel></div>

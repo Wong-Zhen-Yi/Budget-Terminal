@@ -1,13 +1,12 @@
-import { app, safeStorage } from 'electron'
-import { readFile, writeFile, rename, rm } from 'node:fs/promises'
-import { TelegramService, telegramConfigSchema } from './telegram.js'
+import { app } from 'electron'
+import type { TelegramResearchCommand } from './telegram.js'
 import type { MobileTelegram, MobileTelegramCommand } from '../shared/telegram.js'
 import { resetTelegramConversation, telegramResearchCommand, telegramHistoryAction, telegramHistorySnapshot, telegramModelChoices } from './telegramResearch.js'
 import { notificationCenter } from './notificationsHost.js'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServiceRoutes } from '../mcp/routes.js'
-import { captureTerminalScreenshot, getMcpStatus, invokeMcpTool } from '../mcp/host.js'
+import { captureTerminalScreenshot, getMcpStatus, invokeMcpTool, startAgentMcpDispatcher, stopAgentMcpDispatcher } from '../mcp/host.js'
 import { agentRuntimeLabel, type AgentsCommand, type CliAgentsState } from '../shared/agents.js'
 import type { Envelope } from '../shared/contract.js'
 import type { ScreenshotPayload } from '../shared/screenshot.js'
@@ -17,6 +16,7 @@ import type { AgentPacket } from './agentTransport.js'
 import { CliAgentClient } from './cliAgentClient.js'
 import { CodexAccount, CodexAgent } from './codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient } from './claudeCodeClient.js'
+import { OllamaAccount, OllamaClient } from './ollamaClient.js'
 import { AgentWorkspace } from './agentWorkspace.js'
 import { AgentImageStore } from './agentImageStore.js'
 import type { AgentTracker } from '../shared/agentWorkspace.js'
@@ -25,15 +25,13 @@ import { publishSavedDataChanged } from './savedDataEvents.js'
 import { withAutomaticBackup } from './automaticBackup.js'
 import { browserControl } from './browser.js'
 import { agentsChanged } from './liveStatusEvents.js'
-import { telegramMobileLink } from './mobileHost.js'
+import { registerTelegramWorkerFlush, resetTelegramHostState, startTelegram, stopTelegram, telegramAgent } from './telegramHost.js'
 
 let service: AgentsService | null = null
 let startup: Promise<unknown> | null = null
 let workspace: AgentWorkspace | null = null
 const images = new AgentImageStore()
 let lifecycle = 0
-let telegram: TelegramService | null = null
-let telegramStartup: Promise<void> | null = null
 let telegramChanging = false
 let remote: AgentsService | null = null
 let remoteWorkspace: AgentWorkspace | null = null
@@ -41,24 +39,27 @@ let viewedTelegramChat: string | null = null
 const label = () => agentRuntimeLabel(service?.snapshot().model)
 
 /**
- * Agents run on the user's own CLIs. Budget Terminal only checks whether each is installed and
- * signed in; it never reads, stores or forwards their credentials and never signs in for the user.
+ * Agents run on the user's own CLIs and, when it is serving a model, local Ollama.
+ * Budget Terminal only checks whether each CLI is installed and signed in, and whether Ollama
+ * answers on this computer. It never reads, stores or forwards credentials and never signs in for the user.
  */
 const codexAccount = new CodexAccount()
 const claudeAccount = new ClaudeCodeAccount()
+const ollamaAccount = new OllamaAccount()
 let cliState: CliAgentsState = {}
 async function refreshCli(refresh = false) {
-  const [codex, claudeCode] = await Promise.all([codexAccount.status(refresh), claudeAccount.status(refresh)])
-  cliState = { codex, claudeCode }
+  const [codex, claudeCode, ollama] = await Promise.all([codexAccount.status(refresh), claudeAccount.status(refresh), ollamaAccount.status(refresh)])
+  cliState = { codex, claudeCode, ollama }
   return cliState
 }
-/** Every Agents worker (chat, trackers, Telegram) uses whichever CLIs are signed in. */
+/** Every Agents worker (chat, trackers, Telegram) uses whichever runtime is ready. */
 function transport(receive: (packet: AgentPacket) => void, disconnected: (error: string) => void) {
   const cwd = join(app.getPath('userData'), 'agents')
   mkdirSync(cwd, { recursive: true })
   return new CliAgentClient({
     codex: (forward, lost) => new CodexAgent(codexAccount, cwd, forward, lost),
     'claude-code': (forward, lost) => new ClaudeCodeClient(claudeAccount, join(cwd, 'claude-code'), forward, lost),
+    ollama: (forward, lost) => new OllamaClient(ollamaAccount, forward, lost),
   }, receive, disconnected)
 }
 
@@ -73,55 +74,45 @@ function telegramWorker() {
   }
   return remote
 }
-function telegramAgent() {
-  if (!telegram) {
-    const path = join(app.getPath('userData'), 'telegram-settings.bin')
-    telegram = new TelegramService({
-      load: async () => {
-        let bytes: Buffer
-        try { bytes = await readFile(path) } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error }
-        if (!safeStorage.isEncryptionAvailable()) throw new Error('OS encryption unavailable.')
-        return JSON.parse(safeStorage.decryptString(bytes))
-      },
-      save: async config => {
-        if (!config) { await rm(path, { force: true }); return }
-        if (!safeStorage.isEncryptionAvailable() || (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) throw new Error('OS credential encryption is unavailable. Enable the system keyring before connecting Telegram.')
-        const bytes = safeStorage.encryptString(JSON.stringify(telegramConfigSchema.parse(config)))
-        await writeFile(path + '.tmp', bytes, { mode: 0o600 })
-        await rename(path + '.tmp', path)
-      },
-      reset: () => resetTelegramConversation(telegramWorker()),
-      command: (command, argument) => telegramResearchCommand(telegramWorker(), command, argument),
-      models: () => telegramModelChoices(telegramWorker()),
-      mobileLink: telegramMobileLink,
-      restart: process.env.BUDGET_TERMINAL_DEMO_DIR ? undefined : () => {
-        app.relaunch()
-        // The desktop window can delay closing to flush its cache, including on macOS.
-        app.once('window-all-closed', () => app.quit())
-        app.quit()
-      },
-      screenshot: async (page, signal) => await invokeMcpTool('budget_terminal_screenshot', { request: { page } }, signal) as Envelope<ScreenshotPayload>,
-      reply: async (text, signal) => {
-        const worker = telegramWorker()
-        const cancel = () => worker.close()
-        signal.addEventListener('abort', cancel, { once: true })
-        try {
-          if (signal.aborted) throw new Error('Telegram stopped.')
-          if (!worker.snapshot().connected) await worker.command({ type: 'connect' })
-          if (signal.aborted) throw new Error('Telegram stopped.')
-          await worker.command({ type: 'send', text })
-          while (worker.snapshot().busy && !signal.aborted) await new Promise(resolve => setTimeout(resolve, 100))
-          if (signal.aborted || worker.snapshot().error) throw new Error('Telegram research failed.')
-          return [...worker.snapshot().messages].reverse().find(message => message.role === 'assistant')?.text || 'No text answer was produced. Check the desktop app.'
-        } finally { signal.removeEventListener('abort', cancel) }
-      },
-    })
-  }
-  return telegram
+export function resetTelegramWorker() {
+  return resetTelegramConversation(telegramWorker())
 }
-function startTelegram() {
-  return telegramStartup ??= Promise.all([
-    telegramAgent().initialize(),
+export function runTelegramResearchCommand(command: TelegramResearchCommand, argument: string) {
+  return telegramResearchCommand(telegramWorker(), command, argument)
+}
+export function listTelegramModels() {
+  return telegramModelChoices(telegramWorker())
+}
+export async function captureTelegramScreenshot(page: string, signal: AbortSignal) {
+  await startAgentMcpDispatcher()
+  return await invokeMcpTool('budget_terminal_screenshot', { request: { page } }, signal) as Envelope<ScreenshotPayload>
+}
+export async function replyToTelegramResearch(text: string, signal: AbortSignal) {
+  await startAgentMcpDispatcher()
+  const worker = telegramWorker()
+  const cancel = () => worker.close()
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    if (signal.aborted) throw new Error('Telegram stopped.')
+    if (!worker.snapshot().connected) await worker.command({ type: 'connect' })
+    if (signal.aborted) throw new Error('Telegram stopped.')
+    await worker.command({ type: 'send', text })
+    while (worker.snapshot().busy && !signal.aborted) await new Promise(resolve => setTimeout(resolve, 100))
+    if (signal.aborted || worker.snapshot().error) throw new Error('Telegram research failed.')
+    return [...worker.snapshot().messages].reverse().find(message => message.role === 'assistant')?.text || 'No text answer was produced. Check the desktop app.'
+  } finally { signal.removeEventListener('abort', cancel) }
+}
+async function flushTelegramWorker() {
+  remote?.close()
+  await remoteWorkspace?.close()
+  stopAgentMcpDispatcher()
+}
+registerTelegramWorkerFlush(flushTelegramWorker)
+
+let telegramHistoryStartup: Promise<void> | null = null
+function startTelegramWithHistory() {
+  return telegramHistoryStartup ??= Promise.all([
+    startTelegram(),
     telegramWorkspace().initialize().catch(() => { /* Keep corrupt history untouched and report it in the history panel. */ }),
   ]).then(() => {})
 }
@@ -185,7 +176,7 @@ function agent() {
 // Start once per app session, independently of which page is visible. Status reads
 // wait for this attempt so startup readiness includes connection success or failure.
 export async function startAgents() {
-  void startTelegram()
+  void startTelegramWithHistory()
   if (!startup) {
     const session = agent()
     const generation = lifecycle
@@ -197,7 +188,7 @@ export async function startAgents() {
   return startup
 }
 export async function agentsStatus() {
-  await startTelegram()
+  await startTelegramWithHistory()
   try { await startup } catch { /* The snapshot retains startup/storage failures. */ }
   const state = snapshot()
   const error = state.error || state.storageError || state.telegram.error || state.telegramHistory.error
@@ -207,7 +198,7 @@ export async function agentsCommand(command: AgentsCommand) {
   try { return await executeAgentsCommand(command) } finally { agentsChanged() }
 }
 async function executeAgentsCommand(command: AgentsCommand) {
-  await startTelegram()
+  await startTelegramWithHistory()
   if (command?.type === 'telegramViewChat' || command?.type === 'telegramDeleteChat') {
     try {
       const selected = await telegramHistoryAction(telegramWorkspace(), command, !!remote?.snapshot().busy)
@@ -238,7 +229,7 @@ async function executeAgentsCommand(command: AgentsCommand) {
       if (!state.connected && !state.busy) await agent().command({ type: 'connect' }).catch(() => {})
       const current = snapshot()
       return current.error ? failed(current, current.error, `${label()} agent`) : ok(current, `${label()} agent`)
-    } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'The CLI check failed.', `${label()} agent`) }
+    } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'Could not re-check Claude Code, Codex or Ollama. Sign in or start Ollama, then try Check again.', `${label()} agent`) }
   }
   // Connect re-reads each CLI's sign-in, so a sign-in made while the app runs is picked up.
   if (command?.type === 'connect' && !agent().snapshot().connected && !agent().snapshot().busy) await refreshCli(true).catch(() => {})
@@ -252,17 +243,16 @@ export async function agentsImage(id: string) {
 }
 export async function flushAgents() {
   lifecycle++
-  await telegram?.close()
-  remote?.close()
-  await remoteWorkspace?.close()
+  await stopTelegram()
   service?.close()
   await workspace?.close()
 }
 export function closeAgents() {
   lifecycle++
-  void telegram?.close()
+  resetTelegramHostState()
   remote?.close(); remote = null
-  void remoteWorkspace?.close(); remoteWorkspace = null; viewedTelegramChat = null; telegramStartup = null
+  void remoteWorkspace?.close(); remoteWorkspace = null; viewedTelegramChat = null; telegramHistoryStartup = null
+  stopAgentMcpDispatcher()
   service?.close(); service = null; startup = null
   const closing = workspace; workspace = null
   void closing?.close().catch(error => console.warn('Agents could not save on close:', error))

@@ -128,7 +128,9 @@ function Get-BudgetNode {
 function Stop-BudgetTerminal([string]$RetryCommand = 'btd restart') {
   $electronPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\node_modules\electron\dist\electron.exe'))
   $running = @(Get-CimInstance Win32_Process -Filter "Name = 'electron.exe'" | Where-Object {
-    $_.ExecutablePath -and $_.ExecutablePath -ieq $electronPath -and $_.CommandLine -notmatch '\s--type='
+    $_.ExecutablePath -and $_.ExecutablePath -ieq $electronPath -and $_.CommandLine -notmatch '\s--type=' -and
+    # The background phone server has no window; it hands off by itself when the new desktop starts.
+    $_.CommandLine -notmatch '\s--background(\s|"|$)'
   })
   foreach ($candidate in $running) {
     $process = Get-Process -Id $candidate.ProcessId -ErrorAction SilentlyContinue

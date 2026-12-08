@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="title desc">
-  <title id="title">Budget Terminal 2.0</title>
+  <title id="title">Budget Terminal</title>
   <desc id="desc">A dark navy banner with an abstract market chart and the tagline Your markets. Your research. Your workspace.</desc>
   <defs>
     <linearGradient id="background" x2="1" y2="1">
@@ -19,7 +19,7 @@
   <g font-family="Segoe UI, Arial, sans-serif">
     <rect x="64" y="57" width="44" height="44" rx="10" fill="#38bdf8" fill-opacity=".12" stroke="#38bdf8" stroke-opacity=".45"/>
     <path d="m76 85 8-8 6 4 9-13" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="123" y="85" fill="#7dd3fc" font-size="15" font-weight="600" letter-spacing="3">BUDGET TERMINAL / 2.0</text>
+    <text x="123" y="85" fill="#7dd3fc" font-size="15" font-weight="600" letter-spacing="3">BUDGET TERMINAL</text>
     <text x="64" y="167" fill="#f8fafc" font-size="52" font-weight="700">Your markets.</text>
     <text x="64" y="228" fill="#f8fafc" font-size="52" font-weight="700">Your research.</text>
     <text x="64" y="289" fill="#7dd3fc" font-size="52" font-weight="700">Your workspace.</text>

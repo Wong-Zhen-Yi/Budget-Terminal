@@ -15,8 +15,7 @@ const { once } = require('node:events')
 // Auth lifecycle passed live two-device acceptance; the shared launcher rebuilds current source.
 // Auth workspace ownership, async credential storage and session controls rebuild on every launch.
 // Auth restores saved sign-in before opening and remembers the device's Don't show again preference.
-// Google and GitHub sign-in rebuild here for every launcher; provider credentials deploy separately.
-// GitHub sign-in requires the exact v2 callback registered in its OAuth App; see docs/convex-sync.md.
+// Google sign-in rebuilds here for every launcher. Provider credentials are configured in Convex.
 // Convex Auth v2 runs in the main process; launch always builds current desktop and MCP sources.
 // Windows terminal command: btd restart saves, rebuilds and reopens the app.
 // Telegram: natural screenshot requests use MCP and send photos without captions or follow-up text.
@@ -363,20 +362,28 @@ Options
   --help, -Help Show this command reference.`
 
 // Accept btd spellings (-Demo, -MobilePreview, restart, mobile) the same way on every platform.
+// Unknown commands and options fail here so Linux matches Windows ValidateSet/param binding.
 function parseCommandLine(argv) {
   const aliases = { mobilepreview: 'mobile-preview', runtimeonly: 'runtime-only', h: 'help', '?': 'help' }
   const commands = new Set(['start', 'restart', 'mobile', 'update'])
+  const knownFlags = new Set(['--dev', '--logs', '--demo', '--mobile-preview', '--setup', '--runtime-only', '--attached', '--help', '--detach', '--mobile'])
   let command = 'start'
   const flags = new Set()
+  const unknown = []
   for (const [index, arg] of argv.entries()) {
     const bare = !arg.startsWith('-')
     const name = arg.replace(/^-{1,2}/, '').toLowerCase()
     // Windows passes --mobile to request the connected window after its own shutdown step.
     if (index === 0 && (bare || name === 'update') && commands.has(name)) command = name
-    else flags.add(`--${aliases[name] || name}`)
+    else if (index === 0 && bare) unknown.push(arg)
+    else {
+      const flag = `--${aliases[name] || name}`
+      if (knownFlags.has(flag)) flags.add(flag)
+      else unknown.push(arg)
+    }
   }
   if (command === 'mobile') flags.add('--mobile')
-  return { command, flags }
+  return { command, flags, unknown }
 }
 
 function sleepSync(milliseconds) {
@@ -399,6 +406,8 @@ function stopRunningDesktop({ retryCommand = 'btd restart', platform = process.p
   if (listing.status !== 0) throw new Error(`Could not list running processes. Close Budget Terminal, then retry ${retryCommand}.`)
   const running = listing.stdout.split('\n').map(line => line.trim().match(/^(\d+)\s+(.*)$/)).filter(Boolean)
     .filter(([, , args]) => (args === electron || args.startsWith(`${electron} `)) && !/\s--type=/.test(args))
+    // The background phone server hands off by itself when the new desktop starts, onto the build made here.
+    .filter(([, , args]) => !/\s--background(\s|$)/.test(args))
     .map(([, pid]) => Number(pid))
     // Leave demo and phone-preview sessions alone, as Windows does.
     .filter(pid => !/BUDGET_TERMINAL_(DEMO_DIR|MOBILE_PREVIEW)=/.test(processEnvironment(pid, platform)))
@@ -415,13 +424,14 @@ function stopRunningDesktop({ retryCommand = 'btd restart', platform = process.p
 }
 
 function runCommandLine(argv) {
-  const { command, flags } = parseCommandLine(argv)
+  const { command, flags, unknown } = parseCommandLine(argv)
   const has = flag => flags.has(flag)
   if (has('--help')) {
     console.log(commandHelp)
     return 0
   }
   const fail = message => { console.error(message); return 1 }
+  if (unknown.length) return fail(`Unknown btd option: ${unknown[0]}. Run btd --help for commands.`)
   const launchOptions = ['--dev', '--logs', '--demo', '--mobile-preview', '--setup', '--runtime-only', '--attached']
   if (command === 'update') {
     if (flags.size) return fail('Update cannot be combined with launch options.')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { acquireDataSession } from '../electron/services/dataSession.js'
@@ -33,6 +33,11 @@ try {
   await writeFile(join(legacyDirectory, 'portfolio.json'), JSON.stringify(legacy))
   await writeFile(target, JSON.stringify(empty))
   release = acquireDataSession(legacyApp)
+  if (process.platform !== 'win32') {
+    assert.equal((await stat(dataDirectory)).mode & 0o777, 0o700, 'saved records must be readable only by this user')
+    assert.equal((await stat(target)).mode & 0o777, 0o600, 'recovered portfolio.json must be owner-only')
+    assert.equal((await stat(`${target}.before-legacy-recovery`)).mode & 0o777, 0o600, 'the pre-recovery copy must be owner-only')
+  }
   let recovered = JSON.parse(await readFile(target, 'utf8'))
   assert.deepEqual(recovered.portfolios.portfolio_1.tickers, ['TEST'])
   assert.deepEqual(recovered.personalFinance, empty.personalFinance)

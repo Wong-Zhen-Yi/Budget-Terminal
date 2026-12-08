@@ -1,0 +1,542 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import type { CliStatus } from '../shared/agents.js'
+import type { AgentPacket, AgentResult, AgentTransport } from './agentTransport.js'
+import { hasDiscreteGpu, listDisplayGpus, type GpuCheck } from './discreteGpu.js'
+
+/**
+ * Agents on a local Ollama server. Chat and tool calls go only to a loopback HTTP endpoint.
+ * Nothing is bundled, no API key is read or sent, and Ollama's shell and files are not used.
+ * The picker offers one suitable model that is already pulled: tool-capable, preferring about 7B–14B.
+ */
+
+export const OLLAMA_RUNTIME = 'ollama'
+const STATUS_TTL = 30_000
+const LIST_LIMIT = 80
+const RESULT_TEXT = 80_000
+/** Families that follow tool calls well enough to prefer when several models fit. Longer prefixes first. */
+const TOOL_FAMILIES = ['qwen3', 'qwen2.5', 'qwen2', 'llama3.3', 'llama3.2', 'llama3.1', 'gemma3', 'mistral', 'granite', 'phi4', 'phi3', 'gpt-oss', 'command-r']
+const ollamaInstructions = 'You are running as a local Ollama model on this computer. No account is billed. Call the provided functions for Budget Terminal data. You have no web search, web fetch, shell or file tools. Do not claim that you searched the web. If a question needs a public web page, say that Claude Code or Codex can search the web and this local model cannot. Do not invent tool results.'
+
+export interface OllamaCandidate {
+  name: string
+  family: string
+  parameterSize: string
+  capabilities: string[]
+  contextLength: number | null
+}
+interface DynamicTool { name: string; description?: string; inputSchema: unknown }
+interface ChatMessage { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; images?: string[]; tool_name?: string; tool_calls?: { type: 'function'; function: { name: string; arguments: unknown } }[] }
+interface Session { id: string; model: string; effort: string; vision: boolean; context: number; tools: DynamicTool[]; messages: ChatMessage[] }
+interface Turn { id: string; session: Session; steer: string[]; stopped: boolean; messageId: string }
+interface ToolCall { name: string; arguments: unknown; raw: string }
+
+type Fetch = typeof globalThis.fetch
+interface AccountOptions {
+  locate?: () => string | null
+  endpoint?: () => URL
+  fetch?: Fetch
+  /** Display adapters. Tests pass a fixed list so readiness does not depend on this computer. */
+  gpus?: () => Promise<GpuCheck>
+}
+
+/** Loopback only. A remote OLLAMA_HOST is ignored so prompts and tool results stay on this computer. */
+export function ollamaEndpoint(environment: NodeJS.ProcessEnv = process.env): URL {
+  const fallback = new URL('http://127.0.0.1:11434/')
+  const raw = environment.OLLAMA_HOST?.trim()
+  if (!raw) return fallback
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `http://${raw}`)
+    const host = url.hostname.replace(/^\[|\]$/g, '')
+    const loopback = host === '127.0.0.1' || host === 'localhost' || host === '::1'
+    if (!loopback || url.protocol !== 'http:') return fallback
+    url.pathname = '/'
+    url.search = ''
+    url.hash = ''
+    url.username = ''
+    url.password = ''
+    return url
+  } catch {
+    return fallback
+  }
+}
+
+/** Resolve the user's Ollama binary. The server can still be used when only the loopback API is up. */
+export function findOllama({ platform = process.platform, environment = process.env, exists = existsSync }: { platform?: NodeJS.Platform; environment?: NodeJS.ProcessEnv; exists?: (file: string) => boolean } = {}): string | null {
+  const windows = platform === 'win32'
+  const paths = windows ? path.win32 : path.posix
+  const value = (name: string) => Object.entries(environment).find(([key]) => windows ? key.toUpperCase() === name.toUpperCase() : key === name)?.[1]
+  const binary = windows ? 'ollama.exe' : 'ollama'
+  const candidates: (string | undefined)[] = [value('BUDGET_TERMINAL_OLLAMA_PATH')]
+  for (const directory of (value('PATH') || '').split(windows ? ';' : ':').filter(Boolean)) candidates.push(paths.join(directory.replace(/^"|"$/g, ''), binary))
+  const home = windows ? value('USERPROFILE') : value('HOME')
+  const local = windows ? value('LOCALAPPDATA') : undefined
+  if (local) candidates.push(paths.join(local, 'Programs', 'Ollama', binary))
+  if (home) candidates.push(paths.join(home, '.local', 'bin', binary))
+  if (!windows) candidates.push('/opt/homebrew/bin/ollama', '/usr/local/bin/ollama', '/usr/bin/ollama')
+  return candidates.find((candidate): candidate is string => !!candidate && exists(candidate)) ?? null
+}
+
+function billions(size: string): number | null {
+  const match = /([\d.]+)\s*([mbt])/i.exec(size)
+  if (!match) return null
+  const value = Number(match[1])
+  if (!Number.isFinite(value)) return null
+  const unit = match[2].toLowerCase()
+  return unit === 'm' ? value / 1000 : unit === 't' ? value * 1000 : value
+}
+
+/** 7B–14B first (small enough to run here, large enough to call tools), then nearby sizes. */
+function sizeBand(size: number): number {
+  if (size >= 7 && size <= 14) return 0
+  if (size > 14 && size <= 34) return 1
+  if (size >= 3 && size < 7) return 2
+  if (size > 34) return 3
+  return 4
+}
+
+function familyRank(model: OllamaCandidate): number {
+  const fields = [model.family, model.name.split(':')[0]].map(value => value.toLowerCase())
+  const index = TOOL_FAMILIES.findIndex(family => fields.some(field => field === family || field.startsWith(`${family}`)))
+  return index === -1 ? TOOL_FAMILIES.length : index
+}
+
+/** One installed model: it can call tools, and it is the smallest reasonable fit on this computer. */
+export function suitableOllamaModel(models: readonly OllamaCandidate[]): OllamaCandidate | null {
+  const usable = models.filter(model => model.capabilities.includes('tools') && !/embed/i.test(`${model.name} ${model.family}`))
+  if (!usable.length) return null
+  return [...usable].sort((a, b) => {
+    const sizeA = billions(a.parameterSize) ?? 999
+    const sizeB = billions(b.parameterSize) ?? 999
+    const rank = (model: OllamaCandidate, size: number) => sizeBand(size) + ((model.contextLength ?? 16384) < 8192 ? 1 : 0)
+    return rank(a, sizeA) - rank(b, sizeB) || sizeA - sizeB || familyRank(a) - familyRank(b) || a.name.length - b.name.length || a.name.localeCompare(b.name)
+  })[0]
+}
+
+export function ollamaDisplayName(model: OllamaCandidate): string {
+  const raw = model.family || model.name.split(':')[0] || model.name
+  const titled = raw.replace(/[-_]+/g, ' ').replace(/\b[a-z]/g, letter => letter.toUpperCase())
+  const size = model.parameterSize.trim().replace(/\s+/g, '')
+  return size ? `${titled} ${size}` : titled
+}
+
+export function ollamaContextTokens(model: OllamaCandidate): number {
+  const reported = model.contextLength
+  if (!reported || reported < 2048) return 16384
+  return Math.min(reported, 32768)
+}
+
+function contextLength(info: unknown): number | null {
+  if (!info || typeof info !== 'object') return null
+  for (const [key, value] of Object.entries(info)) {
+    if (/context_length$/i.test(key) && typeof value === 'number' && Number.isFinite(value)) return value
+  }
+  return null
+}
+
+function objectArguments(args: unknown): Record<string, unknown> {
+  const result: Record<string, unknown> = args && typeof args === 'object' && !Array.isArray(args) ? { ...args as Record<string, unknown> } : {}
+  for (const key of ['request', 'response']) {
+    const value = result[key]
+    if (typeof value !== 'string' || !value.trim().startsWith('{')) continue
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) result[key] = parsed
+    } catch { /* Leave it for validation to reject. */ }
+  }
+  return result
+}
+
+function parameters(schema: unknown): Record<string, unknown> {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return { type: 'object', properties: {} }
+  const { $schema: _dropped, ...rest } = schema as Record<string, unknown>
+  return rest
+}
+
+function imageData(url: string): string | null {
+  const match = /^data:image\/(?:png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(url)
+  return match ? match[1] : null
+}
+
+function clip(text: string) {
+  return text.length <= RESULT_TEXT ? text : `${text.slice(0, RESULT_TEXT)}\n[Result truncated at ${RESULT_TEXT} characters. Narrow the request with response fields, summaries or pagination before drawing conclusions.]`
+}
+
+function connectionFailure(error: unknown): boolean {
+  if (error instanceof TypeError) return true
+  const text = error instanceof Error ? error.message : String(error)
+  return /ECONNREFUSED|ECONNRESET|fetch failed|network/i.test(text)
+}
+
+const notFound = 'Ollama was not found. Install Ollama, start it, and run `ollama pull qwen3:8b`, then select Check again.'
+const notRunning = 'Ollama is installed but not running. Start Ollama, then select Check again.'
+const noModel = 'Ollama is running but has no tool-capable model. Run `ollama pull qwen3:8b`, then select Check again.'
+const needsGpu = 'Ollama needs a discrete GPU. Integrated graphics and virtual displays cannot run the local agent.'
+const gpuUnreadable = 'Ollama needs a discrete GPU. The graphics adapters on this computer could not be read, so the local agent stays off.'
+
+/** Whether the local server is up, and which pulled model is suitable. No account and no API key. */
+export class OllamaAccount {
+  private cached: { at: number; status: CliStatus } | null = null
+  private pending: Promise<CliStatus> | null = null
+  private listed: OllamaCandidate[] = []
+  private readonly locate: () => string | null
+  private readonly endpoint: () => URL
+  private readonly fetch: Fetch
+  private readonly gpus: () => Promise<GpuCheck>
+
+  constructor(options: AccountOptions = {}) {
+    this.locate = options.locate ?? (() => findOllama())
+    this.endpoint = options.endpoint ?? (() => ollamaEndpoint())
+    this.fetch = options.fetch ?? globalThis.fetch
+    this.gpus = options.gpus ?? (() => listDisplayGpus())
+  }
+
+  status(refresh = false): Promise<CliStatus> {
+    if (!refresh && this.cached && Date.now() - this.cached.at < STATUS_TTL) return Promise.resolve(this.cached.status)
+    return this.pending ??= this.read().then(status => { this.cached = { at: Date.now(), status }; return status }).finally(() => { this.pending = null })
+  }
+
+  forget() { this.cached = null }
+
+  selected(): OllamaCandidate | null { return suitableOllamaModel(this.listed) }
+
+  catalog(): NonNullable<AgentResult['data']> {
+    const model = suitableOllamaModel(this.listed)
+    if (!model) return []
+    const thinking = model.capabilities.includes('thinking')
+    return [{
+      model: model.name,
+      displayName: ollamaDisplayName(model),
+      inputModalities: model.capabilities.includes('vision') ? ['text', 'image'] : ['text'],
+      defaultReasoningEffort: 'off',
+      supportedReasoningEfforts: thinking
+        ? [{ reasoningEffort: 'off', description: 'Direct answers.' }, { reasoningEffort: 'on', description: 'Think before answering. Slower on this computer.' }]
+        : [{ reasoningEffort: 'off', description: 'Direct answers.' }],
+    }]
+  }
+
+  origin(): string { return this.endpoint().origin }
+
+  async request(pathname: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<Response> {
+    const endpoint = this.endpoint()
+    const url = new URL(pathname, endpoint)
+    if (url.origin !== endpoint.origin) throw new Error('Ollama requests stay on this computer.')
+    return this.fetch(url, {
+      method: init.body === undefined ? (init.method ?? 'GET') : 'POST',
+      headers: init.body === undefined ? undefined : { 'content-type': 'application/json' },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: init.signal,
+      redirect: 'error',
+    })
+  }
+
+  private async read(): Promise<CliStatus> {
+    const binary = this.locate()
+    let listed = false
+    try {
+      this.listed = await this.loadModels()
+      listed = true
+    } catch (error) {
+      this.listed = []
+      if (!connectionFailure(error)) return { installed: true, signedIn: false, local: true, error: 'Ollama did not list models. Start Ollama again, then select Check again.' }
+      if (!binary) return { installed: false, signedIn: false, local: true }
+    }
+    const gpu = await this.gpus()
+    if (gpu.failed) return { installed: true, signedIn: false, local: true, error: gpuUnreadable }
+    if (!hasDiscreteGpu(gpu.devices)) return { installed: true, signedIn: false, local: true, error: needsGpu }
+    if (!listed) return { installed: true, signedIn: false, local: true, error: notRunning }
+    if (!suitableOllamaModel(this.listed)) return { installed: true, signedIn: false, local: true, error: noModel }
+    return { installed: true, signedIn: true, local: true }
+  }
+
+  private async loadModels(): Promise<OllamaCandidate[]> {
+    const tags = await this.json('/api/tags')
+    const rows = Array.isArray((tags as { models?: unknown }).models) ? (tags as { models: unknown[] }).models : []
+    const known = (name: string, family: string) => TOOL_FAMILIES.some(entry => name.toLowerCase().startsWith(entry) || family.toLowerCase().startsWith(entry))
+    const brief = rows.flatMap(row => {
+      if (!row || typeof row !== 'object') return []
+      const record = row as { name?: unknown; details?: { family?: unknown; parameter_size?: unknown } }
+      const name = typeof record.name === 'string' ? record.name : ''
+      if (!name || name.length > 200) return []
+      return [{ name, family: typeof record.details?.family === 'string' ? record.details.family : '', parameterSize: typeof record.details?.parameter_size === 'string' ? record.details.parameter_size : '' }]
+    }).sort((a, b) => Number(known(b.name, b.family)) - Number(known(a.name, a.family))).slice(0, LIST_LIMIT)
+    const loaded: OllamaCandidate[] = []
+    let next = 0
+    const worker = async () => {
+      while (next < brief.length) {
+        const row = brief[next++]
+        try {
+          const show = await this.json('/api/show', { model: row.name }) as { capabilities?: unknown; model_info?: unknown }
+          const reported = Array.isArray(show.capabilities) ? show.capabilities.filter((item): item is string => typeof item === 'string') : null
+          const capabilities = reported ?? (TOOL_FAMILIES.some(family => `${row.family} ${row.name}`.toLowerCase().startsWith(family)) ? ['completion', 'tools'] : [])
+          loaded.push({ ...row, capabilities, contextLength: contextLength(show.model_info) })
+        } catch { /* Skip a model the server will not describe. */ }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, brief.length) }, () => worker()))
+    return loaded
+  }
+
+  private async json(pathname: string, body?: unknown): Promise<unknown> {
+    const response = await this.request(pathname, { body, signal: AbortSignal.timeout(8_000) })
+    if (!response.ok) throw new Error(`Ollama returned HTTP ${response.status}.`)
+    return response.json()
+  }
+}
+
+/**
+ * The Agents transport for Ollama. It speaks the same app-server subset as the other runtimes,
+ * so tool permissions, approvals and run limits stay in the Agents service.
+ */
+export class OllamaClient implements AgentTransport {
+  private models: NonNullable<AgentResult['data']> = []
+  private session: Session | null = null
+  private turn: Turn | null = null
+  private calls = new Map<string, (packet: { result?: unknown; error?: { message?: string } }) => void>()
+  private abort: AbortController | null = null
+  private closed = false
+
+  constructor(private account: OllamaAccount, private receive: (packet: AgentPacket) => void, private disconnected: (error: string) => void) {}
+
+  async start() { if (this.closed) throw new Error('Ollama connection closed.') }
+
+  async request(method: string, params: unknown): Promise<AgentResult> {
+    if (this.closed) throw new Error('Ollama is not connected.')
+    const input = (params ?? {}) as Record<string, unknown>
+    if (method === 'account/read') {
+      const status = await this.account.status()
+      if (!status.installed) throw new Error(notFound)
+      if (!status.signedIn) throw new Error(status.error ?? notRunning)
+      this.models = this.account.catalog()
+      if (!this.models.length) throw new Error(noModel)
+      return { account: { provider: OLLAMA_RUNTIME } }
+    }
+    if (method === 'model/list') return { data: this.models, nextCursor: null }
+    if (method === 'modelProvider/capabilities/read') return { imageGeneration: false }
+    if (method === 'thread/start') return Promise.resolve(this.startSession(input))
+    if (method === 'turn/start') return this.startTurn(input)
+    if (method === 'turn/steer') {
+      const turn = this.turn
+      if (!turn || turn.id !== input.expectedTurnId) throw new Error('No active Ollama turn to steer.')
+      const text = ((input.input as { type?: string; text?: string }[] | undefined) ?? []).filter(item => item.type === 'text' && item.text).map(item => item.text).join('\n')
+      if (text) turn.steer.push(text)
+      return {}
+    }
+    throw new Error(`Ollama does not support ${method}.`)
+  }
+
+  write(packet: unknown) {
+    if (this.closed) throw new Error('Ollama is not connected.')
+    const reply = packet as { id?: unknown; result?: unknown; error?: { message?: string } }
+    if (typeof reply.id !== 'string') return
+    const resolve = this.calls.get(reply.id)
+    if (!resolve) return
+    this.calls.delete(reply.id)
+    resolve(reply)
+  }
+
+  endThread() {
+    const turn = this.turn
+    if (turn) this.finish(turn, 'failed', 'The run stopped.')
+    this.session = null
+  }
+
+  close() {
+    this.closed = true
+    const turn = this.turn
+    if (turn) this.finish(turn, 'failed', 'The run stopped.')
+    this.session = null
+  }
+
+  private startSession(input: Record<string, unknown>): AgentResult {
+    const model = typeof input.model === 'string' && this.models.some(entry => entry.model === input.model) ? input.model : this.models[0]?.model
+    if (!model) throw new Error('Connect Ollama before starting a conversation.')
+    const described = this.models.find(entry => entry.model === model)!
+    const effort = typeof input.effort === 'string' && described.supportedReasoningEfforts.some(mode => mode.reasoningEffort === input.effort) ? input.effort : 'off'
+    this.endThread()
+    const tools = ((input.dynamicTools as DynamicTool[] | undefined) ?? []).filter(tool => typeof tool?.name === 'string')
+    const selected = this.account.selected()
+    const session: Session = {
+      id: randomUUID(), model, effort, vision: described.inputModalities?.includes('image') ?? false,
+      context: ollamaContextTokens(selected?.name === model ? selected : { name: model, family: '', parameterSize: '', capabilities: [], contextLength: null }),
+      tools, messages: [{ role: 'system', content: `${String(input.baseInstructions ?? '')}\n\n${ollamaInstructions}` }],
+    }
+    this.session = session
+    return { thread: { id: session.id }, model, reasoningEffort: effort }
+  }
+
+  private startTurn(input: Record<string, unknown>): AgentResult {
+    const session = this.session
+    if (!session || session.id !== input.threadId) throw new Error('The Ollama conversation expired. Start a new chat.')
+    if (this.turn) throw new Error('Ollama is already working on this conversation.')
+    const items = (input.input as { type?: string; text?: string; url?: string }[] | undefined) ?? []
+    const images: string[] = []
+    for (const item of items) {
+      if (item.type !== 'image' || !item.url) continue
+      if (!session.vision) throw new Error('This local model reads text only. Remove the image, or switch to Claude Code or Codex.')
+      const data = imageData(item.url)
+      if (!data) throw new Error('Ollama accepts PNG, JPEG, WebP or GIF images.')
+      images.push(data)
+    }
+    const text = items.filter(item => item.type === 'text' && item.text).map(item => item.text).join('\n')
+    if (!text && !images.length) throw new Error('Enter a message or attach an image.')
+    if (typeof input.model === 'string' && input.model !== session.model && this.models.some(entry => entry.model === input.model)) session.model = input.model
+    if (typeof input.effort === 'string' && this.models.find(entry => entry.model === session.model)?.supportedReasoningEfforts.some(mode => mode.reasoningEffort === input.effort)) session.effort = input.effort
+    session.messages.push({ role: 'user', content: text, ...(images.length ? { images } : {}) })
+    const turn: Turn = { id: randomUUID(), session, steer: [], stopped: false, messageId: '' }
+    this.turn = turn
+    setImmediate(() => { if (this.turn === turn) void this.loop(turn) })
+    return { turn: { id: turn.id } }
+  }
+
+  private emit(turn: Turn, method: string, params: NonNullable<AgentPacket['params']>) {
+    if (this.turn !== turn || turn.stopped) return
+    this.receive({ method, params: { threadId: turn.session.id, turnId: turn.id, ...params } })
+  }
+
+  private finish(turn: Turn, status: 'completed' | 'failed', message?: string) {
+    if (this.turn !== turn || turn.stopped) return
+    turn.stopped = true
+    this.turn = null
+    this.abort?.abort()
+    this.abort = null
+    for (const resolve of this.calls.values()) resolve({ error: { message: message || 'The run stopped.' } })
+    this.calls.clear()
+    this.receive({ method: 'turn/completed', params: { threadId: turn.session.id, turnId: turn.id, turn: { id: turn.id, status, ...(message ? { error: { message } } : {}) } } })
+  }
+
+  private async loop(turn: Turn) {
+    try {
+      while (!turn.stopped) {
+        const reply = await this.complete(turn)
+        if (turn.stopped) return
+        if (reply.toolCalls.length || reply.content) {
+          turn.session.messages.push({
+            role: 'assistant', content: reply.content,
+            ...(reply.toolCalls.length ? { tool_calls: reply.toolCalls.map(call => ({ type: 'function' as const, function: { name: call.name, arguments: call.arguments } })) } : {}),
+          })
+        }
+        const steer = turn.steer.splice(0).join('\n')
+        if (reply.toolCalls.length) {
+          for (const call of reply.toolCalls) {
+            if (turn.stopped) return
+            turn.session.messages.push(await this.askTool(turn, call))
+          }
+          if (steer) turn.session.messages.push({ role: 'user', content: steer })
+          continue
+        }
+        if (steer) { turn.session.messages.push({ role: 'user', content: steer }); continue }
+        if (!reply.content.trim()) this.finish(turn, 'failed', 'Ollama completed without an answer.')
+        else this.finish(turn, 'completed')
+        return
+      }
+    } catch (error) {
+      if (turn.stopped || this.closed) return
+      if ((error as { name?: string }).name === 'AbortError') return
+      const down = 'Ollama stopped responding. Start Ollama, then select Check again.'
+      if (connectionFailure(error)) { this.finish(turn, 'failed', down); if (!this.closed) this.disconnected(down); return }
+      const text = error instanceof Error ? error.message : String(error)
+      this.finish(turn, 'failed', text.slice(0, 400) || 'Ollama could not complete this request.')
+    }
+  }
+
+  private async complete(turn: Turn): Promise<{ content: string; toolCalls: { name: string; arguments: Record<string, unknown> }[] }> {
+    this.abort?.abort()
+    const abort = new AbortController()
+    this.abort = abort
+    const response = await this.account.request('/api/chat', {
+      body: {
+        model: turn.session.model,
+        messages: turn.session.messages,
+        tools: turn.session.tools.map(tool => ({ type: 'function', function: { name: tool.name, description: tool.description ?? '', parameters: parameters(tool.inputSchema) } })),
+        stream: true,
+        think: turn.session.effort === 'on',
+        options: { num_ctx: turn.session.context },
+      },
+      signal: abort.signal,
+    })
+    if (!response.ok || !response.body) throw new Error(`Ollama returned HTTP ${response.status}.`)
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let content = ''
+    let thinking = ''
+    let reasoning = false
+    const pending: ToolCall[] = []
+    const messageId = randomUUID()
+    turn.messageId = messageId
+    const extend = (current: string, chunk: string) => {
+      const delta = chunk.startsWith(current) ? chunk.slice(current.length) : chunk
+      return { delta, next: chunk.startsWith(current) ? chunk : current + chunk }
+    }
+    while (!turn.stopped) {
+      const step = await reader.read()
+      if (step.done) break
+      buffer += decoder.decode(step.value, { stream: true })
+      let newline: number
+      while ((newline = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, newline).trim()
+        buffer = buffer.slice(newline + 1)
+        if (!line) continue
+        let event: { message?: { content?: unknown; thinking?: unknown; tool_calls?: unknown[] }; error?: unknown }
+        try { event = JSON.parse(line) } catch { continue }
+        if (typeof event.error === 'string' && event.error) throw new Error(event.error)
+        const message = event.message ?? {}
+        if (typeof message.thinking === 'string' && message.thinking) {
+          const next = extend(thinking, message.thinking)
+          if (next.delta) {
+            if (!reasoning) { reasoning = true; this.emit(turn, 'item/started', { item: { id: `${messageId}:think`, type: 'reasoning' } }) }
+            thinking = next.next
+          }
+        }
+        if (typeof message.content === 'string' && message.content) {
+          const next = extend(content, message.content)
+          if (next.delta) {
+            content = next.next
+            this.emit(turn, 'item/agentMessage/delta', { itemId: messageId, delta: next.delta })
+          }
+        }
+        if (Array.isArray(message.tool_calls)) message.tool_calls.forEach((call, index) => this.absorb(pending, call, index))
+      }
+    }
+    if (content) this.emit(turn, 'item/completed', { item: { id: messageId, type: 'agentMessage', text: content } })
+    return { content, toolCalls: pending.filter(call => call?.name).map(call => ({ name: call.name, arguments: this.finalize(call) })) }
+  }
+
+  private absorb(calls: ToolCall[], call: unknown, index: number) {
+    const record = call as { function?: { name?: unknown; arguments?: unknown } }
+    const name = typeof record.function?.name === 'string' ? record.function.name : ''
+    const args = record.function?.arguments
+    const existing = calls[index] ?? { name: '', arguments: {}, raw: '' }
+    if (name) existing.name = name
+    if (typeof args === 'string') existing.raw += args
+    else if (args && typeof args === 'object') existing.arguments = args
+    calls[index] = existing
+  }
+
+  private finalize(call: ToolCall): Record<string, unknown> {
+    if (call.arguments && typeof call.arguments === 'object' && !Array.isArray(call.arguments)) return objectArguments(call.arguments)
+    if (call.raw) {
+      try {
+        const parsed: unknown = JSON.parse(call.raw)
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return objectArguments(parsed)
+      } catch { /* The service rejects arguments that are not an object. */ }
+    }
+    return {}
+  }
+
+  private askTool(turn: Turn, call: { name: string; arguments: Record<string, unknown> }): Promise<ChatMessage> {
+    const id = `ollama-${randomUUID()}`
+    return new Promise(resolve => {
+      this.calls.set(id, packet => {
+        const result = packet.result as { contentItems?: { type?: string; text?: string }[] } | undefined
+        const text = (result?.contentItems ?? []).flatMap(item => item.type === 'inputText' && item.text ? [item.text] : []).join('\n')
+        const images = (result?.contentItems ?? []).filter(item => item.type === 'inputImage').length
+        const note = images ? `\n[${images} image${images === 1 ? '' : 's'} omitted. This local model reads the text of tool results.]` : ''
+        resolve({ role: 'tool', tool_name: call.name, content: clip(`${text}${note}`.trim() || packet.error?.message || '(no output)') })
+      })
+      this.receive({ id, method: 'item/tool/call', params: { threadId: turn.session.id, turnId: turn.id, tool: call.name, arguments: call.arguments } })
+    })
+  }
+}

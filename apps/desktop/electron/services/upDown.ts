@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import type {
@@ -18,6 +18,7 @@ import {
   type UpDownCloseSeries,
 } from '../shared/upDown.js'
 import { cache } from './cache.js'
+import { keepOwnerOnly, writeOwnerOnly } from './ownerOnlyFile.js'
 import { getEtfHoldings, type EtfHoldingsResult } from './etf/holdings.js'
 import { getFundamentals } from './yahoo/fundamentals.js'
 import { getYahooSeries } from './yahoo/series.js'
@@ -69,7 +70,9 @@ function safeKey(value: string): string {
 
 async function readDisk<T>(path: string, ttlMs: number): Promise<DiskHit<T> | null> {
   try {
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as DiskDocument<T>
+    const raw = await readFile(path, 'utf8')
+    await keepOwnerOnly(path)
+    const parsed = JSON.parse(raw) as DiskDocument<T>
     if (parsed.version !== CACHE_VERSION || !Number.isFinite(parsed.storedAt)) return null
     const ageMs = Math.max(Date.now() - parsed.storedAt, 0)
     if (ageMs > STALE_TTL_MS) return null
@@ -82,11 +85,7 @@ async function readDisk<T>(path: string, ttlMs: number): Promise<DiskHit<T> | nu
 async function writeDisk<T>(path: string, value: T): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`
-  await writeFile(
-    temporary,
-    JSON.stringify({ version: CACHE_VERSION, storedAt: Date.now(), value }, null, 2),
-    'utf8',
-  )
+  await writeOwnerOnly(temporary, JSON.stringify({ version: CACHE_VERSION, storedAt: Date.now(), value }, null, 2))
   await rename(temporary, path)
 }
 

@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-Budget Terminal 2.0 is an Electron + React + TypeScript application in the `apps/desktop` npm workspace. Treat this repository as the application source of truth.
+Budget Terminal is an Electron + React + TypeScript application in the `apps/desktop` npm workspace. Treat this repository as the application source of truth.
 
 - `apps/desktop/src/pages/` contains page components. Reusable UI, charts, query hooks, and state live in `apps/desktop/src/components/`, `apps/desktop/src/charts/`, `apps/desktop/src/api/`, and `apps/desktop/src/stores/`.
 - `apps/desktop/src/assets/` and `apps/desktop/src/styles/` contain assets and shared styling.

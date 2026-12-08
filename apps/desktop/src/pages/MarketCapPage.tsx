@@ -284,9 +284,9 @@ export function MarketCapPage({ onStatusChange, onNavigate }: {
           onRowDoubleClick={(row) => onNavigate('stocks', row.ticker)}
           empty={
             query.isFetching
-              ? 'Loading market-cap ranking...'
+              ? 'Loading market-cap ranking…'
               : warning && !payload?.rows.length
-                ? 'Ranking unavailable. Try Refresh.'
+                ? 'Ranking unavailable. Use the title-bar reload.'
                 : search
                   ? 'No matching companies in this range’s top 100.'
                   : 'No eligible companies returned in this range.'
