@@ -1,4 +1,6 @@
 #!/bin/sh
+# The shared build routes Agents sign-in fixes to Check again, ignores disabled image-generation events, and keeps old generated images viewable.
+# The shared build clarifies Agents CLI/MCP copy, rejects unknown btd options, and aligns Haiku/Luna guidance.
 # The shared build replaces missing N/A with dashes, clears research-page freshness chrome, and keeps Polymarket off in-page Refresh.
 # The shared build replaces missing N/A placeholders with dashes, drops inline freshness footers on research pages, and cleans Polymarket button types.
 # The shared build drops Polymarket page Refresh buttons, points empty states at the title-bar reload, and clears Forex panel freshness footers.

@@ -69,7 +69,7 @@ export class CliAgentClient implements AgentTransport {
             cursor = page.nextCursor ?? null
           } while (cursor)
           backend.models = cliAgentModels(backend.runtime, listed)
-          if (!backend.models.length) throw new Error(backend.runtime === 'codex' ? 'Codex did not list a Luna model for this account. Update Codex, then select Connect.' : 'Claude Code did not list a Haiku model for this account. Update Claude Code, then select Connect.')
+          if (!backend.models.length) throw new Error(backend.runtime === 'codex' ? 'Codex did not list a Luna model for this account. Update Codex, then select Check again.' : 'Claude Code did not list a Haiku model for this account. Update Claude Code, then select Check again.')
           backend.ready = true
           return ''
         } catch (error) {

@@ -122,8 +122,8 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
 
 /** Lead a raw runtime failure with what to do next; the raw text stays underneath for diagnosis. */
 function friendlyAgentError(raw: string, label: string): string {
-  if (/neither codex nor claude code|not found|not signed in|codex login|run `?claude/i.test(raw)) return 'Sign in to Claude Code or Codex in a terminal: open Controls → Get connected for the steps, then select Connect.'
-  if (/auth|login|sign.?in|credential|401|403/i.test(raw)) return `${label} needs you to sign in again. Check Controls → Get connected, then select Connect.`
+  if (/neither codex nor claude code|not found|not signed in|codex login|run `?claude/i.test(raw)) return 'Sign in to Claude Code or Codex in a terminal: open Controls → Get connected for the steps, then select Check again.'
+  if (/auth|login|sign.?in|credential|401|403/i.test(raw)) return `${label} needs you to sign in again. Check Controls → Get connected, then select Check again.`
   if (/usage limit|rate limit|429/i.test(raw)) return `${label} reached a plan usage limit. Wait for it to reset, or choose the other CLI's model.`
   if (/timed? ?out|timeout|ECONNRESET|network|offline/i.test(raw)) return `${label} lost its connection. Select Connect to retry.`
   return `${label} reported a problem.`

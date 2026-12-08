@@ -7,7 +7,7 @@ export function CliSettings({ agent, locked, perform }: { agent?: AgentsState; l
   return <div className="agents-cli-settings">
     <CliRow name="Claude Code" status={agent?.cli?.claudeCode} install="Install Claude Code, run claude in a terminal and sign in with /login." signIn="Run claude in a terminal and sign in with /login." />
     <CliRow name="Codex" status={agent?.cli?.codex} install="Install the Codex CLI, then run codex login in a terminal." signIn="Run codex login in a terminal." />
-    <div className="agents-cli-actions"><button type="button" disabled={locked} onClick={() => void perform({ type: 'cliCheck' })}>Check again</button></div>
+    <div className="agents-cli-actions"><button type="button" disabled={locked} aria-label="Check Claude Code and Codex sign-in again" onClick={() => void perform({ type: 'cliCheck' })}>Check again</button></div>
   </div>
 }
 

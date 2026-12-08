@@ -64,7 +64,7 @@ export function McpPanel() {
     <p className={`mt-1 text-2xs ${data?.available ? 'text-up' : 'text-down'}`}>
       {data?.available ? `Ready · ${data.tools} tools for Claude, ChatGPT and Codex` : data?.error ?? error?.message ?? 'Checking connection…'}
     </p>
-    <p className="mt-1 text-2xs text-text-muted">Available while Budget Terminal is running. Client setup is documented in the repository README.</p>
+    <p className="mt-1 text-2xs text-text-muted">Available while Budget Terminal is running. Expand Client setup below for Claude Code, Claude Desktop and Codex, or see docs/local-mcp.md.</p>
     <div className="mt-3 space-y-2 rounded border border-border p-2 text-2xs">
       <h3 className="font-semibold text-text">Permissions · external clients and embedded agent tools</h3>
       <label className="flex items-center gap-2">
@@ -80,7 +80,7 @@ export function McpPanel() {
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={policy?.browserRequireApproval ?? false} disabled={!policy || permissions.isPending}
           onChange={event => policy && permissions.mutate({ ...policy, browserRequireApproval: event.target.checked })} />
-        Ask before agents read or capture website content (including app screenshots)
+        Ask before agents read or capture website content (including website pixels in app screenshots)
       </label>
       <p className="text-text-muted">New installs and unreadable permissions default to read-only. Approvals show the exact edit in a native dialog, default to Deny and expire after 60 seconds. Changing permissions cancels pending approval; edits already executing cannot be undone. These controls do not restrict manual editing or the existing reviewed portfolio-import flow.</p>
       <fieldset className="space-y-2" aria-label="MCP access categories">

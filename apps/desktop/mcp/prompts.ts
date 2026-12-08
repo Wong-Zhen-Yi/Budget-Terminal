@@ -32,7 +32,7 @@ const definitions: PromptDefinition[] = [
   },
   {
     prompt: { name: 'page_screenshot', title: 'Page screenshot', description: 'Capture a Budget Terminal page and describe what it shows.',
-      arguments: [{ name: 'page', description: 'Page ID such as charts, portfolio or focus-dashboard. Defaults to the current page.', required: false }] },
+      arguments: [{ name: 'page', description: 'Page ID such as charts, portfolio, agents or focus-dashboard. Defaults to the current page.', required: false }] },
     validate: { page: /^[a-z][a-z0-9-]{0,79}$/ },
     render: ({ page }) => `Capture ${page ? `the ${page} page` : 'the current page'} with budget_terminal_screenshot using { "request": { "page": "${page || 'current'}" } }. Describe what it shows, including any loading or error state in the page metadata. Privacy blur is intentional: do not try to reveal obscured values.`,
   },

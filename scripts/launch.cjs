@@ -362,20 +362,28 @@ Options
   --help, -Help Show this command reference.`
 
 // Accept btd spellings (-Demo, -MobilePreview, restart, mobile) the same way on every platform.
+// Unknown commands and options fail here so Linux matches Windows ValidateSet/param binding.
 function parseCommandLine(argv) {
   const aliases = { mobilepreview: 'mobile-preview', runtimeonly: 'runtime-only', h: 'help', '?': 'help' }
   const commands = new Set(['start', 'restart', 'mobile', 'update'])
+  const knownFlags = new Set(['--dev', '--logs', '--demo', '--mobile-preview', '--setup', '--runtime-only', '--attached', '--help', '--detach', '--mobile'])
   let command = 'start'
   const flags = new Set()
+  const unknown = []
   for (const [index, arg] of argv.entries()) {
     const bare = !arg.startsWith('-')
     const name = arg.replace(/^-{1,2}/, '').toLowerCase()
     // Windows passes --mobile to request the connected window after its own shutdown step.
     if (index === 0 && (bare || name === 'update') && commands.has(name)) command = name
-    else flags.add(`--${aliases[name] || name}`)
+    else if (index === 0 && bare) unknown.push(arg)
+    else {
+      const flag = `--${aliases[name] || name}`
+      if (knownFlags.has(flag)) flags.add(flag)
+      else unknown.push(arg)
+    }
   }
   if (command === 'mobile') flags.add('--mobile')
-  return { command, flags }
+  return { command, flags, unknown }
 }
 
 function sleepSync(milliseconds) {
@@ -416,13 +424,14 @@ function stopRunningDesktop({ retryCommand = 'btd restart', platform = process.p
 }
 
 function runCommandLine(argv) {
-  const { command, flags } = parseCommandLine(argv)
+  const { command, flags, unknown } = parseCommandLine(argv)
   const has = flag => flags.has(flag)
   if (has('--help')) {
     console.log(commandHelp)
     return 0
   }
   const fail = message => { console.error(message); return 1 }
+  if (unknown.length) return fail(`Unknown btd option: ${unknown[0]}. Run btd --help for commands.`)
   const launchOptions = ['--dev', '--logs', '--demo', '--mobile-preview', '--setup', '--runtime-only', '--attached']
   if (command === 'update') {
     if (flags.size) return fail('Update cannot be combined with launch options.')

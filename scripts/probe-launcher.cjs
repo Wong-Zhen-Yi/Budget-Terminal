@@ -185,17 +185,19 @@ console.log('PASS: btd -MobilePreview -Dev opens the phone UI on the Vite dev se
   // Windows and Linux btd have 1:1 parity: identical help and the same commands and options.
   const windowsHelp = readFileSync(join(__dirname, 'launch-windows.ps1'), 'utf8').replace(/\r\n/g, '\n').match(/Write-Output @'\n([\s\S]*?)\n'@/)[1]
   assert.equal(commandHelp, windowsHelp, 'btd --help must match on Windows and Linux')
-  const parse = argv => { const { command, flags } = parseCommandLine(argv); return [command, [...flags].sort()] }
-  assert.deepEqual(parse([]), ['start', []])
-  assert.deepEqual(parse(['restart', '-Dev', '-Logs']), ['restart', ['--dev', '--logs']])
-  assert.deepEqual(parse(['mobile']), ['mobile', ['--mobile']])
-  assert.deepEqual(parse(['update']), ['update', []])
-  assert.deepEqual(parse(['-Demo', '-Dev']), ['start', ['--demo', '--dev']])
-  assert.deepEqual(parse(['-MobilePreview']), ['start', ['--mobile-preview']])
-  assert.deepEqual(parse(['-RuntimeOnly']), ['start', ['--runtime-only']])
-  assert.deepEqual(parse(['-Help']), ['start', ['--help']])
+  const parse = argv => { const { command, flags, unknown = [] } = parseCommandLine(argv); return [command, [...flags].sort(), unknown] }
+  assert.deepEqual(parse([]), ['start', [], []])
+  assert.deepEqual(parse(['restart', '-Dev', '-Logs']), ['restart', ['--dev', '--logs'], []])
+  assert.deepEqual(parse(['mobile']), ['mobile', ['--mobile'], []])
+  assert.deepEqual(parse(['update']), ['update', [], []])
+  assert.deepEqual(parse(['-Demo', '-Dev']), ['start', ['--demo', '--dev'], []])
+  assert.deepEqual(parse(['-MobilePreview']), ['start', ['--mobile-preview'], []])
+  assert.deepEqual(parse(['-RuntimeOnly']), ['start', ['--runtime-only'], []])
+  assert.deepEqual(parse(['-Help']), ['start', ['--help'], []])
   // launch-windows.ps1 forwards long flags after handling restart and mobile itself.
-  assert.deepEqual(parse(['--mobile', '--detach']), ['start', ['--detach', '--mobile']])
+  assert.deepEqual(parse(['--mobile', '--detach']), ['start', ['--detach', '--mobile'], []])
+  assert.deepEqual(parse(['foo']), ['start', [], ['foo']], 'Unknown bare commands must not silently start')
+  assert.deepEqual(parse(['-Bogus']), ['start', [], ['-Bogus']], 'Unknown options must not silently start')
   const linux = readFileSync(resolve(__dirname, '../launchers/linux/Launch Budget Terminal.sh'), 'utf8')
   assert.match(linux, /"\$launcher" --attached\n/, 'Linux double-click keeps the app attached, like Windows -Attached')
 }

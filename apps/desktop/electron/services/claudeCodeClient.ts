@@ -112,8 +112,8 @@ export class ClaudeCodeAccount {
 
 /** Explain failures without echoing prompts, tool input or account details. */
 export function claudeCodeFailure(text: string, kind?: string): string {
-  if (/ENOENT|was not found/i.test(text)) return 'Claude Code was not found. Install Claude Code, run `claude` once to sign in, then select Connect.'
-  if (kind === 'authentication_failed' || /not logged in|please run \/login|oauth token (?:has )?expired|invalid api key|authentication/i.test(text)) return 'Claude Code is not signed in. Run `claude` in a terminal, sign in with /login, then select Connect.'
+  if (/ENOENT|was not found/i.test(text)) return 'Claude Code was not found. Install Claude Code, run `claude` in a terminal and sign in with /login, then select Check again.'
+  if (kind === 'authentication_failed' || /not logged in|please run \/login|oauth token (?:has )?expired|invalid api key|authentication/i.test(text)) return 'Claude Code is not signed in. Run `claude` in a terminal, sign in with /login, then select Check again.'
   if (kind === 'rate_limit' || /usage limit|rate limit|limit reached|\b429\b/i.test(text)) return `Claude Code reported a usage limit: ${text.slice(0, 200)}`
   return text.slice(0, 400) || 'Claude Code stopped without a reply.'
 }
@@ -271,10 +271,10 @@ export class ClaudeCodeClient implements AgentTransport {
     const input = (params ?? {}) as Record<string, unknown>
     if (method === 'account/read') {
       const status = await this.account.status()
-      if (!status.installed) throw new ClaudeCodeAuthError('Claude Code was not found. Install Claude Code, run `claude` once to sign in, then select Connect.')
-      if (!status.signedIn) throw new ClaudeCodeAuthError(status.error ?? 'Claude Code is not signed in. Run `claude` in a terminal, sign in with /login, then select Connect.')
+      if (!status.installed) throw new ClaudeCodeAuthError('Claude Code was not found. Install Claude Code, run `claude` in a terminal and sign in with /login, then select Check again.')
+      if (!status.signedIn) throw new ClaudeCodeAuthError(status.error ?? 'Claude Code is not signed in. Run `claude` in a terminal, sign in with /login, then select Check again.')
       this.models = await this.listModels()
-      if (!this.models.length) throw new Error('Claude Code did not list any models for this account. Update Claude Code, then select Connect.')
+      if (!this.models.length) throw new Error('Claude Code did not list any models for this account. Update Claude Code, then select Check again.')
       // Only a provider marker reaches the service; the account email and organization stay in the CLI.
       return { account: { provider: CLAUDE_CODE_RUNTIME } }
     }
@@ -352,7 +352,7 @@ export class ClaudeCodeClient implements AgentTransport {
   /** Read the account's models with control requests only: no prompt is sent and no inference runs. */
   private async listModels() {
     const command = this.account.command()
-    if (!command) throw new ClaudeCodeAuthError('Claude Code was not found. Install Claude Code, run `claude` once to sign in, then select Connect.')
+    if (!command) throw new ClaudeCodeAuthError('Claude Code was not found. Install Claude Code, run `claude` in a terminal and sign in with /login, then select Check again.')
     mkdirSync(this.directory, { recursive: true, mode: 0o700 })
     const probe = new ClaudeProcess(command, printArguments(['--tools', '']), this.directory, () => {})
     try {
@@ -365,7 +365,7 @@ export class ClaudeCodeClient implements AgentTransport {
 
   private async startSession(input: Record<string, unknown>): Promise<AgentResult> {
     const command = this.account.command()
-    if (!command) throw new ClaudeCodeAuthError('Claude Code was not found. Install Claude Code, run `claude` once to sign in, then select Connect.')
+    if (!command) throw new ClaudeCodeAuthError('Claude Code was not found. Install Claude Code, run `claude` in a terminal and sign in with /login, then select Check again.')
     const model = typeof input.model === 'string' && this.models.some(entry => entry.model === input.model) ? input.model : this.models[0]?.model
     if (!model) throw new Error('Connect Claude Code before starting a conversation.')
     const effort = this.effort(model, input.effort) ?? this.effort(model, this.models.find(entry => entry.model === model)?.defaultReasoningEffort)

@@ -225,7 +225,7 @@ async function executeAgentsCommand(command: AgentsCommand) {
       if (!state.connected && !state.busy) await agent().command({ type: 'connect' }).catch(() => {})
       const current = snapshot()
       return current.error ? failed(current, current.error, `${label()} agent`) : ok(current, `${label()} agent`)
-    } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'The CLI check failed.', `${label()} agent`) }
+    } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'Could not re-check Claude Code or Codex. Sign in in a terminal, then try Check again.', `${label()} agent`) }
   }
   // Connect re-reads each CLI's sign-in, so a sign-in made while the app runs is picked up.
   if (command?.type === 'connect' && !agent().snapshot().connected && !agent().snapshot().busy) await refreshCli(true).catch(() => {})

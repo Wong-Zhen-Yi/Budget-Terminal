@@ -146,7 +146,7 @@ export class AgentsService {
   private get label() { return agentRuntimeLabel(this.state.model) }
   /** Drop the runtime connection (for example after a CLI signs in or out) without stopping trackers. */
   disconnect() {
-    if (this.state.busy || this.state.autonomy) throw new Error('Stop the agent and turn off autonomous mode before changing model provider keys.')
+    if (this.state.busy || this.state.autonomy) throw new Error('Stop the agent and turn off autonomous mode before reconnecting Claude Code or Codex.')
     this.resetConnection()
     this.state.models = []
     this.state.imageGeneration = null
@@ -164,7 +164,7 @@ export class AgentsService {
           const chat = this.options.workspace.conversation() ?? (latest ? this.options.workspace.selectConversation(latest.id) : this.options.workspace.createConversation())
           this.state.messages = chat.messages
           for (const message of this.state.messages) if (message.imageStatus === 'generating') {
-            message.imageStatus = 'failed'; message.text = 'Image generation was interrupted. Send the request again to retry.'
+            message.imageStatus = 'failed'; message.text = 'Image generation was interrupted. Generation is not available for Claude Code or Codex; ask for a native pie or candlestick chart instead.'
           }
           this.state.model = chat.model; this.state.thinking = chat.thinking
           this.state.runLimitMinutes = chat.runLimitMinutes ?? 10
@@ -272,7 +272,7 @@ export class AgentsService {
     this.activeTools.clear()
     this.webTools.clear()
     for (const message of this.state.messages) if (message.imageStatus === 'generating') {
-      message.imageStatus = 'failed'; message.text = 'Image generation was interrupted. Send the request again to retry.'
+      message.imageStatus = 'failed'; message.text = 'Image generation was interrupted. Generation is not available for Claude Code or Codex; ask for a native pie or candlestick chart instead.'
     }
     this.state.connected = false
     this.state.busy = false
@@ -443,7 +443,7 @@ export class AgentsService {
     try {
       await client.start()
       const account = await client.request('account/read', {})
-      if (!account.account) throw new Error('Sign in to Codex (codex login) or Claude Code (claude, then /login) on this computer, then select Connect.')
+      if (!account.account) throw new Error('Sign in to Codex (codex login) or Claude Code (claude, then /login) on this computer, then select Check again.')
       const models: AgentModel[] = []
       let cursor: string | null = null
       do {
@@ -584,6 +584,11 @@ export class AgentsService {
 
   private receiveImage(item: NonNullable<NonNullable<AgentPacket['params']>['item']>, completed: boolean) {
     if (this.readOnly) { this.failAndDisconnect('Image generation is disabled during autonomous research.'); return }
+    // Claude Code and Codex report imageGeneration false; ignore unexpected events without a "Creating image" wait.
+    if (this.state.imageGeneration === false) {
+      if (completed) this.add('assistant', 'Image generation is not available for Claude Code or Codex. Ask for a native pie or candlestick chart instead.')
+      return
+    }
     let entry = this.imageItems.get(item.id)
     if (!entry) {
       if (++this.imageCalls > 4) { this.failAndDisconnect('This run reached its 4-image generation limit.'); return }
@@ -605,7 +610,7 @@ export class AgentsService {
         if (item.failure || item.status !== 'completed' || !item.result) {
           const reset = item.failure?.resetsAt
           const resetTime = typeof reset === 'number' && Number.isFinite(reset) ? new Date(reset * 1000).toISOString() : ''
-          throw new Error(item.failure?.type === 'usageLimitExceeded' ? `Image generation allowance exceeded.${resetTime ? ` Resets at ${resetTime}.` : ''}` : 'The image provider did not return a completed image. Check Codex access and try again.')
+          throw new Error(item.failure?.type === 'usageLimitExceeded' ? `Image generation allowance exceeded.${resetTime ? ` Resets at ${resetTime}.` : ''}` : 'No completed image was returned. Image generation is not available for Claude Code or Codex in Agents.')
         }
         const dataUrl = item.result.startsWith('data:') ? item.result : `data:image/png;base64,${item.result}`
         const artifact = await this.images.save({ name: 'Generated image.png', dataUrl }, 'generated')

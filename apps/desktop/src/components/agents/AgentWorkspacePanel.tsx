@@ -27,8 +27,8 @@ export function AgentWorkspacePanel({ agent, locked, perform, setDraft, showTele
 
   return <section className="agents-workspace" aria-label="Saved Agents workspace">
     <div className="agents-workspace-tabs">
-      {recoverable && <button type="button" disabled={locked || !!agent?.autonomy || !!agent?.portfolioProposal} title="Reconnect if needed and continue with saved research evidence. Saved-data edits and image generation are disabled." onClick={() => void perform({ type: 'continueResearch', runId: latestRun.id })}>Continue research</button>}
-      <button type="button" aria-expanded={tab === 'history'} onClick={() => switchTab('history')}>History</button>
+      {recoverable && <button type="button" disabled={locked || !!agent?.autonomy || !!agent?.portfolioProposal} aria-label="Continue research with saved evidence" title="Reconnect if needed and continue with saved research evidence. Saved-data edits and image generation are disabled." onClick={() => void perform({ type: 'continueResearch', runId: latestRun.id })}>Continue research</button>}
+      <button type="button" aria-label="Open chat history" aria-expanded={tab === 'history'} onClick={() => switchTab('history')}>History</button>
       <button type="button" aria-label="Trackers" aria-expanded={tab === 'trackers'} onClick={() => switchTab('trackers')}>Trackers{trackers.some(tracker => tracker.enabled) ? ` (${trackers.filter(tracker => tracker.enabled).length} active)` : ''}</button>
       {showTelegram && <button type="button" aria-expanded={tab === 'telegram'} onClick={() => switchTab('telegram')}>Telegram · {agent?.telegram?.error ? 'Needs attention' : agent?.telegram?.enabled ? agent.telegram.connected ? 'Connected' : 'Connecting' : 'Off'}</button>}
       {agent?.storageError && <span role="alert">{agent.storageError}</span>}
