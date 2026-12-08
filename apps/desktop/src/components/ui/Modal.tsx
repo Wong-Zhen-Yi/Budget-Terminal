@@ -1,7 +1,9 @@
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type TransitionEvent } from 'react'
 
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+
+const CLOSE_FALLBACK_MS = 320
 
 interface ModalProps {
   title: string
@@ -11,15 +13,36 @@ interface ModalProps {
   width?: string
 }
 
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 /** A centred dialog over a dimmed backdrop. Escape and a backdrop click both close it. */
 export function Modal({ title, onClose, children, footer, width = '520px' }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const closed = useRef(false)
+  const [closing, setClosing] = useState(false)
   // Capture the trigger before commit, so a child's autoFocus does not overwrite it.
   const previousFocus = useRef<HTMLElement | null>(
     typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null,
   )
+
+  const finishClose = useCallback(() => {
+    if (closed.current) return
+    closed.current = true
+    onClose()
+  }, [onClose])
+
+  const requestClose = useCallback(() => {
+    if (closing || closed.current) return
+    if (prefersReducedMotion()) {
+      finishClose()
+      return
+    }
+    setClosing(true)
+  }, [closing, finishClose])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -36,12 +59,19 @@ export function Modal({ title, onClose, children, footer, width = '520px' }: Mod
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        onClose()
+        requestClose()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  }, [requestClose])
+
+  // Guarantee unmount even if transitionend is skipped (idle pause, compositor quirks).
+  useEffect(() => {
+    if (!closing) return
+    const timer = window.setTimeout(finishClose, CLOSE_FALLBACK_MS)
+    return () => window.clearTimeout(timer)
+  }, [closing, finishClose])
 
   const handleDialogKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Tab') return
@@ -69,11 +99,20 @@ export function Modal({ title, onClose, children, footer, width = '520px' }: Mod
     }
   }
 
+  const handleBackdropTransitionEnd = (event: TransitionEvent<HTMLDivElement>) => {
+    if (!closing) return
+    if (event.target !== event.currentTarget) return
+    if (event.propertyName !== 'opacity') return
+    finishClose()
+  }
+
   return (
     <div
       role="presentation"
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
+      data-closing={closing ? '' : undefined}
+      onClick={requestClose}
+      onTransitionEnd={handleBackdropTransitionEnd}
+      className="terminal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
     >
       <div
         ref={dialogRef}
@@ -85,14 +124,14 @@ export function Modal({ title, onClose, children, footer, width = '520px' }: Mod
         // The backdrop closes on click, so a click inside must not bubble up to it.
         onClick={(event) => event.stopPropagation()}
         style={{ width }}
-        className="flex max-h-full min-h-0 flex-col border border-border-strong bg-surface shadow-2xl outline-none"
+        className="terminal-modal flex max-h-full min-h-0 flex-col border border-border-strong bg-surface shadow-2xl outline-none"
       >
         <header className="flex h-9 shrink-0 items-center border-b border-border bg-surface-raised px-3">
           <h2 className="text-2xs font-semibold tracking-wide text-text uppercase">{title}</h2>
           <button
             type="button"
             aria-label="Close"
-            onClick={onClose}
+            onClick={requestClose}
             className="ml-auto px-2 text-text-muted hover:text-text"
           >
             ✕

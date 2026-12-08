@@ -3,6 +3,92 @@
 @import './finance.css';
 @import '../pages/HoodPage.css';
 
+/*
+ * Shared motion tokens (Emil Kowalski / animate skill). Prefer transform + opacity.
+ * Keep UI under 300ms; modals/toasts may use 200–500ms.
+ */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.terminal-button {
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 160ms var(--ease-out);
+}
+.terminal-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.terminal-modal-backdrop {
+  opacity: 1;
+  transition: opacity 250ms var(--ease-out);
+}
+.terminal-modal-backdrop[data-closing] {
+  opacity: 0;
+}
+.terminal-modal {
+  transform-origin: center;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 250ms var(--ease-out),
+    transform 250ms var(--ease-out);
+}
+.terminal-modal-backdrop[data-closing] .terminal-modal {
+  opacity: 0;
+  transform: scale(0.96);
+}
+@starting-style {
+  .terminal-modal-backdrop {
+    opacity: 0;
+  }
+  .terminal-modal {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.terminal-context-menu {
+  transform-origin: top left;
+  opacity: 0;
+  transform: scale(0.97);
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+.terminal-context-menu[data-ready] {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal-button:active:not(:disabled) {
+    transform: none;
+  }
+  .terminal-modal-backdrop,
+  .terminal-modal,
+  .terminal-context-menu {
+    transition-duration: 120ms;
+  }
+  .terminal-modal,
+  .terminal-context-menu {
+    transform: none !important;
+  }
+  @starting-style {
+    .terminal-modal {
+      transform: none;
+    }
+  }
+  .terminal-context-menu[data-ready] {
+    transform: none;
+  }
+}
+
 .reload-button { position: relative; }
 .reload-button__track {
   position: absolute;
@@ -50,11 +136,28 @@
   color: var(--color-text);
   font-size: 15px;
   line-height: 1.5;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 250ms var(--ease-out),
+    transform 250ms var(--ease-out);
 }
 
 .auth-popup::backdrop {
   background: color-mix(in srgb, var(--color-bg) 78%, transparent);
   backdrop-filter: blur(6px);
+  opacity: 1;
+  transition: opacity 250ms var(--ease-out), backdrop-filter 250ms var(--ease-out);
+}
+
+@starting-style {
+  .auth-popup {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  .auth-popup::backdrop {
+    opacity: 0;
+  }
 }
 
 .auth-popup-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--color-text-muted); }
@@ -111,7 +214,15 @@
   .auth-popup-switch { margin-top: 14px; }
   .auth-popup-footer { margin-top: 18px; padding-top: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .auth-popup-spinner { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .auth-popup-spinner { animation: none; }
+  .auth-popup,
+  .auth-popup::backdrop { transition-duration: 120ms; }
+  .auth-popup { transform: none !important; }
+  @starting-style {
+    .auth-popup { transform: none; }
+  }
+}
 
 /*
  * Terminal palette. Dark only, deliberately: this is a trading workstation that runs

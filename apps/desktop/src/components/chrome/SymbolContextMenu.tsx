@@ -181,7 +181,8 @@ export function SymbolContextMenu({ visibleTabIds, onNavigate, enabled }: {
           if (active >= 0) void items[active].run()
         }
       }}
-      className="fixed z-50 min-w-52 rounded border border-border-strong bg-surface-raised py-1 text-2xs shadow-2xl outline-none"
+      className="terminal-context-menu fixed z-50 min-w-52 rounded border border-border-strong bg-surface-raised py-1 text-2xs shadow-2xl outline-none"
+      data-ready={position ? '' : undefined}
       style={{ left: position?.left ?? menu.x, top: position?.top ?? menu.y, visibility: position ? 'visible' : 'hidden' }}
     >
       <p className="num border-b border-border px-3 pb-1.5 pt-1 font-semibold text-text">{symbol}</p>
