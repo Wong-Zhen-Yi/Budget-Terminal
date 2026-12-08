@@ -49,7 +49,7 @@ try {
         window.runProbe = async () => {
           createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><TechnicalScreenPage onStatusChange={() => {}} onNavigate={(tab, symbol) => { navigated = tab + ':' + symbol }} /></QueryClientProvider>)
           await settle()
-          check(calls === 0 && body().includes('Run a scan to load technical results'), 'Unexpected automatic scan or missing empty state')
+          check(calls === 0 && body().includes('No scan results yet.'), 'Unexpected automatic scan or missing empty state')
           await clickScan()
           check(calls === 1 && document.querySelectorAll('tbody tr').length === 2, 'Above SMA200 screen')
           check(document.querySelector('tbody tr').textContent.includes('AAA'), 'Default volume sort')

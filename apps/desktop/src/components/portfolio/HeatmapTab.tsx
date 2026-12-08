@@ -85,7 +85,7 @@ export function HeatmapTab({ portfolio, rows, visible, compact = false, onStatus
         {!compact ? <Stat label="Priced holdings" value={`${included.length}/${holdings.length}`} /> : null}
         <Stat
           label="Cash"
-          value={`${currency(cash, 0)} / ${!complete ? 'N/A' : totalValue > 0 ? plainPercent((cash / totalValue) * 100) : '--'}`}
+          value={`${currency(cash, 0)} / ${!complete ? '--' : totalValue > 0 ? plainPercent((cash / totalValue) * 100) : '--'}`}
         />
         <Stat label="Return coverage" value={`${tiles.filter((t) => t.changePct !== null).length}/${holdings.length}`} />
         <Stat label="Weighted Move" value={percent(move)} tone={(move ?? 0) >= 0 ? 'text-up' : 'text-down'} />

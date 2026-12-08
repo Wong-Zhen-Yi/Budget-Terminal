@@ -130,13 +130,14 @@ try {
         check(request.force && failure?.state === 'failed' && table().querySelectorAll('tbody tr').length === SEMICONDUCTOR_CATALOG.length, 'Failed refresh must retain catalog and report failure')
         check(client.getQueryData(queryKeys.semiconductors).data.rows[0].market, 'Failed refresh discarded the saved market snapshot')
         mode = 'waiting'; const recovery = window.reloadSemiconductors(); await settle()
-        check(text().includes('Loading company data'), 'Loading progress missing')
+        check(!text().includes('Loading company data') && !document.querySelector('.semi-load-status'), 'Loading must not insert a page status strip')
+        check(table().querySelectorAll('tbody tr').length === SEMICONDUCTOR_CATALOG.length, 'In-flight reload discarded catalog')
         mode = 'success'; releaseLoading(); await recovery; await settle()
-        check(!document.querySelector('[role=alert]'), 'Recovery did not clear warning')
+        check(!document.querySelector('[role=alert]') && !document.querySelector('.semi-load-status'), 'Recovery left a page status strip or warning')
         await window.reloadSemiconductors(); await settle(); check(request.force, 'Explicit reload did not force refresh')
         host.render(null); await settle(); const before = calls; render(); await settle()
         check(calls === before, 'Returning to page triggered an initial fetch')
-        return 'PASS: startup warming, full catalog, supply-chain stages, performance coverage, linked research, view switching, detailed columns, search, sorting, ticker links, sources, comparisons, no selection fetches, forced refresh/F5, loading, partial/total outages, recovery and revisit'
+        return 'PASS: startup warming, full catalog, supply-chain stages, performance coverage, linked research, view switching, detailed columns, search, sorting, ticker links, sources, comparisons, no selection fetches, forced refresh/F5, no load-status strip, partial/total outages, recovery and revisit'
       }
     ` },
     bundle: true, jsx: 'automatic', write: false, format: 'iife', loader: { '.css': 'empty' },

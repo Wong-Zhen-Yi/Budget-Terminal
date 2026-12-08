@@ -18,11 +18,11 @@ export function SubsectorIcon({ group }: { group: SemiconductorGroup }) {
   return <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[group]} /></svg>
 }
 
-export function SupplyChainExplorer({ rows, group, onSelect, loading }: {
+export function SupplyChainExplorer({ rows, group, onSelect }: {
   rows: SemiconductorRow[]
   group: SemiconductorGroup | 'all'
   onSelect: (group: SemiconductorGroup | 'all') => void
-  loading: boolean
+  loading?: boolean
 }) {
   return <section className="semi-ecosystem" aria-label="Semiconductor supply chain">
     <div className="semi-ecosystem-heading">
@@ -40,7 +40,7 @@ export function SupplyChainExplorer({ rows, group, onSelect, loading }: {
           <SubsectorIcon group={id} />
           <div className="semi-stage-copy"><h3>{item.label}</h3><p>{members.length} companies <span className={stats.daily === null ? 'text-text-dim' : stats.daily >= 0 ? 'text-up' : 'text-down'}>{percent(stats.daily)}</span></p>
             <div className="semi-ticker-chips">{leaders.map(row => <span key={row.company.symbol}>{row.company.symbol}</span>)}</div>
-            <small>{stats.quoteCount}/{members.length} daily quotes{!stats.quoteCount && loading ? ' · loading' : ''}</small>
+            <small>{stats.quoteCount}/{members.length} daily quotes</small>
           </div>
         </button>
       })}
@@ -58,7 +58,7 @@ export function SubsectorPerformance({ rows, group, onSelect }: {
   const max = Math.max(...groups.map(item => Math.abs(item.stats.daily ?? 0)), 0.01)
   return <div className="semi-performance" data-subsector-performance>
     <p>Equal-weight daily return · available quotes</p>
-    {groups.map(item => <button key={item.id} aria-pressed={group === item.id} onClick={() => onSelect(group === item.id ? 'all' : item.id)} title={`${item.stats.quoteCount}/${item.stats.count} daily observations`}>
+    {groups.map(item => <button type="button" key={item.id} aria-pressed={group === item.id} onClick={() => onSelect(group === item.id ? 'all' : item.id)} title={`${item.stats.quoteCount}/${item.stats.count} daily observations`}>
       <span className="semi-performance-label">{item.label}<small>{item.stats.quoteCount}/{item.stats.count} quotes</small></span>
       <span className="semi-bar-track" aria-hidden="true"><span className="semi-bar-zero" />{item.stats.daily !== null ? <span className={`semi-bar ${item.stats.daily < 0 ? 'semi-bar-negative' : ''}`} style={{ width: `${Math.abs(item.stats.daily) / max * 50}%` }} /> : null}</span>
       <span className={`num ${item.stats.daily === null ? 'text-text-dim' : item.stats.daily >= 0 ? 'text-up' : 'text-down'}`}>{percent(item.stats.daily)}</span>

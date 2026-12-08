@@ -62,7 +62,7 @@ export function ForexPage({ onStatusChange }: { onStatusChange: (panels: PanelSt
         {articles.length ? <div key={pair} className="min-h-0 flex-1 overflow-y-auto">{articles.map((article) => <button type="button" key={article.id} className="block w-full border-b border-border p-3 text-left hover:bg-surface-raised" onClick={() => { void api.openExternal(article.url).catch(() => setNotice('Could not open the article.')) }}>
           <span className="mb-1 block text-2xs text-text-dim">{article.source} · {article.publishedAt ? new Date(article.publishedAt).toLocaleString() : 'Time unavailable'}</span>
           <span className="text-xs leading-relaxed text-text">{article.title}</span>
-        </button>)}</div> : <PanelMessage>{news.isFetching ? 'Loading related headlines…' : news.data?.meta.freshness === 'failed' || news.error ? 'News unavailable. Use the title-bar reload.' : 'No relevant headlines available for this pair.'}</PanelMessage>}
+        </button>)}</div> : <PanelMessage>{news.isPending ? 'Loading related headlines…' : news.data?.meta.freshness === 'failed' || news.error ? 'News unavailable. Use the title-bar reload.' : 'No relevant headlines available for this pair.'}</PanelMessage>}
       </Panel>
     </div>
   </div>

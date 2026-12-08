@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 
 import { columnsForWidth } from '@shared/news'
 
@@ -65,38 +65,4 @@ export function useProgressiveCount(total: number): number {
   }, [startedAt, total])
 
   return Math.min(visible, total)
-}
-
-/**
- * A number that counts up to its target rather than jumping, for the filter-button counts.
- *
- * `useAnimatedProgress` is a 0..1 sweep for a chart, not a value interpolator, so this is a
- * small sibling rather than a reuse — but it keeps the same `startedAt`-as-state rule for
- * the same StrictMode reason.
- */
-export function useCountUp(target: number, durationMs = 220): number {
-  const [value, setValue] = useState(target)
-  const [startedAt, setStartedAt] = useState(0)
-  const from = useRef(target)
-
-  useEffect(() => {
-    from.current = value
-    setStartedAt(performance.now())
-    // Only the target drives the animation; `value` is where it happens to start from.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target])
-
-  useEffect(() => {
-    if (startedAt === 0) return
-    let frame = 0
-    const step = (now: number) => {
-      const elapsed = Math.min(1, (now - startedAt) / durationMs)
-      setValue(Math.round(from.current + (target - from.current) * elapsed))
-      if (elapsed < 1) frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(frame)
-  }, [startedAt, target, durationMs])
-
-  return value
 }

@@ -91,12 +91,10 @@ export function VstPage({ onStatusChange, onNavigate }: {
     <button type="button" className="text-accent hover:underline" onClick={() => void api.openExternal(operations.sourceUrl)}>Quarterly filing</button>
     <span>{operations.period} · ended {operations.periodEnd} · filed {operations.publishedAt}</span>
   </div> : null
-  const status = notice || (busy ? 'Loading VST…' : query.error ? 'VST load failed' : query.data ? (earnings?.period ?? 'Earnings period unavailable') : 'VST data unavailable')
-
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-auto p-2" data-vst-page>
     <div className="flex shrink-0 flex-wrap items-center gap-1">
       <h1 className="pr-2 text-sm font-semibold text-text">VST — Vistra Energy</h1>
-      <span className="ml-auto min-w-0 flex-1 truncate text-right text-2xs text-text-muted" role="status">{status}</span>
+      {notice ? <span className="ml-auto min-w-0 flex-1 truncate text-right text-2xs text-text-muted">{notice}</span> : <span className="ml-auto min-w-0 flex-1" />}
 
       <div className="mobile-tab-strip contents gap-1" role="group" aria-label="Related research">
         <Button disabled={!payload || VST_BLOCKS.every(block => payload.progress[block] === 'unavailable')} onClick={() => void onExport()}>Export snapshot</Button>

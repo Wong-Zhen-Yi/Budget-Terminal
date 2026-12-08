@@ -4,11 +4,9 @@ import type { NewsFilter, NewsSort } from '@shared/news'
 import { Button } from '@/components/ui/Button'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Select } from '@/components/ui/Select'
-import { useCountUp } from './hooks'
-
 /**
  * The header controls: the three filter buttons with live counts, the free-text filter, the
- * sort, Refresh, Export and the status line — `init_page34`'s controls row.
+ * sort, Export and the status line — `init_page34`'s controls row.
  */
 
 const FILTERS: ReadonlyArray<{ key: NewsFilter; label: string }> = [
@@ -31,7 +29,6 @@ export const toneClass: Record<Tone, string> = {
   negative: 'text-down',
 }
 
-/** The count animates rather than snapping, so a refresh reads as the list changing. */
 function FilterButton({
   label,
   count,
@@ -43,10 +40,9 @@ function FilterButton({
   active: boolean
   onClick: () => void
 }) {
-  const shown = useCountUp(count)
   return (
     <Button variant="toggle" active={active} onClick={onClick}>
-      {label} <span className="num pl-1">({shown})</span>
+      {label} <span className="num pl-1">({count})</span>
     </Button>
   )
 }

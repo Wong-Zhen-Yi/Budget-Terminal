@@ -35,13 +35,13 @@
 .dictionary-browser { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 17px 10px 12px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); }
 .dictionary-eyebrow { margin: 0; color: var(--color-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
 .dictionary-browser > .dictionary-eyebrow { padding: 0 8px 8px; flex: none; }
-.dictionary-categories { max-height: 58%; min-height: 92px; overflow-y: auto; flex-shrink: 1; padding: 1px 3px 3px; }
+.dictionary-categories { max-height: 58%; min-height: 92px; overflow-y: auto; flex-shrink: 1; padding: 4px 3px 3px; }
 .dictionary-categories button, .dictionary-terms button { display: flex; align-items: center; gap: 8px; width: 100%; border: 1px solid transparent; border-radius: 5px; padding: 5px 6px; color: var(--color-text-muted); font-size: 14px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
 .dictionary-categories button[aria-current], .dictionary-terms button[aria-current] { background: var(--color-accent-dim); color: var(--color-text); border-color: var(--color-accent); }
 .dictionary-categories button:hover, .dictionary-terms button:hover, .dictionary-term-links button:hover, .dictionary-context nav button:hover { color: var(--color-text); background: var(--color-surface-hover); }
 .dictionary-terms-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 8px 7px; padding-top: 13px; border-top: 1px solid var(--color-border); flex: none; }
 .dictionary-terms-heading > span { color: var(--color-text-muted); font-size: 11px; }
-.dictionary-terms { min-height: 100px; overflow-y: auto; flex: 1; padding: 1px 3px; }
+.dictionary-terms { min-height: 100px; overflow-y: auto; flex: 1; padding: 4px 3px 3px; }
 .dictionary-terms button { padding-top: 7px; padding-bottom: 7px; }
 .dictionary-terms button > span { flex: 1; min-width: 0; }
 .dictionary-terms svg { width: 13px; height: 13px; color: var(--color-accent-hover); }

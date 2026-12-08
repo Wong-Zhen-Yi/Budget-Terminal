@@ -74,13 +74,12 @@ export function MuPage({ onStatusChange, onNavigate }: {
     ...(['dram', 'nand'] as const).map(key => ({ key, header: key.toUpperCase(), wrap: true,
       cell: (row: typeof memoryRows[number]) => <div className="flex items-start gap-2"><span className="min-w-0 flex-1">{metricText(row[key])}</span><Source metric={row[key]} /></div> })),
   ]
-  const status = notice || (busy ? 'Loading MU…' : query.error ? 'MU load failed' : query.data ? (earnings?.period ?? 'Earnings period unavailable') : 'MU data unavailable')
   const otherMemory = memory?.metrics.filter(row => !/^(dram|nand)/.test(row.id)) ?? []
 
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-auto p-2" data-mu-page>
     <div className="flex shrink-0 flex-wrap items-center gap-1">
       <h1 className="pr-2 text-sm font-semibold text-text">MU — Micron Technology</h1>
-      <span className="ml-auto min-w-0 flex-1 truncate text-right text-2xs text-text-muted" role="status">{status}</span>
+      {notice ? <span className="ml-auto min-w-0 flex-1 truncate text-right text-2xs text-text-muted">{notice}</span> : <span className="ml-auto min-w-0 flex-1" />}
 
       <div className="mobile-tab-strip contents gap-1" role="group" aria-label="Related research">
         <Button disabled={!payload || MU_BLOCKS.every(block => payload.progress[block] === 'unavailable')} onClick={() => void onExport()}>Export snapshot</Button>

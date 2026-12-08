@@ -99,8 +99,8 @@ export function TechnicalScreenPage({
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search ticker or company"
             aria-label="Search technical results" className="h-7 w-48 border border-border-strong bg-surface-raised px-2 text-2xs text-text outline-none focus:border-accent" />
         </MobileDisclosure>
-        <span className="ml-auto min-w-0 flex-1 truncate text-right text-2xs text-text-muted" role="status" title={payload ? `Completed ${dateTime(payload.completedAt)}` : undefined}>
-          {scan.isPending ? 'Fetching daily history…' : failure ? 'Scan failed. See Settings for details.' : expired && !payload ? 'Saved scan expired — run again' : ''}
+        <span className="ml-auto min-w-0 flex-1 truncate text-right text-2xs text-text-muted" title={payload ? `Completed ${dateTime(payload.completedAt)}` : undefined}>
+          {failure ? 'Scan failed. See Settings for details.' : expired && !payload ? 'Saved scan expired — run again' : ''}
         </span>
       </section>
 
@@ -118,7 +118,7 @@ export function TechnicalScreenPage({
       ) : null}
       <DataTable columns={columns} rows={rows} rowKey={(row) => row.ticker} rowSymbol={(row) => row.ticker} layout="fixed" minWidth="900px"
         defaultSort={{ key: 'volume', direction: 'desc' }} onRowDoubleClick={(row) => onNavigate('stocks', row.ticker)}
-        empty={payload ? (matches ? 'No matches for this search.' : `No stocks matched ${selected.label} in this scan.`) : 'Run a scan to load technical results.'} />
+        empty={payload ? (matches ? 'No matches for this search.' : `No stocks matched ${selected.label} in this scan.`) : scan.isPending ? 'Scanning the Quant shortlist…' : 'No scan results yet.'} />
     </div>
   )
 }
