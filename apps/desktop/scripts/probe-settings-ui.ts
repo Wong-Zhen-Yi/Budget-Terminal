@@ -132,6 +132,16 @@ try {
       check(idleSwitch.getAttribute('aria-checked') === 'false' && !window.fixtureIdle.enabled && idleMinutes.disabled, 'Idle mode did not turn off')
       idleSwitch.click(); await wait(80)
       check(idleSwitch.getAttribute('aria-checked') === 'true' && window.fixtureIdle.enabled && window.fixtureIdle.timeoutMinutes === 12, 'Idle mode did not turn back on with its saved timeout')
+      const localRow = () => card('labs').querySelector('.local-agent-setup')
+      const localButton = name => [...localRow().querySelectorAll('button')].find(button => button.textContent === name)
+      check(visible(localRow()) && localRow().textContent.includes('Ollama is not installed.') && localButton('Install Ollama') && !localButton('Install Ollama').disabled && !localButton('Download model'),
+        'Local agent setup must offer Install Ollama when Ollama is missing')
+      localButton('Install Ollama').click(); await wait(80)
+      check(window.fixtureLocalAgentActions.at(-1) === 'install' && window.fixtureLocalAgent.installed && localButton('Download model') && !localButton('Download model').disabled,
+        'Install Ollama must be requested from Labs and then offer Download model')
+      localButton('Download model').click(); await wait(80)
+      check(window.fixtureLocalAgent.model === 'qwen3:8b' && localRow().textContent.includes('Ready') && !localButton('Install Ollama') && !localButton('Download model'),
+        'Download model must leave the local agent ready')
       // The main process pushes idle state; the page pauses animations and the clock while idle.
       window.fixtureIdleListener({ ...window.fixtureIdle, desktopIdle: true, appIdle: true }); await wait(40)
       check(document.documentElement.hasAttribute('data-idle'), 'Idle state must reach the page')
@@ -141,6 +151,8 @@ try {
       check(visible(card('labs')), 'Search must find idle mode in Labs')
       await setSearch('autostart')
       check(visible(card('labs')), 'Search must find launch on startup in Labs')
+      await setSearch('ollama')
+      check(visible(card('labs')), 'Search must find the local agent in Labs')
       await setSearch('')
       useSettingsNavigation.getState().openDiagnostics(); await wait(80)
       check(visible(card('logs')), 'Diagnostics navigation must reveal the log panel')
@@ -410,6 +422,8 @@ try {
     window.fixtureKeys = { finnhub: false, fmp: false }
     window.syncCommands = []
     window.fixtureLaunchOnStartup = { supported: true, enabled: false }
+    window.fixtureLocalAgentActions = []
+    window.fixtureLocalAgent = { supported: true, gpu: 'ready', installed: false, running: false, model: null, recommended: 'qwen3:8b', phase: 'idle', progress: '', summary: 'Ollama is not installed.' }
     window.fixtureIdle = { enabled: true, timeoutMinutes: 5, desktopIdle: false, appIdle: false, lastDesktopActivity: 0, lastMobileActivity: 0, desktopIdleSince: 0, saved: true }
     window.fixtureIdleActivity = 0
     window.fixtureSync = { url: 'https://fixture.convex.cloud', configured: true, signedIn: false, encryptionAvailable: true, state: 'disconnected', pending: false }
@@ -445,6 +459,14 @@ try {
         window.fixtureLaunchOnStartup = { ...window.fixtureLaunchOnStartup, enabled }
         return { ...window.fixtureLaunchOnStartup }
       },
+      localAgentStatus: async () => ({ ...window.fixtureLocalAgent }),
+      configureLocalAgent: async action => {
+        window.fixtureLocalAgentActions.push(action)
+        if (action === 'install') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, installed: true, running: true, summary: 'Ollama is running. Select Download model to add Qwen3 8B.' }
+        if (action === 'pull') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, installed: true, running: true, model: 'qwen3:8b', summary: 'Ready. Qwen3 8B is on this computer. Select Use local model on the Agents page.' }
+        return { ...window.fixtureLocalAgent }
+      },
+      onLocalAgentChanged: () => () => {},
       marketApiKeys: async () => envelope({ configured: { ...window.fixtureKeys }, encryptionAvailable: true }),
       mutateMarketApiKeys: async request => {
         window.fixtureKeys[request.provider] = request.type === 'save'

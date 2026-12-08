@@ -24,7 +24,7 @@ const LOW_TIER: Record<AgentRuntime, RegExp> = { 'claude-code': /^claude-haiku-\
 const MISSING_MODEL: Record<AgentRuntime, string> = {
   'claude-code': 'Claude Code did not list a Haiku model for this account. Update Claude Code, then select Check again.',
   codex: 'Codex did not list a Luna model for this account. Update Codex, then select Check again.',
-  ollama: 'Ollama has no suitable local model. Run `ollama pull qwen3:8b`, then select Check again.',
+  ollama: 'Ollama has no suitable local model. Open Settings → Labs → Local agent and select Download model.',
 }
 export function cliAgentModels(runtime: AgentRuntime, models: readonly Model[]): Model[] {
   const newest = models.filter(model => !model.hidden && LOW_TIER[runtime].test(model.model)).sort(compareModelVersions)[0]

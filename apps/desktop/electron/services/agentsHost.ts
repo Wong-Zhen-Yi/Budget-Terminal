@@ -243,6 +243,19 @@ export async function agentsImage(id: string) {
   try { return ok(await agent().image(id), 'Private chat image') }
   catch { return failed(null, 'The saved chat image is unavailable. Reopen its chat or attach the image again.', 'Private chat image') }
 }
+/** Re-read Ollama after Settings installs it or downloads the model, and connect when Agents is idle. */
+export async function refreshLocalAgentRuntime(): Promise<void> {
+  ollamaAccount.forget()
+  const cli = await refreshCli(true)
+  try {
+    const session = agent()
+    const snap = session.snapshot()
+    if (snap.busy || snap.autonomy) return
+    const listed = snap.models.some(model => model.id.startsWith('ollama/'))
+    if (snap.connected && cli.ollama?.signedIn && !listed) session.disconnect()
+    if (!session.snapshot().connected) await session.command({ type: 'connect' })
+  } catch { /* Agents keeps its current session. The next Check again reports a failure. */ }
+}
 export async function flushAgents() {
   lifecycle++
   await stopTelegram()

@@ -21,4 +21,4 @@ directly. Do not reintroduce Pi or API-key providers without the user asking; An
 also rule out reading Claude.ai tokens on the user's behalf.
 
 ## Update (2026-12-08)
-The user asked for a local agent. Ollama is a third runtime: one suitable tool-capable model already pulled on this computer (about 7B to 14B when one is installed), talking only to the loopback Ollama API. It runs only when a discrete GPU is present. No API key, no bundled runtime, and no web search. Claude Haiku remains the default when Claude Code is ready. Pi and API-key providers stay out.
+The user asked for a local agent. Ollama is a third runtime: one suitable tool-capable model (about 7B to 14B), talking only to the loopback Ollama API. It runs only when a discrete GPU is present. No API key, no bundled runtime, and no web search. Claude Haiku remains the default when Claude Code is ready. Pi and API-key providers stay out. Settings → Labs → Local agent downloads the official Ollama build into the user folder and pulls qwen3:8b when those buttons are selected, so setup does not require a separate terminal.

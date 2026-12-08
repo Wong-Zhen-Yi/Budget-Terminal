@@ -14,7 +14,7 @@ import { cancelMcpCall, configureMcp, getMcpStatus, testMcpConnection } from '..
 import { publishSavedDataChanged, subscribeSavedDataChanged } from '../services/savedDataEvents.js'
 import { articleFilename } from '../shared/articles.js'
 import { articlePdfRequestSchema, writeArticlePdfs } from '../services/articlePdf.js'
-import { agentsCommand, agentsImage, agentsStatus, closeAgents } from '../services/agentsHost.js'
+import { agentsCommand, agentsImage, agentsStatus, closeAgents, refreshLocalAgentRuntime } from '../services/agentsHost.js'
 import type { AgentsCommand } from '../shared/agents.js'
 import { rendererCacheFlushed } from '../services/rendererCacheShutdown.js'
 import { notificationsStatus, notificationsCommand, onNotificationClick } from '../services/notificationsHost.js'
@@ -26,6 +26,7 @@ import { finnhubQuotes } from '../services/finnhubQuotes.js'
 import { marketApiKeys } from '../services/marketApiKeysHost.js'
 import { appUpdateStatus, checkForUpdates, restartToUpdate } from '../services/appUpdates.js'
 import { configureLaunchOnStartup, launchOnStartupStatus } from '../services/launchOnStartup.js'
+import { configureLocalAgent, localAgentStatus, setLocalAgentSettled } from '../services/localAgentSetup.js'
 import { broadcastMobile, configureMobileAccess, mobileAccessStatus, mobileIdle } from '../services/mobileHost.js'
 
 /** A phone that made a call within this window keeps Finnhub on its foreground schedule. */
@@ -99,6 +100,16 @@ export function registerIpcHandlers(
   handle(CHANNELS.configureMobileAccess, (_event, value) => configureMobileAccess(value))
   handle(CHANNELS.launchOnStartupStatus, () => launchOnStartupStatus())
   handle(CHANNELS.configureLaunchOnStartup, (_event, enabled: unknown) => configureLaunchOnStartup(enabled))
+  setLocalAgentSettled(() => {
+    void (async () => {
+      try { await refreshLocalAgentRuntime() } catch { /* Agents keeps its current session. */ }
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (!window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(CHANNELS.localAgentChanged)
+      }
+    })()
+  })
+  handle(CHANNELS.localAgentStatus, () => localAgentStatus())
+  handle(CHANNELS.configureLocalAgent, (_event, action: unknown) => configureLocalAgent(action))
   handle(CHANNELS.launchMobileWindow, async (event, viewport: unknown) => {
     const parent = BrowserWindow.fromWebContents(event.sender)
     if (!parent || !isMobileViewportId(viewport)) throw new Error('Choose a supported mobile viewport size.')
