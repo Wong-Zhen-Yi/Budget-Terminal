@@ -10,7 +10,6 @@
 .semi-summary > div { border-left:1px solid var(--color-border); padding-left:16px; text-align:right; }
 .semi-summary strong { display:block; font-size:16px; }
 .semi-summary > div > span { display:block; font-size:11px; color:var(--color-text-muted); margin-top:4px; }
-.semi-load-status { display:flex; align-items:center; gap:12px; color:var(--color-text-muted); font-size:12px; }
 .semi-nav { display:flex; flex-wrap:wrap; gap:20px; border-bottom:1px solid var(--color-border); }
 .semi-nav button { padding:10px 2px; border-bottom:2px solid transparent; color:var(--color-text-muted); cursor:pointer; }
 .semi-nav button[aria-pressed=true] { color:var(--color-accent-hover); border-bottom-color:var(--color-accent-hover); }
@@ -65,7 +64,6 @@
 .semi-feed-tabs button[aria-pressed=true] { color:var(--color-accent-hover); }
 @media (max-width:1250px) {
   .semi-summary { flex:1; }
-  .semi-load-status { width:100%; justify-content:flex-end; }
   .semi-stages { gap:20px; padding:0; }
   .semi-stage { padding:12px; gap:8px; }
   .semi-process-stage:not(:nth-child(4))::after { width:20px; font-size:18px; }

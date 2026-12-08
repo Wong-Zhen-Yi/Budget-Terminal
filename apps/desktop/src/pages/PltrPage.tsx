@@ -102,7 +102,7 @@ export function PltrPage({ onStatusChange, onNavigate }: {
             <div className="flex min-h-0 flex-[3] flex-col overflow-hidden p-2" data-pltr-price-range={range} data-pltr-candle-count={candles.length}>{candles.length ? <CandlestickChart candles={candles} /> : <PanelMessage>{marketQuery.isFetching ? 'Loading price history…' : 'Price history unavailable.'}</PanelMessage>}</div>
             <div className="shrink-0 border-t border-border px-2 pt-1 text-2xs text-text-muted">Daily volume · shares</div>
             <div className="pltr-volume flex min-h-0 flex-1 flex-col overflow-hidden px-2 pb-1"><VolumeChart candles={candles} /></div>
-            <div className="shrink-0 border-t border-border px-2 py-1 text-2xs text-text-muted">USD · daily bars{market?.chart.candles.at(-1) ? ` as of ${new Date(market.chart.candles.at(-1)!.time * 1000).toISOString().slice(0, 10)}` : ''}</div>
+            <div className="shrink-0 border-t border-border px-2 py-1 text-2xs text-text-muted" title={market?.chart.candles.at(-1) ? `Last bar ${new Date(market.chart.candles.at(-1)!.time * 1000).toISOString().slice(0, 10)}` : undefined}>USD · daily bars</div>
           </Panel>
           {valuation}
         </div>

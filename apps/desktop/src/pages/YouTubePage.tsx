@@ -228,20 +228,7 @@ export function YouTubePage({ onStatusChange }: { onStatusChange: (panels: Panel
   }, [returnRequest, playingVideo, sorted, pageSize])
   const busy = refreshing || query.isFetching
   const hasFilters = Boolean(filter.trim() || activeTicker)
-  const status = useMemo<{ text: string; tone: 'muted' | 'positive' | 'warning' | 'negative' }>(() => {
-    const failure = refreshError || query.error?.message || (query.data?.meta.freshness === 'failed' ? query.data.meta.failureReason || 'Request failed' : '')
-    if (failure) return { text: 'YouTube refresh failed: ' + failure, tone: 'negative' }
-    if (portfolioQuery.isPending) return { text: 'Loading portfolio tickers…', tone: 'muted' }
-    if (portfolioQuery.error) return { text: 'Holdings could not load: ' + portfolioQuery.error.message, tone: 'negative' }
-    if (!tickers.length) return { text: 'Add portfolio tickers to discover videos.', tone: 'warning' }
-    if (busy) return { text: payload ? 'Refreshing videos · showing loaded results' : 'Loading portfolio videos…', tone: 'muted' }
-    if (!payload) return { text: 'Waiting for portfolio videos…', tone: 'muted' }
-    const freshness = query.data?.meta.freshness
-    if (freshness === 'stale' || freshness === 'partial') {
-      return { text: freshness === 'stale' ? 'Showing saved results' : 'Some results are unavailable', tone: 'warning' }
-    }
-    return { text: payload.warnings.length ? '' : 'Videos up to date', tone: 'positive' }
-  }, [busy, payload, portfolioQuery.error, portfolioQuery.isPending, query.data, query.error, refreshError, tickers.length])
+  const feedFailed = Boolean(refreshError || query.error || query.data?.meta.freshness === 'failed' || portfolioQuery.error)
 
   const onSort = (value: string) => {
     const [column, descending] = value.split(':')
@@ -262,10 +249,10 @@ export function YouTubePage({ onStatusChange }: { onStatusChange: (panels: Panel
     setTickerFilter('')
     setPage(0)
   }
-  const emptyTitle = hasFilters && sorted.length ? 'No matching videos' : busy ? 'Loading your feed' : 'No videos available'
+  const emptyTitle = hasFilters && sorted.length ? 'No matching videos' : !tickers.length ? 'Add portfolio tickers' : busy ? 'Loading your feed' : 'No videos available'
   const emptyMessage = hasFilters && sorted.length ? 'Try a different ticker or search term.' : !tickers.length
-    ? 'Save tickers in a portfolio to see their recent research videos here.'
-    : status.tone === 'negative' ? 'Use Reload (F5) to try again. Failure details are shown above.'
+    ? 'Save tickers in a portfolio to discover their recent research videos here.'
+    : feedFailed ? 'Use Reload (F5) to try again. See Settings for details.'
     : 'Videos with at least 1,000 views from the last 90 days will appear here.'
   const currentSort = sortColumn < 0 ? '-1:false' : sortColumn + ':' + sortDescending
   const updatedAt = payload?.fetchedAt ?? 0
@@ -293,7 +280,6 @@ export function YouTubePage({ onStatusChange }: { onStatusChange: (panels: Panel
       </div>
       <div className="youtube-status-line">
         <span className="youtube-count" title={payload?.fetchedAt ? `Updated ${new Date(updatedAt).toLocaleString()}` : undefined}>{visible.length === sorted.length ? sorted.length + ' videos' : visible.length + ' of ' + sorted.length + ' videos'} · {payload?.tickersTotal ?? tickers.length} tickers</span>
-        {status.text && <span className={'youtube-status youtube-status--' + status.tone} role="status" title={status.text}><i aria-hidden="true" /><span>{status.text}</span></span>}
       </div>
 
       <div className="youtube-body">

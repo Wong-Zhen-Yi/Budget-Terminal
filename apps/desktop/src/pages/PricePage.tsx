@@ -70,26 +70,13 @@ export function PricePage({
     tickerElements.current.get(selectedTicker)?.scrollIntoView({ block: 'nearest' })
   }, [selectedTicker])
 
-  const status = useMemo<{ text: string; tone: Tone } | null>(() => {
-    if (notice) return notice
-    if (screen.isFetching) {
-      return {
-        text: `Loading ${preciseCurrency(minimumPrice)} to ${preciseCurrency(maximumPrice)}...`,
-        tone: 'muted',
-      }
-    }
-    if (screen.data?.meta.freshness === 'failed') {
-      return {
-        text: `Error: ${screen.data.meta.failureReason ?? 'Price screen unavailable'}`,
-        tone: 'negative',
-      }
-    }
-    if (!payload) return { text: 'Enter a price range and select Fetch.', tone: 'muted' }
-    if (!payload.rows.length) {
-      return { text: 'No qualifying companies found in this price range.', tone: 'warning' }
-    }
-    return null
-  }, [notice, screen.isFetching, screen.data, minimumPrice, maximumPrice, payload])
+  const tableEmpty = screen.isFetching
+    ? 'Loading companies in this price range…'
+    : screen.data?.meta.freshness === 'failed'
+      ? 'Price screen unavailable. See Settings for details.'
+      : payload
+        ? 'No qualifying companies found.'
+        : 'Fetch a price range to load companies.'
 
   const fetchRange = useCallback(async () => {
     setNotice(null)
@@ -156,7 +143,7 @@ export function PricePage({
       {
         key: 'volume',
         header: 'Volume',
-        cell: (row) => row.volume == null ? 'N/A' : row.volume.toLocaleString('en-US'),
+        cell: (row) => row.volume == null ? '--' : row.volume.toLocaleString('en-US'),
         sortValue: (row) => row.volume ?? null,
         align: 'right',
         numeric: true,
@@ -221,19 +208,19 @@ export function PricePage({
             />
           </div>
           <Button variant="accent" onClick={() => void fetchRange()} disabled={screen.isFetching}>
-            {screen.isFetching ? 'Fetching...' : 'Fetch'}
+            {screen.isFetching ? 'Fetching…' : 'Fetch'}
           </Button>
-          {status && (
-            <span role="status" className={`ml-auto px-1 text-right text-2xs ${toneClass[status.tone]}`}>
-              {status.text}
+          {notice ? (
+            <span role="alert" className={`ml-auto px-1 text-right text-2xs ${toneClass[notice.tone]}`}>
+              {notice.text}
             </span>
-          )}
+          ) : null}
         </div>
 
         <div className="price-panes flex min-h-0 flex-1">
           <div
             className="flex min-h-0 shrink-0 flex-col overflow-hidden border border-border"
-            style={{ width: tableWidth, maxWidth: '65%' }}
+            style={{ width: tableWidth, maxWidth: `calc(100% - ${MIN_PLOT_WIDTH}px)` }}
           >
             <DataTable
               columns={columns}
@@ -246,7 +233,7 @@ export function PricePage({
               rowClassName={(row) =>
                 row.ticker === selectedTicker ? 'bg-accent-dim/60' : ''
               }
-              empty={payload ? 'No qualifying companies found.' : 'Fetch a price range to load companies.'}
+              empty={tableEmpty}
             />
           </div>
 
@@ -259,6 +246,8 @@ export function PricePage({
             <PriceScatterPlot
               rows={payload?.rows ?? []}
               loaded={payload !== null}
+              loading={screen.isFetching}
+              failed={screen.data?.meta.freshness === 'failed'}
               selectedTicker={selectedTicker}
               onSelectTicker={setSelectedTicker}
             />

@@ -87,7 +87,7 @@ function DetailTable({ headers, rows }: { headers: string[]; rows: ReactNode[][]
           {rows.map((row, rowIndex) => (
             <tr key={rowIndex} className="border-b border-border/60 last:border-0">
               {row.map((cell, cellIndex) => (
-                <td key={cellIndex} className="truncate px-1 py-1 text-center text-2xs text-text" title={typeof cell === 'string' ? cell : undefined}>
+                <td key={cellIndex} className="px-1 py-1 text-center text-2xs text-text break-words" title={typeof cell === 'string' ? cell : undefined}>
                   {cell}
                 </td>
               ))}

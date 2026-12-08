@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSemiconductors } from '@/api/semiconductorsQueries'
 import { api } from '@/api/client'
-import { effectiveFreshness, useSnapshotClock } from '@/api/snapshotHealth'
+import { useSnapshotClock } from '@/api/snapshotHealth'
 import { FRESHNESS } from '@shared/freshness'
 import { SEMICONDUCTOR_CATALOG, SEMICONDUCTOR_COVERAGE_NOTE, SEMICONDUCTOR_REVIEW_DATE } from '@shared/semiconductorCatalog'
 import { SEMICONDUCTOR_GROUPS, rowReturns, semiconductorComparison, semiconductorNews, semiconductorOverview, semiconductorLaneStatus } from '@shared/semiconductors'
@@ -47,7 +47,6 @@ export function SemiconductorsPage({ onStatusChange, onNavigate }: {
   // profiles. Its dependency expiry, not the oldest profile's retrieval age,
   // determines whether the whole snapshot is still usable as current data.
   const freshnessMs = query.data?.meta.expiresAt !== undefined ? Infinity : FRESHNESS.semiconductors
-  const freshness = query.data ? effectiveFreshness(query.data, now, freshnessMs) : 'unavailable'
   const selected = rows.find(row => row.company.symbol === symbol) ?? rows[0]
   const overview = useMemo(() => semiconductorOverview(rows), [rows])
   const returns = useMemo(() => new Map(rows.map(row => [row.company.symbol, rowReturns(row, now)])), [rows, now])
@@ -191,7 +190,6 @@ export function SemiconductorsPage({ onStatusChange, onNavigate }: {
         <div title={`${overview.unchanged} unchanged · ${overview.quoteCount}/${overview.count} daily quotes`}><strong className="num">{overview.quoteCount ? <><span className="text-up">{overview.advancing} ↑</span> / <span className="text-down">{overview.declining} ↓</span></> : '--'}</strong><span>Daily breadth</span></div>
         <div title={`${overview.quoteCount}/${overview.count} observations · equal weight`}><strong className="num">{signed(overview.daily)}</strong><span>Equal-weight daily return</span></div>
       </div>
-      <div className="semi-load-status"><span role="status">{busy ? 'Loading company data…' : query.error || freshness === 'failed' ? 'Company data unavailable. See Settings for details.' : `${rows.filter(row => row.market).length}/${rows.length} market snapshots`}</span></div>
     </div>
     <nav className="semi-nav" aria-label="Semiconductor views">{([
       ['supply', 'Supply chain'], ['companies', 'Companies'], ['compare', 'Compare'], ['news', 'News & earnings'],

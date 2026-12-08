@@ -31,40 +31,40 @@ export function NewsTickerSearchBar({
   }
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1">
-      <span className="pr-1 text-2xs text-text-muted">Outside-portfolio ticker news</span>
+    <div className="flex shrink-0 flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="pr-1 text-2xs text-text-muted">Outside-portfolio ticker news</span>
 
-      <input
-        type="text"
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') submit()
-          if (event.key === 'Escape') event.stopPropagation()
-        }}
-        placeholder={`Up to ${TICKER_SEARCH_MAX_SYMBOLS} tickers, separated by commas or spaces`}
-        aria-label="Search news for tickers outside the portfolio"
-        autoComplete="off"
-        spellCheck={false}
-        className="news-ticker-search no-drag h-8 min-w-[22rem] flex-1 border border-border-strong bg-surface-raised px-2 text-2xs text-text outline-none placeholder:text-text-dim focus:border-accent"
-      />
+        <input
+          type="text"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') submit()
+            if (event.key === 'Escape') event.stopPropagation()
+          }}
+          placeholder={`Up to ${TICKER_SEARCH_MAX_SYMBOLS} tickers, separated by commas or spaces`}
+          aria-label="Search news for tickers outside the portfolio"
+          autoComplete="off"
+          spellCheck={false}
+          className="news-ticker-search no-drag h-8 min-w-[22rem] flex-1 border border-border-strong bg-surface-raised px-2 text-2xs text-text outline-none placeholder:text-text-dim focus:border-accent"
+        />
 
-      <Button variant="accent" onClick={submit} disabled={busy || !draft.trim()}>
-        {busy ? 'Searching...' : 'Search'}
-      </Button>
-      <Button
-        onClick={() => {
-          setDraft('')
-          onClear()
-        }}
-        disabled={!active && !draft}
-      >
-        Clear
-      </Button>
+        <Button variant="accent" onClick={submit} disabled={busy || !draft.trim()}>
+          {busy ? 'Searching…' : 'Search'}
+        </Button>
+        <Button
+          onClick={() => {
+            setDraft('')
+            onClear()
+          }}
+          disabled={!active && !draft}
+        >
+          Clear
+        </Button>
+      </div>
 
-      <span className="ml-2 min-w-0 flex-1 truncate text-2xs text-text-dim" title={status}>
-        {status}
-      </span>
+      <p className="text-2xs text-text-dim">{status}</p>
     </div>
   )
 }

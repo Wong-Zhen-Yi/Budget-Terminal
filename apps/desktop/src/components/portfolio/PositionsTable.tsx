@@ -119,7 +119,7 @@ export function PositionsTable({
       align: 'right',
       numeric: true,
       sortValue: (row) => (row.hasQuote ? row.price : null),
-      cell: (row) => (row.hasQuote ? <span title={row.priceSource}>{currency(row.price)}{row.priceBasis === 'equity-perp-mark' ? <span className="ml-1 text-[9px] text-accent">PERP</span> : null}</span> : <span title={row.unavailableReason}>N/A</span>),
+      cell: (row) => (row.hasQuote ? <span title={row.priceSource}>{currency(row.price)}{row.priceBasis === 'equity-perp-mark' ? <span className="ml-1 text-[9px] text-accent">PERP</span> : null}</span> : <span title={row.unavailableReason}>--</span>),
     },
     {
       key: 'change',
@@ -161,7 +161,7 @@ export function PositionsTable({
       sortValue: (row) => row.dollarGain,
       cell: (row) => (
         <span className={row.dollarGain === null ? 'text-text-muted' : row.dollarGain >= 0 ? 'text-up' : 'text-down'}>
-          {row.dollarGain === null ? 'N/A' : `${row.dollarGain >= 0 ? '+' : '-'}${currency(Math.abs(row.dollarGain))}`}
+          {row.dollarGain === null ? '--' : `${row.dollarGain >= 0 ? '+' : '-'}${currency(Math.abs(row.dollarGain))}`}
         </span>
       ),
     },

@@ -92,10 +92,10 @@ export function SummaryBar({
         </Chip>
 
         <Metric label="Stock P&L" tone={!summary.complete ? 'text-text-muted' : summary.stockPnl >= 0 ? 'text-up' : 'text-down'}>
-          {summary.complete ? signedCurrency(summary.stockPnl) : 'N/A'}
+          {summary.complete ? signedCurrency(summary.stockPnl) : '--'}
         </Metric>
         <Metric label="Options P&L" tone={optionsPnl === null ? 'text-text-muted' : optionsPnl >= 0 ? 'text-up' : 'text-down'}>
-          {optionsPnl === null ? 'N/A' : signedCurrency(optionsPnl)}
+          {optionsPnl === null ? '--' : signedCurrency(optionsPnl)}
         </Metric>
         <Metric label="Positions">{integer(summary.positionCount)}</Metric>
         <Metric label={summary.complete ? 'Included stocks + cash − margin' : 'Known stocks + cash − margin'}>{total}</Metric>

@@ -190,7 +190,7 @@ export function OptionsTable({
       cell: (row) => (row.hasMark ? <span className={row.markStale ? 'text-warn' : undefined}
         title={`${row.source ?? 'Yahoo Finance last trade'} · ${row.asOf === undefined ? 'Trade time unavailable' : `${new Date(row.asOf).toLocaleString()} · ${Math.max(0, (Date.now() - row.asOf) / 3600_000).toFixed(1)} hours old`}${row.markReason ? ` · ${row.markReason}` : ''}`}>
         {decimals(row.currentPrice, 2)}{row.markStale ? ' (stale)' : ''}
-      </span> : 'N/A'),
+      </span> : '--'),
     },
     {
       key: 'vol',
@@ -198,7 +198,7 @@ export function OptionsTable({
       align: 'right',
       numeric: true,
       sortValue: (row) => row.volume,
-      cell: (row) => row.hasMark ? integer(row.volume) : 'N/A',
+      cell: (row) => row.hasMark ? integer(row.volume) : '--',
     },
     {
       key: 'oi',
@@ -206,7 +206,7 @@ export function OptionsTable({
       align: 'right',
       numeric: true,
       sortValue: (row) => row.openInterest,
-      cell: (row) => row.hasMark ? integer(row.openInterest) : 'N/A',
+      cell: (row) => row.hasMark ? integer(row.openInterest) : '--',
     },
     {
       key: 'iv',
@@ -224,7 +224,7 @@ export function OptionsTable({
       sortValue: (row) => row.pnl,
       cell: (row) => (
         <span className={row.pnl === null ? 'text-text-muted' : row.pnl >= 0 ? 'text-up' : 'text-down'}>
-          {row.pnl === null ? 'N/A' : `${row.pnl >= 0 ? '+' : '-'}$${Math.abs(row.pnl).toFixed(2)}`}
+          {row.pnl === null ? '--' : `${row.pnl >= 0 ? '+' : '-'}$${Math.abs(row.pnl).toFixed(2)}`}
         </span>
       ),
     },

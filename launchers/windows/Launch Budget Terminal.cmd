@@ -1,4 +1,10 @@
 @echo off
+rem The shared build keeps News search hints fully visible, eases Dictionary list clipping, and clears Price table and scatter crowding.
+rem The shared build keeps Price loading and failures in the table and chart instead of a status strip beside Fetch.
+rem The shared build keeps long Calendar holiday names readable with ellipsis instead of spilling out of the table.
+rem The shared build shows live News filter counts instead of an animation that could stick at zero.
+rem The shared build removes more in-page load/freshness strips, shows Disconnected instead of a stale Agent Error, and uses -- for missing portfolio values.
+rem The shared build hides the Semiconductors page load-status strip so refresh and failures stay in Settings.
 rem The shared build adds Settings → Labs buttons to install Ollama and download the local model.
 rem The shared build starts Ollama on its own and unloads the local model when a reply finishes.
 rem The shared build keeps generated MCP schemas the same on Windows and Linux.

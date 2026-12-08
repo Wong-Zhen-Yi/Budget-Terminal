@@ -33,6 +33,9 @@ try {
       window.runProbe = async () => {
         await settle()
         check(!button('Filters & tools'), 'Desktop must keep the full toolbar visible')
+        check([...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'All (2)'), 'All filter must show the loaded article count')
+        check([...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Portfolio (1)'), 'Portfolio filter must show the loaded article count')
+        check([...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Market & Macro (1)'), 'Market filter must show the loaded article count')
         check(!document.querySelector('aside'), 'Reader must start collapsed')
         document.querySelector('[data-article-id="portfolio"]').click(); await settle()
         check(document.querySelector('aside') && document.body.innerText.includes('Full extracted preview'), 'Reader or preview label missing')

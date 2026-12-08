@@ -6,6 +6,8 @@ import { formatPriceScreenMarketCap } from '@shared/priceScreen'
 interface PriceScatterPlotProps {
   rows: PriceScreenRow[]
   loaded: boolean
+  loading?: boolean
+  failed?: boolean
   selectedTicker: string | null
   onSelectTicker: (ticker: string) => void
 }
@@ -59,6 +61,8 @@ function priceLabel(value: number): string {
 export function PriceScatterPlot({
   rows,
   loaded,
+  loading = false,
+  failed = false,
   selectedTicker,
   onSelectTicker,
 }: PriceScatterPlotProps) {
@@ -115,11 +119,15 @@ export function PriceScatterPlot({
   }, [rows, size])
 
   const hovered = scene?.points.find((point) => point.row.ticker === hoveredTicker)?.row ?? null
-  const message = !loaded
-    ? 'Fetch a price range to plot matching companies.'
-    : !rows.length
-      ? 'No qualifying companies found in this price range.'
-      : null
+  const message = loading
+    ? 'Loading companies in this price range…'
+    : failed
+      ? 'Price screen unavailable. See Settings for details.'
+      : !loaded
+        ? 'Fetch a price range to plot matching companies.'
+        : !rows.length
+          ? 'No qualifying companies found in this price range.'
+          : null
 
   return (
     <div ref={containerRef} className="relative min-h-0 flex-1">
@@ -203,17 +211,23 @@ export function PriceScatterPlot({
             )
           })}
 
-          {scene.points.map((point) => (
-            <text
-              key={`label-${point.row.ticker}`}
-              x={point.cx}
-              y={point.cy - LABEL_OFFSET}
-              textAnchor="middle"
-              className="pointer-events-none fill-text text-[9px]"
-            >
-              {point.row.ticker}
-            </text>
-          ))}
+          {scene.points.map((point) => {
+            const selected = point.row.ticker === selectedTicker
+            const hoveredPoint = point.row.ticker === hoveredTicker
+            // Dense screens stay readable: label the focus points, or every ticker when few remain.
+            if (!selected && !hoveredPoint && scene.points.length > 12) return null
+            return (
+              <text
+                key={`label-${point.row.ticker}`}
+                x={point.cx}
+                y={point.cy - LABEL_OFFSET}
+                textAnchor="middle"
+                className="pointer-events-none fill-text text-[9px]"
+              >
+                {point.row.ticker}
+              </text>
+            )
+          })}
 
           <text
             x={PAD.left + scene.plotWidth / 2}
