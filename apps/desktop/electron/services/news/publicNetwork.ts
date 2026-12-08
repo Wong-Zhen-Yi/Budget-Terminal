@@ -2,6 +2,7 @@ import type { LookupAddress, LookupAllOptions } from 'node:dns'
 import { lookup } from 'node:dns/promises'
 import { BlockList, isIP } from 'node:net'
 import type { LookupFunction } from 'node:net'
+import { urlHasHiddenCharacters } from '../urls.js'
 
 const blockedV4 = new BlockList()
 for (const [address, prefix] of [
@@ -28,6 +29,11 @@ export function isPublicAddress(address: string): boolean {
 }
 
 export function publicNewsUrl(value: string): URL {
+  // Reject the raw text first. The URL parser removes some of these characters
+  // and would otherwise turn a hidden or reordered link into a fetch.
+  if (value.length > 8192 || urlHasHiddenCharacters(value)) {
+    throw new Error('News links must be HTTP(S) URLs without credentials.')
+  }
   const target = new URL(value)
   if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) {
     throw new Error('News links must be HTTP(S) URLs without credentials.')

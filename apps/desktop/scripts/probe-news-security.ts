@@ -27,6 +27,8 @@ export async function runNewsSecurityChecks(): Promise<void> {
     'file:///private', 'ftp://publisher.example/article', 'https://user:pass@publisher.example/',
     'http://127.1/', 'http://2130706433/', 'http://0x7f000001/', 'http://0177.0.0.1/',
     'http://[::1]/', 'http://[::ffff:127.0.0.1]/', 'http://[2002:7f00:1::1]/',
+    'https://publisher.example/\u200b', 'https://evil.example/\u202epublisher.example',
+    'https://publisher.example/' + 'x'.repeat(8192),
   ]) assert.throws(() => publicNewsUrl(url), Error, url)
   assert.equal(publicNewsUrl('https://publisher.example/article').hostname, 'publisher.example')
 

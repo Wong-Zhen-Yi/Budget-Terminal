@@ -25,6 +25,9 @@ assert.equal(downloadFileName('../.ssh/id_rsa'), 'id_rsa')
 assert.equal(downloadFileName('C:\\Users\\Public\\secret.txt'), 'secret.txt')
 assert.equal(downloadFileName('..'), 'download.txt')
 assert.equal(downloadFileName(''), 'download.txt')
+assert.equal(downloadFileName('CON'), 'download.txt')
+assert.equal(downloadFileName('aux.txt'), 'download.txt')
+assert.equal(downloadFileName('report.txt.'), 'report.txt')
 
 assert.equal(isTrustedRendererUrl('http://localhost:5173/', 'http://localhost:5173'), true)
 assert.equal(isTrustedRendererUrl('http://localhost:5173/other', 'http://localhost:5173/'), false)
@@ -65,6 +68,7 @@ try {
   const policy = sourceHtml.match(/content="(default-src[^"\n]+)"/)?.[1]
   assert.ok(policy)
   assert(!/localhost|127\.0\.0\.1|ws:/.test(policy), 'Production shell must not allow connections to local services')
+  assert(policy.includes("frame-ancestors 'none'"), 'Production shell cannot be embedded in another page')
   await writeFile(trustedPath, `<head><meta http-equiv="Content-Security-Policy" content="${policy}"></head><body><h1>Trusted shell</h1></body>`)
   await writeFile(otherPath, '<h1>Another document</h1>')
   await build({

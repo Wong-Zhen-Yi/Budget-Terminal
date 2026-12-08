@@ -57,7 +57,7 @@ export function MarketApiKeysPanel() {
       }}>
         <label htmlFor={`market-key-${provider.id}`} className="text-xs">{provider.label} <span className="text-text-muted">· {provider.id === 'finnhub' ? status?.configured.finnhub ? 'Preferred for stock quotes' : 'Enter key to enable stock quotes' : 'Inactive'} · {status ? status.configured[provider.id] ? 'Key saved' : 'No key saved' : 'Status unavailable'}</span></label>
         <div className="flex flex-wrap gap-2">
-          <input id={`market-key-${provider.id}`} type="password" autoComplete="off" spellCheck={false} maxLength={4096}
+          <input id={`market-key-${provider.id}`} type="password" autoComplete="new-password" spellCheck={false} maxLength={4096}
             className="min-w-0 flex-1 border border-border bg-bg px-2 text-xs" placeholder="Enter API key" aria-label={`${provider.label} API key`}
             disabled={busy || !status?.encryptionAvailable} value={drafts[provider.id]}
             onChange={event => setDrafts(previous => ({ ...previous, [provider.id as MarketApiProvider]: event.target.value }))} />

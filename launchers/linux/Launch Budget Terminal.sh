@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build keeps memory prices and the up/down cache private to your user, rejects hidden characters in news links, refuses links that cannot be opened, avoids Windows device names in save dialogs, stops other pages from framing the window, and keeps ticker, Telegram, and API-key fields from browser autofill.
 # The shared build keeps settings, cards and articles private to your user, saves exports under a file name only, and blocks external links that hide characters.
 # The shared build writes portfolio files for this user only, checks the mobile window token in constant time, and blocks external links that hide whitespace.
 # The shared build keeps saved holdings, personal finance and settings private to your user account.

@@ -164,7 +164,7 @@ export function registerIpcHandlers(
   )
 
   handle(CHANNELS.openExternal, async (_event, url: string) => {
-    if (!isSafeExternalUrl(url)) return
+    if (!isSafeExternalUrl(url)) throw new Error('That link cannot be opened.')
     await shell.openExternal(url)
   })
 

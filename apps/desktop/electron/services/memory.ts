@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Envelope, EnvelopeError } from '../shared/contract.js'
 import { describeError, err } from '../shared/envelope.js'
@@ -8,6 +8,7 @@ import {
   type MemoryHistoryPoint, type MemoryLongRunPoint, type MemoryPricesPayload, type MemoryPricesRequest, type MemoryQuote,
 } from '../shared/memory.js'
 import { cache, TTL } from './cache.js'
+import { keepOwnerOnly, writeOwnerOnly } from './ownerOnlyFile.js'
 import { diversifiedHttp } from './diversifiedHttp.js'
 
 /** The fields a dated observation needs to rebuild per-GB lines and category baskets. */
@@ -105,9 +106,11 @@ export function createMemoryService(fetchers: MemoryFetchers = memoryFetchers, {
   const progress = { captures: 0, examined: 0 }
 
   function load(): Promise<HistoryStore> {
-    store ??= readFile(fetchers.storePath(), 'utf8').then(text => {
+    store ??= readFile(fetchers.storePath(), 'utf8').then(async text => {
       const parsed = JSON.parse(text) as HistoryStore
-      return parsed?.version === 1 && parsed.points && parsed.captures && parsed.archive ? parsed : emptyStore()
+      const value = parsed?.version === 1 && parsed.points && parsed.captures && parsed.archive ? parsed : emptyStore()
+      await keepOwnerOnly(fetchers.storePath())
+      return value
     }).catch(() => emptyStore())
     return store
   }
@@ -118,7 +121,7 @@ export function createMemoryService(fetchers: MemoryFetchers = memoryFetchers, {
       const value = await load()
       await mkdir(dirname(path), { recursive: true })
       const temporary = `${path}.${process.pid}.tmp`
-      await writeFile(temporary, JSON.stringify(value), 'utf8')
+      await writeOwnerOnly(temporary, JSON.stringify(value))
       await rename(temporary, path)
     }).catch(error => console.warn('[memory] Could not save price history.', describeError(error)))
     return saving

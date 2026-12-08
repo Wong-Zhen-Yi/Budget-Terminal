@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -46,6 +47,9 @@ function offlineChecks(): void {
   assert(analystTargetDisplay(101, 90).text === '$90 (-10.9%)', 'negative target formatting should match')
   assert(analystTargetDisplay(23.8, 31.87).text === '$31.87 (+33.9%)', 'fractional targets should keep cents')
   assert(analystTargetDisplay(100, null).text === 'N/A', 'missing targets should render N/A')
+  const source = readFileSync(new URL('../electron/services/upDown.ts', import.meta.url), 'utf8')
+  assert(source.includes('writeOwnerOnly('), 'up/down cache files must be written for this user only')
+  assert(source.includes('keepOwnerOnly('), 'an existing up/down cache is restricted on the next read')
 }
 
 async function main(): Promise<void> {
