@@ -9,8 +9,8 @@ export function LocalModelBar({ agent, locked, perform }: { agent?: AgentsState;
   const active = local.find(model => model.id === agent?.model)
   const text = !status ? 'Checking this computer…'
     : status.error ? status.error
-      : !status.installed ? 'Not installed. Install Ollama, start it, and run ollama pull qwen3:8b.'
-        : !status.signedIn ? 'Not running. Start Ollama, then run ollama pull qwen3:8b.'
+      : !status.installed ? 'Not installed. Install Ollama and run ollama pull qwen3:8b.'
+        : !status.signedIn ? 'Not running. Select Check again to start it.'
           : active ? 'In use'
             : local[0] ? 'Ready on this computer. No account or API key.'
               : 'Running. Select Check again if the local model is not in the Model list yet.'
@@ -29,7 +29,7 @@ export function CliSettings({ agent, locked, perform }: { agent?: AgentsState; l
   return <div className="agents-cli-settings">
     <CliRow name="Claude Code" status={agent?.cli?.claudeCode} install="Install Claude Code, run claude in a terminal and sign in with /login." signIn="Run claude in a terminal and sign in with /login." />
     <CliRow name="Codex" status={agent?.cli?.codex} install="Install the Codex CLI, then run codex login in a terminal." signIn="Run codex login in a terminal." />
-    <CliRow name="Ollama" local status={agent?.cli?.ollama} install="Install Ollama, start it, and run ollama pull qwen3:8b." signIn="Start Ollama, then run ollama pull qwen3:8b." />
+    <CliRow name="Ollama" local status={agent?.cli?.ollama} install="Install Ollama and run ollama pull qwen3:8b." signIn="Select Check again to start it." />
     <div className="agents-cli-actions"><button type="button" disabled={locked} aria-label="Check Claude Code, Codex and Ollama again" onClick={() => void perform({ type: 'cliCheck' })}>Check again</button></div>
   </div>
 }

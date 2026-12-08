@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
@@ -8,6 +9,9 @@ import { hasDiscreteGpu, listDisplayGpus, type GpuCheck } from './discreteGpu.js
 /**
  * Agents on a local Ollama server. Chat and tool calls go only to a loopback HTTP endpoint.
  * Nothing is bundled, no API key is read or sent, and Ollama's shell and files are not used.
+ * When the binary is installed and this computer has a discrete GPU, `ollama serve` is started
+ * if the server is not already up. That start does not load a model or wait for terminal input.
+ * A reply loads the model and unloads it when the reply finishes.
  * The picker offers one suitable model that is already pulled: tool-capable, preferring about 7B–14B.
  */
 
@@ -15,6 +19,9 @@ export const OLLAMA_RUNTIME = 'ollama'
 const STATUS_TTL = 30_000
 const LIST_LIMIT = 80
 const RESULT_TEXT = 80_000
+/** Refreshed on each step of a turn, then cleared by an unload. A failed unload still drops the model. */
+const TURN_KEEP_ALIVE = '2m'
+const SERVER_WAIT_MS = 8_000
 /** Families that follow tool calls well enough to prefer when several models fit. Longer prefixes first. */
 const TOOL_FAMILIES = ['qwen3', 'qwen2.5', 'qwen2', 'llama3.3', 'llama3.2', 'llama3.1', 'gemma3', 'mistral', 'granite', 'phi4', 'phi3', 'gpt-oss', 'command-r']
 const ollamaInstructions = 'You are running as a local Ollama model on this computer. No account is billed. Call the provided functions for Budget Terminal data. You have no web search, web fetch, shell or file tools. Do not claim that you searched the web. If a question needs a public web page, say that Claude Code or Codex can search the web and this local model cannot. Do not invent tool results.'
@@ -39,6 +46,8 @@ interface AccountOptions {
   fetch?: Fetch
   /** Display adapters. Tests pass a fixed list so readiness does not depend on this computer. */
   gpus?: () => Promise<GpuCheck>
+  /** Starts `ollama serve` when the loopback API is down. Tests substitute this so a probe never launches the real binary. */
+  serve?: (binary: string, endpoint: URL) => Promise<void> | void
 }
 
 /** Loopback only. A remote OLLAMA_HOST is ignored so prompts and tool results stay on this computer. */
@@ -76,6 +85,48 @@ export function findOllama({ platform = process.platform, environment = process.
   if (home) candidates.push(paths.join(home, '.local', 'bin', binary))
   if (!windows) candidates.push('/opt/homebrew/bin/ollama', '/usr/local/bin/ollama', '/usr/bin/ollama')
   return candidates.find((candidate): candidate is string => !!candidate && exists(candidate)) ?? null
+}
+
+/** `host:port` for the loopback server this app talks to. */
+export function ollamaServeHost(endpoint: URL): string {
+  const host = endpoint.hostname.includes(':') ? `[${endpoint.hostname}]` : endpoint.hostname
+  return `${host}:${endpoint.port || '11434'}`
+}
+
+const HIDDEN_FROM_OLLAMA = new Set(['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'OPENAI_API_KEY'])
+
+/** The spawned server listens on this app's loopback endpoint and does not keep models loaded. Account keys are not copied in. */
+export function ollamaServeEnvironment(endpoint: URL, environment: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const result: NodeJS.ProcessEnv = {}
+  for (const [key, value] of Object.entries(environment)) if (!HIDDEN_FROM_OLLAMA.has(key.toUpperCase())) result[key] = value
+  result.OLLAMA_HOST = ollamaServeHost(endpoint)
+  result.OLLAMA_KEEP_ALIVE = '0'
+  return result
+}
+
+/** Start `ollama serve` with no model and no terminal prompt. Detached so quitting the app leaves the server process alone. */
+export function launchOllamaServe(binary: string, endpoint: URL, environment: NodeJS.ProcessEnv = process.env): void {
+  const child = spawn(binary, ['serve'], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+    env: ollamaServeEnvironment(endpoint, environment),
+  })
+  child.on('error', () => {})
+  child.unref()
+}
+
+let pendingBoot: Promise<void> | null = null
+
+function bootOllama(binary: string, endpoint: URL, ping: () => Promise<boolean>): Promise<void> {
+  return pendingBoot ??= (async () => {
+    try { launchOllamaServe(binary, endpoint) } catch { /* The status read reports that the server did not start. */ }
+    const deadline = Date.now() + SERVER_WAIT_MS
+    while (Date.now() < deadline) {
+      if (await ping()) return
+      await new Promise(resolve => setTimeout(resolve, 200))
+    }
+  })().finally(() => { pendingBoot = null })
 }
 
 function billions(size: string): number | null {
@@ -169,27 +220,30 @@ function connectionFailure(error: unknown): boolean {
   return /ECONNREFUSED|ECONNRESET|fetch failed|network/i.test(text)
 }
 
-const notFound = 'Ollama was not found. Install Ollama, start it, and run `ollama pull qwen3:8b`, then select Check again.'
-const notRunning = 'Ollama is installed but not running. Start Ollama, then select Check again.'
+const notFound = 'Ollama was not found. Install Ollama and run `ollama pull qwen3:8b`, then select Check again.'
+const notRunning = 'Ollama is installed but did not start. Select Check again.'
 const noModel = 'Ollama is running but has no tool-capable model. Run `ollama pull qwen3:8b`, then select Check again.'
 const needsGpu = 'Ollama needs a discrete GPU. Integrated graphics and virtual displays cannot run the local agent.'
 const gpuUnreadable = 'Ollama needs a discrete GPU. The graphics adapters on this computer could not be read, so the local agent stays off.'
 
-/** Whether the local server is up, and which pulled model is suitable. No account and no API key. */
+/** Whether the local server is up, and which pulled model is suitable. No account and no API key. Starts `ollama serve` when the binary is installed and a discrete GPU is present. */
 export class OllamaAccount {
   private cached: { at: number; status: CliStatus } | null = null
   private pending: Promise<CliStatus> | null = null
+  private starting: Promise<void> | null = null
   private listed: OllamaCandidate[] = []
   private readonly locate: () => string | null
   private readonly endpoint: () => URL
   private readonly fetch: Fetch
   private readonly gpus: () => Promise<GpuCheck>
+  private readonly serve?: (binary: string, endpoint: URL) => Promise<void> | void
 
   constructor(options: AccountOptions = {}) {
     this.locate = options.locate ?? (() => findOllama())
     this.endpoint = options.endpoint ?? (() => ollamaEndpoint())
     this.fetch = options.fetch ?? globalThis.fetch
     this.gpus = options.gpus ?? (() => listDisplayGpus())
+    this.serve = options.serve
   }
 
   status(refresh = false): Promise<CliStatus> {
@@ -231,23 +285,71 @@ export class OllamaAccount {
     })
   }
 
+  private unloading: Promise<void> | null = null
+
+  /** Drop a model from memory. An empty generate with keep_alive 0 does not run a prompt. Overlapping unloads run in order. */
+  async unload(model: string): Promise<void> {
+    const run = (this.unloading ?? Promise.resolve()).then(async () => {
+      try {
+        const response = await this.request('/api/generate', { body: { model, keep_alive: 0, stream: false }, signal: AbortSignal.timeout(4_000) })
+        await response.text()
+      } catch { /* The chat request's keep_alive still drops the model. */ }
+    })
+    this.unloading = run
+    try { await run } finally { if (this.unloading === run) this.unloading = null }
+  }
+
+  /** Resolves when a stop or finished reply has finished unloading, so the next reply cannot be unloaded with it. */
+  unloaded(): Promise<void> {
+    return this.unloading ?? Promise.resolve()
+  }
+
   private async read(): Promise<CliStatus> {
     const binary = this.locate()
     let listed = false
-    try {
+    let listError = false
+    const list = async () => {
       this.listed = await this.loadModels()
       listed = true
+    }
+    try {
+      await list()
     } catch (error) {
       this.listed = []
-      if (!connectionFailure(error)) return { installed: true, signedIn: false, local: true, error: 'Ollama did not list models. Start Ollama again, then select Check again.' }
-      if (!binary) return { installed: false, signedIn: false, local: true }
+      if (!connectionFailure(error)) listError = true
+      else if (!binary) return { installed: false, signedIn: false, local: true }
     }
     const gpu = await this.gpus()
     if (gpu.failed) return { installed: true, signedIn: false, local: true, error: gpuUnreadable }
     if (!hasDiscreteGpu(gpu.devices)) return { installed: true, signedIn: false, local: true, error: needsGpu }
+    if (!listed && !listError && binary) {
+      try { await this.ensureServer(binary) } catch { /* Treated as did not start. */ }
+      try { await list() } catch (error) {
+        this.listed = []
+        if (!connectionFailure(error)) listError = true
+      }
+    }
+    if (listError) return { installed: true, signedIn: false, local: true, error: 'Ollama did not list models. Start Ollama again, then select Check again.' }
     if (!listed) return { installed: true, signedIn: false, local: true, error: notRunning }
     if (!suitableOllamaModel(this.listed)) return { installed: true, signedIn: false, local: true, error: noModel }
     return { installed: true, signedIn: true, local: true }
+  }
+
+  private ensureServer(binary: string): Promise<void> {
+    const serve = this.serve
+    const run = serve
+      ? Promise.resolve(serve(binary, this.endpoint()))
+      : bootOllama(binary, this.endpoint(), () => this.reachable())
+    return this.starting ??= run.finally(() => { this.starting = null })
+  }
+
+  private async reachable(): Promise<boolean> {
+    try {
+      const response = await this.request('/api/tags', { signal: AbortSignal.timeout(700) })
+      return response.ok
+    } catch {
+      return false
+    }
   }
 
   private async loadModels(): Promise<OllamaCandidate[]> {
@@ -296,6 +398,8 @@ export class OllamaClient implements AgentTransport {
   private calls = new Map<string, (packet: { result?: unknown; error?: { message?: string } }) => void>()
   private abort: AbortController | null = null
   private closed = false
+  /** Model loaded by the current turn. Cleared when that turn unloads it. */
+  private held: string | null = null
 
   constructor(private account: OllamaAccount, private receive: (packet: AgentPacket) => void, private disconnected: (error: string) => void) {}
 
@@ -395,6 +499,13 @@ export class OllamaClient implements AgentTransport {
     this.receive({ method, params: { threadId: turn.session.id, turnId: turn.id, ...params } })
   }
 
+  private release(): Promise<void> {
+    const model = this.held
+    if (!model) return Promise.resolve()
+    this.held = null
+    return this.account.unload(model)
+  }
+
   private finish(turn: Turn, status: 'completed' | 'failed', message?: string) {
     if (this.turn !== turn || turn.stopped) return
     turn.stopped = true
@@ -403,6 +514,7 @@ export class OllamaClient implements AgentTransport {
     this.abort = null
     for (const resolve of this.calls.values()) resolve({ error: { message: message || 'The run stopped.' } })
     this.calls.clear()
+    void this.release()
     this.receive({ method: 'turn/completed', params: { threadId: turn.session.id, turnId: turn.id, turn: { id: turn.id, status, ...(message ? { error: { message } } : {}) } } })
   }
 
@@ -427,6 +539,7 @@ export class OllamaClient implements AgentTransport {
           continue
         }
         if (steer) { turn.session.messages.push({ role: 'user', content: steer }); continue }
+        await this.release()
         if (!reply.content.trim()) this.finish(turn, 'failed', 'Ollama completed without an answer.')
         else this.finish(turn, 'completed')
         return
@@ -434,7 +547,8 @@ export class OllamaClient implements AgentTransport {
     } catch (error) {
       if (turn.stopped || this.closed) return
       if ((error as { name?: string }).name === 'AbortError') return
-      const down = 'Ollama stopped responding. Start Ollama, then select Check again.'
+      await this.release()
+      const down = 'Ollama stopped responding. Select Check again.'
       if (connectionFailure(error)) { this.finish(turn, 'failed', down); if (!this.closed) this.disconnected(down); return }
       const text = error instanceof Error ? error.message : String(error)
       this.finish(turn, 'failed', text.slice(0, 400) || 'Ollama could not complete this request.')
@@ -442,9 +556,12 @@ export class OllamaClient implements AgentTransport {
   }
 
   private async complete(turn: Turn): Promise<{ content: string; toolCalls: { name: string; arguments: Record<string, unknown> }[] }> {
+    await this.account.unloaded()
+    if (turn.stopped) return { content: '', toolCalls: [] }
     this.abort?.abort()
     const abort = new AbortController()
     this.abort = abort
+    this.held = turn.session.model
     const response = await this.account.request('/api/chat', {
       body: {
         model: turn.session.model,
@@ -452,6 +569,7 @@ export class OllamaClient implements AgentTransport {
         tools: turn.session.tools.map(tool => ({ type: 'function', function: { name: tool.name, description: tool.description ?? '', parameters: parameters(tool.inputSchema) } })),
         stream: true,
         think: turn.session.effort === 'on',
+        keep_alive: TURN_KEEP_ALIVE,
         options: { num_ctx: turn.session.context },
       },
       signal: abort.signal,

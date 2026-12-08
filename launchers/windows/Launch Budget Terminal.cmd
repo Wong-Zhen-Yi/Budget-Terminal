@@ -1,4 +1,5 @@
 @echo off
+rem The shared build starts Ollama on its own and unloads the local model when a reply finishes.
 rem The shared build keeps generated MCP schemas the same on Windows and Linux.
 rem The shared build adds low-resource idle mode (Settings, Labs): desktop rendering and polling pause after inactivity while Mobile Access keeps serving the same link.
 rem The shared build starts the headless phone server from a Linux systemd user unit at sign-in so Mobile Access links stay available without opening the desktop.

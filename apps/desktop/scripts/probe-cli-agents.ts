@@ -7,9 +7,9 @@ import { AgentsService } from '../electron/services/agents.js'
 import { CliAgentClient, cliAgentModels, compareModelVersions } from '../electron/services/cliAgentClient.js'
 import { CodexAccount, CodexAgent, findCodex } from '../electron/services/codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient, claudeCodeArguments, claudeCodeEnvironment, claudeCodeModels, claudeCodeToolResult, findClaude } from '../electron/services/claudeCodeClient.js'
-import { OllamaAccount, OllamaClient, findOllama, ollamaEndpoint, suitableOllamaModel, type OllamaCandidate } from '../electron/services/ollamaClient.js'
+import { OllamaAccount, OllamaClient, findOllama, ollamaEndpoint, ollamaServeEnvironment, suitableOllamaModel, type OllamaCandidate } from '../electron/services/ollamaClient.js'
 import { gpusFromPci, hasDiscreteGpu, parseWindowsDisplayDrivers, pciDeviceName, readLinuxGpus } from '../electron/services/discreteGpu.js'
-import { createServer, type Server } from 'node:http'
+import { createServer, type Server, type ServerResponse } from 'node:http'
 import { ok } from '../electron/shared/envelope.js'
 import type { Operation } from '../mcp/operations.js'
 
@@ -276,6 +276,12 @@ try {
   assert.equal(ollamaEndpoint({ OLLAMA_HOST: '127.0.0.1:11435' }).origin, 'http://127.0.0.1:11435')
   assert.equal(ollamaEndpoint({ OLLAMA_HOST: 'http://10.1.2.3:11434' }).origin, 'http://127.0.0.1:11434', 'A non-loopback Ollama host is ignored')
   assert.equal(ollamaEndpoint({ OLLAMA_HOST: 'https://127.0.0.1:11434' }).protocol, 'http:')
+  const serveEnv = ollamaServeEnvironment(new URL('http://127.0.0.1:11435/'), { OLLAMA_KEEP_ALIVE: '-1', OLLAMA_HOST: 'http://10.1.2.3:11434', PATH: '/usr/bin', ANTHROPIC_API_KEY: 'secret', OPENAI_API_KEY: 'secret' })
+  assert.equal(serveEnv.OLLAMA_HOST, '127.0.0.1:11435')
+  assert.equal(serveEnv.OLLAMA_KEEP_ALIVE, '0', 'A server Budget Terminal starts does not keep models loaded')
+  assert.equal(serveEnv.PATH, '/usr/bin')
+  assert.equal(serveEnv.ANTHROPIC_API_KEY, undefined)
+  assert.equal(serveEnv.OPENAI_API_KEY, undefined)
   assert.equal(findOllama({ platform: 'linux', environment: { PATH: '', HOME: '/home/me' }, exists: file => file === '/home/me/.local/bin/ollama' }), '/home/me/.local/bin/ollama')
   assert.equal(findOllama({ platform: 'win32', environment: { PATH: '', LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', BUDGET_TERMINAL_OLLAMA_PATH: 'D:\\ollama.exe' }, exists: file => file === 'D:\\ollama.exe' }), 'D:\\ollama.exe')
   assert.equal(findOllama({ platform: 'linux', environment: { PATH: '' }, exists: () => false }), null)
@@ -320,7 +326,11 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
   assert.equal(hasDiscreteGpu(await readLinuxGpus(join(sysfs, '0000:00:02.0'), '')), false, 'A directory that is not a PCI tree yields no discrete GPU')
   console.log('PASS: Ollama model choice, loopback-only endpoint, binary discovery and discrete GPU requirement on Windows and Linux')
 
-  const chats: { model?: string; think?: boolean; tools?: { function: { name: string } }[]; authorization?: string; host?: string; local?: boolean }[] = []
+  const chats: { model?: string; think?: boolean; keep_alive?: unknown; tools?: { function: { name: string } }[]; authorization?: string; host?: string; local?: boolean }[] = []
+  const unloads: { model?: string; keep_alive?: unknown; prompt?: unknown; stream?: unknown }[] = []
+  let stallChat = false
+  let holdUnloads = false
+  const parked: { chat: ServerResponse | null; unload: (() => void) | null } = { chat: null, unload: null }
   const server: Server = createServer((req, res) => {
     const chunks: Buffer[] = []
     req.on('data', chunk => chunks.push(chunk))
@@ -339,8 +349,15 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
         res.end(JSON.stringify({ capabilities: embed ? ['embedding'] : ['completion', 'tools', 'thinking'], model_info: { 'qwen3.context_length': 32768 } }))
         return
       }
+      if (req.url === '/api/generate') {
+        unloads.push({ model: body.model, keep_alive: body.keep_alive, prompt: body.prompt, stream: body.stream })
+        if (holdUnloads) { parked.unload = () => res.end('{}'); return }
+        res.end('{}')
+        return
+      }
       if (req.url === '/api/chat') {
-        chats.push({ model: body.model, think: body.think, tools: body.tools, authorization: req.headers.authorization, host: req.headers.host, local: JSON.stringify(body.messages ?? []).includes('local Ollama model') })
+        chats.push({ model: body.model, think: body.think, keep_alive: body.keep_alive, tools: body.tools, authorization: req.headers.authorization, host: req.headers.host, local: JSON.stringify(body.messages ?? []).includes('local Ollama model') })
+        if (stallChat) { parked.chat = res; return }
         const answer = JSON.stringify(body).includes('CLI_EVIDENCE')
         const lines = answer
           ? [{ message: { role: 'assistant', content: 'Evidence CLI_EVIDENCE confirmed.' }, done: false }, { done: true }]
@@ -361,6 +378,44 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
   const port = (server.address() as { port: number }).port
   try {
     const rtx = async () => ({ devices: [{ name: 'NVIDIA GeForce RTX 4070', vendorId: '10de' }], failed: false })
+    let up = false
+    const starts: string[] = []
+    const coldFetch: typeof fetch = async (input, init) => {
+      if (!up) throw new TypeError('fetch failed')
+      return fetch(input, init)
+    }
+    const cold = new OllamaAccount({
+      locate: () => '/usr/bin/ollama',
+      endpoint: () => new URL(`http://127.0.0.1:${port}/`),
+      gpus: rtx,
+      fetch: coldFetch,
+      serve: async binary => { starts.push(binary); up = true },
+    })
+    assert.deepEqual(await cold.status(), { installed: true, signedIn: true, local: true })
+    assert.deepEqual(starts, ['/usr/bin/ollama'], 'A stopped Ollama server is started without user input')
+    assert.equal(chats.length, 0, 'Starting Ollama does not run a model')
+    assert.equal(unloads.length, 0, 'Starting Ollama does not load a model')
+    cold.forget()
+    assert.deepEqual(await cold.status(), { installed: true, signedIn: true, local: true })
+    assert.equal(starts.length, 1, 'A server that is already up is not started again')
+    let integratedStarts = 0
+    const noGpu = await new OllamaAccount({
+      locate: () => '/usr/bin/ollama',
+      gpus: async () => ({ devices: [{ name: 'Intel(R) UHD Graphics 770', vendorId: '8086' }], failed: false }),
+      fetch: async () => { throw new TypeError('fetch failed') },
+      serve: async () => { integratedStarts++ },
+    }).status()
+    assert.equal(integratedStarts, 0, 'Integrated graphics do not start Ollama')
+    assert.match(noGpu.error ?? '', /needs a discrete GPU/)
+    let missingStarts = 0
+    const missing = await new OllamaAccount({
+      locate: () => null,
+      gpus: rtx,
+      fetch: async () => { throw new TypeError('fetch failed') },
+      serve: async () => { missingStarts++ },
+    }).status()
+    assert.deepEqual(missing, { installed: false, signedIn: false, local: true })
+    assert.equal(missingStarts, 0, 'A missing binary is not started')
     const ollama = new OllamaAccount({ locate: () => null, endpoint: () => new URL(`http://127.0.0.1:${port}/`), gpus: rtx })
     assert.deepEqual(await ollama.status(), { installed: true, signedIn: true, local: true })
     const integrated = new OllamaAccount({ locate: () => '/usr/bin/ollama', endpoint: () => new URL(`http://127.0.0.1:${port}/`), gpus: async () => ({ devices: [{ name: 'Intel(R) UHD Graphics 770', vendorId: '8086' }], failed: false }) })
@@ -376,6 +431,7 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
     assert.deepEqual(local.snapshot().models.map(model => [model.id, model.name]), [['ollama/qwen3:8b', 'Qwen3 8.2B · Ollama']])
     assert.equal(local.snapshot().model, 'ollama/qwen3:8b', 'With only Ollama ready, Agents start on the suitable local model')
     assert.equal(chats.length, 0, 'Connecting does not run inference')
+    assert.equal(unloads.length, 0, 'Connecting does not load a model')
     const callsBefore = evidence.length
     await local.command({ type: 'send', text: 'Review my portfolio' })
     await wait(() => !local.snapshot().busy, 'the Ollama run')
@@ -384,6 +440,13 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
     assert.deepEqual(evidence.slice(callsBefore), [{}])
     assert.equal(chats[0]?.model, 'qwen3:8b')
     assert.equal(chats[0]?.think, false)
+    assert.equal(chats[0]?.keep_alive, '2m')
+    assert.equal(chats.length, 2, 'A tool call and the answer stay in one turn')
+    assert.equal(unloads.length, 1, 'The model is unloaded once the reply finishes')
+    assert.equal(unloads[0]?.model, 'qwen3:8b')
+    assert.equal(unloads[0]?.keep_alive, 0)
+    assert.equal(unloads[0]?.stream, false, 'Unload waits for a finished response instead of a stream')
+    assert.equal(unloads[0]?.prompt, undefined, 'Unloading does not send a prompt')
     assert.equal(chats[0]?.authorization, undefined, 'No API key is sent to Ollama')
     assert.match(chats[0]?.host ?? '', /^127\.0\.0\.1:/)
     assert(chats[0]?.tools?.some(tool => tool.function.name === 'terminal_show_page'), 'Budget Terminal tools are offered as functions')
@@ -392,6 +455,8 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
     await local.command({ type: 'send', text: 'Think first' })
     await wait(() => !local.snapshot().busy && chats.some(chat => chat.think === true), 'the thinking Ollama run')
     assert.equal(local.snapshot().error, '')
+    assert.equal(unloads.length, 2, 'Each finished reply unloads the model')
+    assert.equal(unloads[1]?.keep_alive, 0)
     local.close()
     const vision = new OllamaClient(ollama, () => {}, () => {})
     await vision.start()
@@ -399,7 +464,30 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
     const thread = await vision.request('thread/start', { model: 'qwen3:8b', baseInstructions: 'Be brief.', dynamicTools: [] })
     await assert.rejects(() => vision.request('turn/start', { threadId: thread.thread?.id, input: [{ type: 'text', text: 'Look' }, { type: 'image', url: 'data:image/png;base64,aaaa' }] }), /text only/)
     vision.close()
-    console.log('PASS: Ollama connects without inference, calls a Budget Terminal tool, streams the answer and stays on loopback')
+    stallChat = true
+    holdUnloads = true
+    const stopped = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), ollama) })
+    await stopped.command({ type: 'connect' })
+    const chatsBefore = chats.length
+    const unloadsBefore = unloads.length
+    const held = stopped.command({ type: 'send', text: 'Hold this reply' })
+    await wait(() => chats.length === chatsBefore + 1, 'the stalled Ollama chat')
+    await stopped.command({ type: 'stop' })
+    await held
+    await wait(() => unloads.length === unloadsBefore + 1, 'the unload after Stop')
+    parked.chat?.end()
+    stallChat = false
+    await stopped.command({ type: 'connect' })
+    await stopped.command({ type: 'send', text: 'CLI_EVIDENCE after stop' })
+    await new Promise(resolve => setTimeout(resolve, 80))
+    assert.equal(chats.length, chatsBefore + 1, 'The next reply waits until the stopped turn finishes unloading')
+    assert(parked.unload, 'The unload from Stop is still in flight')
+    parked.unload()
+    await wait(() => chats.length === chatsBefore + 2 && !stopped.snapshot().busy, 'the reply after Stop')
+    assert.equal(stopped.snapshot().error, '')
+    stopped.close()
+    holdUnloads = false
+    console.log('PASS: Ollama starts itself without inference, calls a Budget Terminal tool, streams the answer, unloads the model and stays on loopback')
   } finally { await new Promise<void>(resolve => server.close(() => resolve())) }
 } finally {
   process.env.FAKE_CLI_LOG = saved.log
