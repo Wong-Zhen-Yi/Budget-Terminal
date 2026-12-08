@@ -4,6 +4,7 @@ import { CLOCK_COUNTRIES, DEFAULT_CLOCK_COUNTRY } from '@shared/contract'
 import { api } from '@/api/client'
 import type { ReloadProgress } from '@/api/startupScheduler'
 import { clockTime } from '@/lib/format'
+import { useDesktopIdle } from '@/api/idleMode'
 import { McpActivity } from './McpActivity'
 import { ReloadButton } from './ReloadButton'
 import { TopBarAgent } from './TopBarAgent'
@@ -27,10 +28,14 @@ interface TabBarProps {
 /** Only the clock re-renders every second, not the whole top bar. */
 function TopBarClock({ zone, time12h }: { zone: string; time12h: boolean }) {
   const [now, setNow] = useState(() => new Date())
+  // Idle mode stops the per-second repaint; the clock jumps to the current time on wake.
+  const idle = useDesktopIdle()
   useEffect(() => {
+    if (idle) return
+    setNow(new Date())
     const timer = setInterval(() => setNow(new Date()), 1000)
     return () => clearInterval(timer)
-  }, [])
+  }, [idle])
   return (
     <span className="terminal-clock num no-drag shrink-0 whitespace-nowrap px-2 text-2xs text-text-muted">
       {now.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric', timeZone: zone })}

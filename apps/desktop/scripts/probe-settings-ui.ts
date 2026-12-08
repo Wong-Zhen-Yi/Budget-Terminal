@@ -13,6 +13,7 @@ try {
     import { createRoot } from 'react-dom/client'
     import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
     import { appUpdateQuery, subscribeAppUpdates } from './src/api/appUpdateQueries'
+    import { startDesktopIdleMode } from './src/api/idleMode'
     import { SettingsPage } from './src/pages/SettingsPage'
     import { TABS } from './electron/shared/contract'
     import { DEFAULT_CACHE_SETTINGS } from './electron/shared/cachePolicy'
@@ -44,6 +45,7 @@ try {
     } } })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
     const stopAppUpdates = subscribeAppUpdates(client)
+    startDesktopIdleMode(client)
     const host = createRoot(document.getElementById('root'))
     const render = () => host.render(<QueryClientProvider client={client}><SettingsPage active={true} onStatusChange={() => {}} /></QueryClientProvider>)
     render()
@@ -114,6 +116,29 @@ try {
       check(startupLab.getAttribute('aria-checked') === 'true' && window.fixtureLaunchOnStartup.enabled, 'Labs did not enable launch on startup')
       startupLab.click(); await wait(80)
       check(startupLab.getAttribute('aria-checked') === 'false' && !window.fixtureLaunchOnStartup.enabled, 'Labs did not disable launch on startup')
+      const idleSwitch = card('labs').querySelector('[role=switch][aria-labelledby="lab-idle-mode"]')
+      const idleMinutes = card('labs').querySelector('#idle-mode-minutes')
+      check(visible(idleSwitch) && idleSwitch.getAttribute('aria-checked') === 'true' && idleMinutes.value === '5', 'Idle mode must default to on with a five-minute timeout')
+      const typeMinutes = async value => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(idleMinutes, value)
+        idleMinutes.dispatchEvent(new Event('input', { bubbles: true }))
+        idleMinutes.closest('form').requestSubmit(); await wait(80)
+      }
+      await typeMinutes('0')
+      check(idleMinutes.getAttribute('aria-invalid') === 'true' && window.fixtureIdle.timeoutMinutes === 5, 'An invalid idle timeout must be refused without saving')
+      await typeMinutes('12')
+      check(window.fixtureIdle.timeoutMinutes === 12 && idleMinutes.value === '12' && idleMinutes.getAttribute('aria-invalid') === 'false', 'Idle timeout did not save')
+      idleSwitch.click(); await wait(80)
+      check(idleSwitch.getAttribute('aria-checked') === 'false' && !window.fixtureIdle.enabled && idleMinutes.disabled, 'Idle mode did not turn off')
+      idleSwitch.click(); await wait(80)
+      check(idleSwitch.getAttribute('aria-checked') === 'true' && window.fixtureIdle.enabled && window.fixtureIdle.timeoutMinutes === 12, 'Idle mode did not turn back on with its saved timeout')
+      // The main process pushes idle state; the page pauses animations and the clock while idle.
+      window.fixtureIdleListener({ ...window.fixtureIdle, desktopIdle: true, appIdle: true }); await wait(40)
+      check(document.documentElement.hasAttribute('data-idle'), 'Idle state must reach the page')
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true })); await wait(40)
+      check(!document.documentElement.hasAttribute('data-idle') && window.fixtureIdleActivity > 0, 'Input must wake the page at once and report activity')
+      await setSearch('battery')
+      check(visible(card('labs')), 'Search must find idle mode in Labs')
       await setSearch('autostart')
       check(visible(card('labs')), 'Search must find launch on startup in Labs')
       await setSearch('')
@@ -321,15 +346,17 @@ try {
       check(status.textContent.includes('Controller connected'), 'Connection status missing')
       let pageChanges = 0, pickerChanges = 0
       const stop = startControllerNavigation(() => ({ enabled: true, stepPage: () => pageChanges++, togglePicker: () => pickerChanges++ }))
-      clickText(panel, 'Test inputs'); await wait(100)
+      // Frames can arrive slowly in hidden probe windows: give navigation time to re-baseline after
+      // test mode starts, so the held buttons below are new presses rather than part of that baseline.
+      clickText(panel, 'Test inputs'); await wait(300)
       window.controllerPad.buttons[4].pressed = true
       window.controllerPad.buttons[9].pressed = true
       window.controllerPad.axes = [0.8, 0, 0, -0.8]
-      await wait(100)
+      await wait(300)
       check(panel.hasAttribute('data-controller-test'), 'Test mode did not start')
       check(panel.querySelectorAll('.is-pressed').length >= 7, 'Buttons and sticks must highlight')
       check(pageChanges === 0 && pickerChanges === 0, 'Test input escaped into page navigation')
-      window.controllerPad.buttons[1].pressed = true; await wait(100)
+      window.controllerPad.buttons[1].pressed = true; await wait(300)
       check(!panel.hasAttribute('data-controller-test'), 'B must finish test mode')
       await wait(100)
       check(pageChanges === 0 && pickerChanges === 0, 'Held inputs triggered when leaving test mode')
@@ -383,6 +410,8 @@ try {
     window.fixtureKeys = { finnhub: false, fmp: false }
     window.syncCommands = []
     window.fixtureLaunchOnStartup = { supported: true, enabled: false }
+    window.fixtureIdle = { enabled: true, timeoutMinutes: 5, desktopIdle: false, appIdle: false, lastDesktopActivity: 0, lastMobileActivity: 0, desktopIdleSince: 0, saved: true }
+    window.fixtureIdleActivity = 0
     window.fixtureSync = { url: 'https://fixture.convex.cloud', configured: true, signedIn: false, encryptionAvailable: true, state: 'disconnected', pending: false }
     const envelope = data => ({ data, meta: { source: 'UI fixture', fetchedAt: Date.now(), freshness: 'fresh' }, errors: [] })
     window.api = {
@@ -405,6 +434,13 @@ try {
       onAppUpdateChanged: listener => { window.fixtureUpdateListener = listener; return () => { window.fixtureUpdateListener = undefined } },
       restartToUpdate: async () => { window.fixtureRestarts = (window.fixtureRestarts ?? 0) + 1 },
       checkForUpdates: async () => {},
+      idleModeStatus: async () => ({ ...window.fixtureIdle }),
+      configureIdleMode: async change => {
+        window.fixtureIdle = { ...window.fixtureIdle, ...change }
+        return { ...window.fixtureIdle }
+      },
+      idleActivity: async () => { window.fixtureIdleActivity++ },
+      onIdleModeChanged: listener => { window.fixtureIdleListener = listener; return () => {} },
       configureLaunchOnStartup: async enabled => {
         window.fixtureLaunchOnStartup = { ...window.fixtureLaunchOnStartup, enabled }
         return { ...window.fixtureLaunchOnStartup }

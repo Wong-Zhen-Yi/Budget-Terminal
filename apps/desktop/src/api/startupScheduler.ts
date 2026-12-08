@@ -36,6 +36,8 @@ interface Entry {
   timer?: ReturnType<typeof setTimeout>
   refreshing?: boolean
   running?: Promise<unknown>
+  /** A healthy maintenance refresh that came due while paused (idle mode). */
+  deferred?: boolean
 }
 
 /** A session-long plan: edits replace affected tasks without abandoning other pages. */
@@ -47,6 +49,12 @@ export function createStartupScheduler(options: {
   now?: () => number
   setTimer?: typeof setTimeout
   clearTimer?: typeof clearTimeout
+  /**
+   * Low-resource idle mode: while true, healthy pages skip their periodic maintenance
+   * refresh until `resume()`. Initial loads and retries of unhealthy pages never wait,
+   * so startup readiness is unaffected.
+   */
+  paused?: () => boolean
 }) {
   const now = options.now ?? (() => performance.now())
   const setTimer = options.setTimer ?? setTimeout
@@ -108,6 +116,7 @@ export function createStartupScheduler(options: {
     entry.timer = setTimer(() => {
       entry.timer = undefined
       if (!current(entry)) return
+      if (!unhealthy && options.paused?.()) { entry.deferred = true; return }
       entry.running = refresh(entry)
     }, delay)
   }
@@ -163,6 +172,7 @@ export function createStartupScheduler(options: {
             if (current(entry)) {
               clearTimer(entry.timer)
               entry.timer = undefined
+              entry.deferred = false
               entry.running = refresh(entry, force)
               await entry.running
             }
@@ -175,6 +185,16 @@ export function createStartupScheduler(options: {
       })().finally(() => { reloadPromise = undefined; reloaded = undefined })
       return reloadPromise
     },
+    /** After idle mode ends, run the maintenance refreshes that came due while paused. */
+    resume() {
+      for (const entry of entries.values()) {
+        if (!entry.deferred || !current(entry)) continue
+        entry.deferred = false
+        entry.running = refresh(entry)
+      }
+    },
+    /** Refreshes waiting for `resume()` (for diagnostics and probes). */
+    deferredCount: () => [...entries.values()].filter(entry => entry.deferred).length,
     /** Retry only settled unhealthy tasks; leave healthy and in-flight pages alone. */
     retry(page?: string) {
       for (const entry of entries.values()) {

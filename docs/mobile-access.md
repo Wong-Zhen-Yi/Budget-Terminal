@@ -70,6 +70,8 @@ Browser opens searches and websites in your device browser. YouTube playback ope
 
 Turn off **Mobile Access** under **Settings → Labs** to stop serving the workspace immediately. To remove its Tailscale proxies, run `tailscale serve --https=8443 off` and `tailscale serve --tcp=8081 off`. The preference is local to this computer. Demo profiles cannot be shared.
 
+While the computer is in [low-resource idle mode](idle-mode.md), the same link keeps working without pairing again or touching the computer. Opening or using the phone page tells the computer a phone is in use, which keeps phone-facing services at their normal pace without waking the desktop window.
+
 ## Verification
 
 Mobile service calls release the browser connection while the computer waits for a provider, then collect results with authenticated same-origin polling. This keeps startup preloading for every page from occupying the limited connections on direct HTTP Tailscale links. Results stay in memory for up to two minutes after completion and are removed when collected or mobile access disconnects.

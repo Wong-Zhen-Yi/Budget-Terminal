@@ -75,6 +75,10 @@ profiles. `npm run probe:maintenance-live` checks public feeds separately. These
 results under `apps/desktop/out/maintenance` for inspection; provider failures
 remain visible in the live report.
 
+`npm run probe:cpu-idle --workspace budget-terminal-desktop` measures steady-state CPU of a
+built demo app, including with low-resource idle mode active; `probe:idle-mode` and
+`probe:idle-mode-ui` cover idle mode itself ([idle-mode.md](idle-mode.md)).
+
 Use the matching offline probe after changing calculations or UI. Use live probes
 when changing a provider, for example `npm run probe:stocks -- AAPL`. Live probes
 contact external services and depend on their availability. More commands are listed

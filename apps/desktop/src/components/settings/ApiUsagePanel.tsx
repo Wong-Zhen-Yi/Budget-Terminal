@@ -4,6 +4,7 @@ import { TABS } from '@shared/contract'
 import { useDataHealth } from '@/stores/dataHealth'
 import { API_CATALOG } from './apiCatalog'
 import '@/styles/apiUsage.css'
+import { isDesktopIdleNow } from '@/api/idleMode'
 
 const labels = new Map(TABS.map(tab => [tab.id, tab.label]))
 const pageStates = {
@@ -41,7 +42,7 @@ export function ApiUsagePanel() {
       finally { refreshing = false }
     }
     void refresh()
-    const timer = window.setInterval(() => void refresh(), 2_000)
+    const timer = window.setInterval(() => { if (!isDesktopIdleNow()) void refresh() }, 2_000)
     return () => { active = false; window.clearInterval(timer) }
   }, [])
 

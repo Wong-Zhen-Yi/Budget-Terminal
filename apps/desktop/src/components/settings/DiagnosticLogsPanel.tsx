@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { DiagnosticEntry, DiagnosticSnapshot } from '@shared/contract'
 import { Panel } from '@/components/ui/Panel'
+import { isDesktopIdleNow } from '@/api/idleMode'
 
 export function DiagnosticLogsPanel({ active }: { active: boolean }) {
   const [snapshot, setSnapshot] = useState<DiagnosticSnapshot>({ entries: [], files: 0, bytes: 0 })
@@ -26,7 +27,7 @@ export function DiagnosticLogsPanel({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active || paused) return
     void refresh()
-    const timer = setInterval(() => void refresh(), 2000)
+    const timer = setInterval(() => { if (!isDesktopIdleNow()) void refresh() }, 2000)
     return () => clearInterval(timer)
   }, [active, paused, refresh])
   const action = async (value: 'folder' | 'export') => {

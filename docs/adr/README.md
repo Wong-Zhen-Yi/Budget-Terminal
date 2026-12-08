@@ -13,3 +13,4 @@ that enforces the old decision.
 | [0004](0004-cloud-sync-is-automatic.md) | Cloud sync starts automatically after Google sign-in | Accepted |
 | [0005](0005-every-page-preloads-at-startup.md) | Every implemented page preloads at startup through a warm task | Accepted |
 | [0006](0006-background-mobile-server.md) | Sign-in starts only headless background services (Mobile Access and Telegram), inside the same app process | Accepted |
+| [0007](0007-idle-mode-pauses-desktop-work-only.md) | Idle mode pauses desktop work, never phone service, writes or active work | Accepted |

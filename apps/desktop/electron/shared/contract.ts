@@ -3610,6 +3610,10 @@ export const CHANNELS = {
   launchMobileWindow: 'mobile-access:launch-window',
   launchOnStartupStatus: 'system:launch-on-startup',
   configureLaunchOnStartup: 'system:launch-on-startup:configure',
+  idleModeStatus: 'system:idle-mode',
+  configureIdleMode: 'system:idle-mode:configure',
+  idleActivity: 'system:idle-activity',
+  idleModeChanged: 'system:idle-mode-changed',
   appMetrics: 'system:app-metrics',
   browserStatus: 'browser:status',
   browserResearch: 'browser:research',
@@ -3884,6 +3888,12 @@ export interface DesktopApi {
   /** Desktop only: Settings → Labs reads and changes the Windows sign-in entry. */
   launchOnStartupStatus(): Promise<LaunchOnStartupStatus>
   configureLaunchOnStartup(enabled: boolean): Promise<LaunchOnStartupStatus>
+  /** Desktop only: Settings reads and changes low-resource idle mode (docs/idle-mode.md). */
+  idleModeStatus(): Promise<import('./idleMode.js').IdleModeStatus>
+  configureIdleMode(change: Partial<import('./idleMode.js').IdleModeSettings>): Promise<import('./idleMode.js').IdleModeStatus>
+  /** Meaningful desktop input. Throttled by the renderer; never sent by polling. */
+  idleActivity(): Promise<void>
+  onIdleModeChanged(listener: (status: import('./idleMode.js').IdleModeStatus) => void): () => void
   diagnosticLogs: () => Promise<Envelope<DiagnosticSnapshot>>
   diagnosticLogAction: (action: 'folder' | 'export') => Promise<Envelope<{ message: string }>>
   diagnosticsInitial: () => Promise<boolean>

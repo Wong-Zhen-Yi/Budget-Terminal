@@ -52,6 +52,8 @@ const RULES = [
   [/src\/components\/settings\/|src\/pages\/SettingsPage/, ['settings', 'settings-ui']],
   [/src\/mobile\//, ['mobile-access']],
   [/electron\/(main|services\/(mobileHost|mobileHttp|mobileDirect|telegramHost|launchOnStartup|linuxAutostart|linuxBackgroundService))\.ts$|electron\/shared\/backgroundMode\.ts$|^scripts\/launch(\.cjs|-windows\.ps1)$/, ['background-mode', 'background-mode-ui', 'launch-on-startup']],
+  // Low-resource idle mode touches the shell, mobile host, quote stream and startup scheduler.
+  [/[iI]dleMode|electron\/services\/mobile(Http|Host|Routes)\.ts$|src\/mobile\/(client|main)\.ts$|src\/api\/startupScheduler\.ts$|electron\/ipc\/handlers\.ts$|electron\/main\.ts$|electron\/services\/cloudSyncHost\.ts$/, ['idle-mode', 'idle-mode-ui']],
   [/electron\/services\/(finnhub|yahoo\/quotes|hyperliquid|quoteRouter)/, ['finnhub', 'hyperliquid-equities', 'stocks']],
 ]
 /** Words too generic to name a probe. */

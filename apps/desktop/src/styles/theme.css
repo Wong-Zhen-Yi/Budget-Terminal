@@ -223,3 +223,8 @@ body {
   outline: 2px solid var(--color-accent-hover) !important;
   outline-offset: -2px !important;
 }
+
+/* Low-resource idle mode (docs/idle-mode.md): nothing animates while the desktop UI is idle. */
+html[data-idle] *, html[data-idle] *::before, html[data-idle] *::after {
+  animation-play-state: paused !important;
+}

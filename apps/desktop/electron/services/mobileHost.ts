@@ -6,6 +6,7 @@ import { MOBILE_DIRECT_LOCAL_PORT, MOBILE_HTTP_PORT, type MobileAccessStatus } f
 import { createMobileHttp, type MobileRequest } from './mobileHttp.js'
 import { readMobileTailnet, type MobileTailnet } from './mobileTailscale.js'
 import { liveStatusEvents } from './liveStatusEvents.js'
+import { idleAwareInterval, isAppIdle } from './idleMode.js'
 
 let server: Awaited<ReturnType<typeof createMobileHttp>> | undefined
 let localServer: Awaited<ReturnType<typeof createMobileHttp>> | undefined
@@ -16,7 +17,7 @@ let stopped = false
 let error = ''
 let initialization: Promise<void> | undefined
 let changes = Promise.resolve()
-let refresh: ReturnType<typeof setInterval> | undefined
+let stopRefresh: (() => void) | undefined
 let checking: Promise<void> | undefined
 let prepareServices: (() => Promise<void>) | undefined
 let activeRequests = 0
@@ -99,9 +100,11 @@ async function listen() {
   try {
     server = await createMobileHttp(join(import.meta.dirname, '../renderer'), lazyRoutes(), {
       getTailnet: () => tailnet, port: mobileHttpPort(), directPort: localPort('BUDGET_TERMINAL_MOBILE_DIRECT_PORT', MOBILE_DIRECT_LOCAL_PORT),
+      // A phone refused while idle may be ahead of the slower check; re-check at once so its retry succeeds.
+      onRefused: () => { if (isAppIdle()) void refreshTailnet() },
     }, mobileSource())
-    refresh = setInterval(() => { void refreshTailnet() }, 15_000)
-    refresh.unref()
+    // While the app is idle the saved link keeps working from the last check; re-check every minute.
+    stopRefresh = idleAwareInterval(() => { void refreshTailnet() }, 15_000, 60_000)
     await refreshTailnet()
     error = ''
   } catch {
@@ -159,7 +162,8 @@ export async function mobileAccessStatus() {
 }
 
 async function closeListener() {
-  clearInterval(refresh)
+  stopRefresh?.()
+  stopRefresh = undefined
   tailnet = null
   tailnetIssue = ''
   const active = server

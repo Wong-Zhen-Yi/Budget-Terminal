@@ -14,6 +14,7 @@ import { subscribeSavedDataChanged } from './savedDataEvents.js'
 import { beginOAuthSignIn, OAuthSetupError, type OAuthProvider, type OAuthSignIn, type OAuthTokens } from './cloudSyncOAuth.js'
 import { convexDeploymentUrl, OAUTH_PROVIDER_LABELS } from '../shared/cloudOAuth.js'
 import { CLOUD_DEPLOYMENT_URL } from '../shared/cloudDeployment.js'
+import { idleAwareInterval } from './idleMode.js'
 
 const readRef = api.sync.read
 const userRef = api.sync.identity
@@ -63,7 +64,7 @@ let session: Session | undefined
 let engine: CloudSyncEngine | undefined
 let client: ConvexHttpClient | undefined
 let subscription: ConvexClient | undefined
-let timer: ReturnType<typeof setInterval> | undefined
+let stopTimer: (() => void) | undefined
 let stopEvents: (() => void) | undefined
 let busy: Promise<unknown> = Promise.resolve()
 let scheduled = false
@@ -414,8 +415,9 @@ export async function startCloudSync(): Promise<void> {
     authError = true
     message = 'Local sync timestamps could not be initialized. Local data is still available.'
   })
-  timer = setInterval(schedule, 15_000)
-  timer.unref()
+  // Saved-data changes still sync at once. While the app is idle the periodic check runs every
+  // five minutes instead of every 15s, and resumes its normal pace with the next activity.
+  stopTimer = idleAwareInterval(schedule, 15_000, 5 * 60_000)
   stopEvents = subscribeSavedDataChanged(() => { if (engine) engine.pending = true; schedule() })
   // Restoring the encrypted session is local; remote sync runs separately.
   await enqueue(restoreSession)
@@ -535,7 +537,8 @@ export function cloudSyncCommand(input: CloudSyncCommand) {
 export async function closeCloudSync(): Promise<void> {
   closed = true
   cancelPendingSignIn()
-  clearInterval(timer)
+  stopTimer?.()
+  stopTimer = undefined
   stopEvents?.()
   await subscription?.close()
   subscription = undefined
