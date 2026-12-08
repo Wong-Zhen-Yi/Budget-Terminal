@@ -1,5 +1,3 @@
-import { effectiveFreshness, useSnapshotClock } from '@/api/snapshotHealth'
-import { FRESHNESS } from '@shared/freshness'
 import { useEffect, useMemo, useState } from 'react'
 import type { LogicalRange } from 'lightweight-charts'
 import { STOCKS_RANGE_PRESETS } from '@shared/contract'
@@ -29,8 +27,6 @@ export function VstPage({ onStatusChange, onNavigate }: {
   onNavigate: (tabId: string, symbol?: string) => void
 }) {
   const query = useVst()
-  const now = useSnapshotClock()
-  const freshness = query.data ? effectiveFreshness(query.data, now, FRESHNESS.vst) : 'unavailable'
   const [notice, setNotice] = useState('')
   const refreshing = false
   const [range, setRange] = useState<StocksRangePreset>('1Y')
@@ -88,14 +84,14 @@ export function VstPage({ onStatusChange, onNavigate }: {
     catch (error) { setNotice(`Export failed: ${error instanceof Error ? error.message : String(error)}`) }
   }
   const source = earnings ? <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 border-t border-border px-2 py-1 text-2xs text-text-muted">
-    <button className="text-accent hover:underline" onClick={() => void api.openExternal(earnings.sourceUrl)}>Earnings release</button>
+    <button type="button" className="text-accent hover:underline" onClick={() => void api.openExternal(earnings.sourceUrl)}>Earnings release</button>
     <span>{earnings.period} · ended {earnings.periodEnd} · published {earnings.publishedAt || '--'}</span>
   </div> : null
   const operationsSource = operations ? <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 border-t border-border px-2 py-1 text-2xs text-text-muted">
-    <button className="text-accent hover:underline" onClick={() => void api.openExternal(operations.sourceUrl)}>Quarterly filing</button>
+    <button type="button" className="text-accent hover:underline" onClick={() => void api.openExternal(operations.sourceUrl)}>Quarterly filing</button>
     <span>{operations.period} · ended {operations.periodEnd} · filed {operations.publishedAt}</span>
   </div> : null
-  const status = notice || (busy ? 'Loading VST...' : query.error ? 'VST load failed' : query.data ? `${freshness} · ${earnings?.period ?? 'earnings unavailable'}` : 'VST data unavailable')
+  const status = notice || (busy ? 'Loading VST…' : query.error ? 'VST load failed' : query.data ? (earnings?.period ?? 'Earnings period unavailable') : 'VST data unavailable')
 
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-auto p-2" data-vst-page>
     <div className="flex shrink-0 flex-wrap items-center gap-1">
@@ -185,7 +181,7 @@ export function VstPage({ onStatusChange, onNavigate }: {
     </div>
     <Panel title="VST news" className="h-[300px] shrink-0" warning={warning('market')}>
       <DataTable columns={[
-        { key: 'title', header: 'Headline', cell: row => <button className="text-left text-accent hover:underline" onClick={() => void api.openExternal(row.url)}>{row.title}</button>, wrap: true, width: '70%' },
+        { key: 'title', header: 'Headline', cell: row => <button type="button" className="text-left text-accent hover:underline" onClick={() => void api.openExternal(row.url)}>{row.title}</button>, wrap: true, width: '70%' },
         { key: 'source', header: 'Source / date', cell: row => `${row.source} · ${new Date(row.publishedAt).toLocaleDateString()}`, wrap: true },
       ]} rows={market?.news ?? []} rowKey={row => row.id} layout="fixed" empty={market ? 'No recent VST headlines.' : empty('market')} />
     </Panel>

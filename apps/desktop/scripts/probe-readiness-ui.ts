@@ -675,7 +675,9 @@ try {
           const before = calls.length
           await selectPage(tab)
           check(!document.body.innerText.includes('This page could not render'), 'Completed page crashed: ' + tab.id)
-          const refreshButtons = [...visiblePage(tab.id).querySelectorAll('button')].filter(button => /^(Force )?Refresh(?:$| list$| holdings$| dataset$)/i.test(button.textContent.trim()))
+          // Strip decorative prefixes (e.g. "↻ Refresh") so emoji-labeled buttons cannot dodge the ban.
+          const refreshButtons = [...visiblePage(tab.id).querySelectorAll('button')].filter(button =>
+            /^(Force )?Refresh(?:$| list$| holdings$| dataset$)/i.test(button.textContent.trim().replace(/^[^\p{L}\p{N}]+/u, '')))
           check(refreshButtons.length <= (tab.id === 'scorecard' ? 1 : 0), 'Page has an unexpected Refresh button: ' + tab.id)
           if (tab.id !== 'settings') check(!visiblePage(tab.id).querySelector('[aria-label="Data freshness"]') &&
             !/Snapshot age:|Cache age at retrieval:/.test(visiblePage(tab.id).innerText), 'Inline data diagnostics on ' + tab.id)

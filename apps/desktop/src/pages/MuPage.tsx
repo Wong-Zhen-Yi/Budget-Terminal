@@ -1,5 +1,3 @@
-import { effectiveFreshness, useSnapshotClock } from '@/api/snapshotHealth'
-import { FRESHNESS } from '@shared/freshness'
 import { useEffect, useMemo, useState } from 'react'
 import type { LogicalRange } from 'lightweight-charts'
 import { STOCKS_RANGE_PRESETS, type StocksRangePreset } from '@shared/contract'
@@ -29,7 +27,7 @@ function metricText(metric: MuMetric | undefined): string {
 function Source({ metric }: { metric: MuMetric | undefined }) {
   if (!metric) return null
   const url = metric.page ? `${metric.sourceUrl}#page=${metric.page}` : metric.sourceUrl
-  return <button className="shrink-0 text-accent hover:underline" title={url} onClick={() => void api.openExternal(url)}>{metric.page ? `p.${metric.page}` : 'Source'}</button>
+  return <button type="button" className="shrink-0 text-accent hover:underline" title={url} onClick={() => void api.openExternal(url)}>{metric.page ? `p.${metric.page}` : 'Source'}</button>
 }
 function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
   return <div className="min-w-0 border border-border bg-surface px-2 py-2 text-center"><div className="truncate text-2xs text-text-muted">{label}</div><div className="num truncate text-base font-bold text-text">{value}</div><div className="truncate text-2xs text-text-muted" title={sub}>{sub}</div></div>
@@ -40,8 +38,6 @@ export function MuPage({ onStatusChange, onNavigate }: {
   onNavigate: (tabId: string, symbol?: string) => void
 }) {
   const query = useMu()
-  const now = useSnapshotClock()
-  const freshness = query.data ? effectiveFreshness(query.data, now, FRESHNESS.mu) : 'unavailable'
   const [notice, setNotice] = useState('')
   const refreshing = false
   const [range, setRange] = useState<StocksRangePreset>('1Y')
@@ -78,7 +74,7 @@ export function MuPage({ onStatusChange, onNavigate }: {
     ...(['dram', 'nand'] as const).map(key => ({ key, header: key.toUpperCase(), wrap: true,
       cell: (row: typeof memoryRows[number]) => <div className="flex items-start gap-2"><span className="min-w-0 flex-1">{metricText(row[key])}</span><Source metric={row[key]} /></div> })),
   ]
-  const status = notice || (busy ? 'Loading MU...' : query.error ? 'MU load failed' : query.data ? `${freshness} · ${earnings?.period ?? 'earnings unavailable'}` : 'MU data unavailable')
+  const status = notice || (busy ? 'Loading MU…' : query.error ? 'MU load failed' : query.data ? (earnings?.period ?? 'Earnings period unavailable') : 'MU data unavailable')
   const otherMemory = memory?.metrics.filter(row => !/^(dram|nand)/.test(row.id)) ?? []
 
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-auto p-2" data-mu-page>
@@ -120,14 +116,14 @@ export function MuPage({ onStatusChange, onNavigate }: {
           { key: 'label', header: 'Disclosure', cell: row => row.label, width: '30%', wrap: true },
           { key: 'value', header: 'Reported value', cell: row => <div className="flex gap-2"><span className="min-w-0 flex-1">{metricText(row)}{row.id === 'capex' ? ' · net, non-GAAP' : ''}</span><Source metric={row} /></div>, wrap: true },
         ]} rows={otherMemory} rowKey={row => row.id} layout="fixed" empty={empty('memory')} />
-        <div className="flex shrink-0 flex-wrap gap-3 px-2 py-1 text-2xs">{memory?.sources.map(source => <button className="text-accent hover:underline" key={source.kind} onClick={() => void api.openExternal(source.url)}>{source.kind === 'remarks' ? 'Prepared remarks' : 'Earnings presentation'}</button>)}</div>
+        <div className="flex shrink-0 flex-wrap gap-3 px-2 py-1 text-2xs">{memory?.sources.map(source => <button type="button" className="text-accent hover:underline" key={source.kind} onClick={() => void api.openExternal(source.url)}>{source.kind === 'remarks' ? 'Prepared remarks' : 'Earnings presentation'}</button>)}</div>
       </Panel>
     </div>
     <div className="grid shrink-0 grid-cols-1 gap-2 xl:grid-cols-2">
       <Panel title="Quarterly financial trends · USD" className="h-[300px] min-w-0" warning={warning('financials')}>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-2"><LineChart labels={history.dates} series={history.series.map((series, index) => ({ values: series.values, color: colorForIndex(index), label: { revenue: 'Revenue', netIncome: 'Net income', operatingCashFlow: 'Operating cash flow', freeCashFlow: 'Free cash flow' }[series.key] }))} format={compactCurrency} empty={empty('financials')} /></div><div className="shrink-0 px-2 py-1 text-2xs text-text-muted">SEC/Yahoo statements · fiscal period end dates · free cash flow = operating cash flow − capex</div>
       </Panel>
-      <Panel title={`Business units · ${earnings?.period ?? '--'}`} className="h-[300px] min-w-0" warning={warning('earnings')} actions={earnings ? <button className="text-2xs text-accent" onClick={() => void api.openExternal(earnings.sourceUrl)}>Earnings release</button> : null}>
+      <Panel title={`Business units · ${earnings?.period ?? '--'}`} className="h-[300px] min-w-0" warning={warning('earnings')} actions={earnings ? <button type="button" className="text-2xs text-accent" onClick={() => void api.openExternal(earnings.sourceUrl)}>Earnings release</button> : null}>
         <DataTable columns={unitColumns} rows={earnings?.units ?? []} rowKey={row => row.name} layout="fixed" empty={empty('earnings')} /><div className="shrink-0 px-2 py-1 text-2xs text-text-muted">Reported segment basis · revenue in USD · published {earnings?.publishedAt || '--'}</div>
       </Panel>
     </div>
@@ -140,7 +136,7 @@ export function MuPage({ onStatusChange, onNavigate }: {
       </Panel>
       <Panel title="MU news" className="h-[350px] min-w-0" warning={warning('market')}>
         <DataTable columns={[
-          { key: 'title', header: 'Headline', cell: row => <button className="text-left text-accent hover:underline" onClick={() => void api.openExternal(row.url)}>{row.title}</button>, wrap: true, width: '70%' }, { key: 'source', header: 'Source / date', cell: row => `${row.source} · ${new Date(row.publishedAt).toLocaleDateString()}`, wrap: true },
+          { key: 'title', header: 'Headline', cell: row => <button type="button" className="text-left text-accent hover:underline" onClick={() => void api.openExternal(row.url)}>{row.title}</button>, wrap: true, width: '70%' }, { key: 'source', header: 'Source / date', cell: row => `${row.source} · ${new Date(row.publishedAt).toLocaleDateString()}`, wrap: true },
         ]} rows={market?.news ?? []} rowKey={row => row.id} layout="fixed" empty={market ? 'No recent MU headlines.' : empty('market')} />
       </Panel>
     </div>

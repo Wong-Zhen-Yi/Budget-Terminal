@@ -1,4 +1,7 @@
 @echo off
+rem The shared build replaces missing N/A with dashes, clears research-page freshness chrome, and keeps Polymarket off in-page Refresh.
+rem The shared build replaces missing N/A placeholders with dashes, drops inline freshness footers on research pages, and cleans Polymarket button types.
+rem The shared build drops Polymarket page Refresh buttons, points empty states at the title-bar reload, and clears Forex panel freshness footers.
 rem The shared build keeps memory prices and the up/down cache private to your user, rejects hidden characters in news links, refuses links that cannot be opened, avoids Windows device names in save dialogs, stops other pages from framing the window, and keeps ticker, Telegram, and API-key fields from browser autofill.
 rem The shared build keeps settings, cards and articles private to your user, saves exports under a file name only, and blocks external links that hide characters.
 rem The shared build writes portfolio files for this user only, checks the mobile window token in constant time, and blocks external links that hide whitespace.

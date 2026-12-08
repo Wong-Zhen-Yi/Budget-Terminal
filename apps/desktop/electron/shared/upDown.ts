@@ -111,7 +111,7 @@ export function analystTargetDisplay(
     !Number.isFinite(target) ||
     target <= 0
   ) {
-    return { text: 'N/A', upside: null }
+    return { text: '—', upside: null }
   }
   const upside = ((target - currentPrice) / currentPrice) * 100
   const targetText = Math.abs(target - Math.round(target)) < 0.005

@@ -2,11 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { STOCKS_RANGE_PRESETS } from '@shared/contract'
 import type { Envelope, StocksRangePreset } from '@shared/contract'
 import { pltrHistory } from '@shared/pltr'
-import { queryKeys } from '@/api/client'
 import { useStocks } from '@/api/stocksQueries'
 import { useFundamentalsPage } from '@/api/fundamentalsPageQueries'
-import { effectiveFreshness, feedErrorText, useSnapshotClock } from '@/api/snapshotHealth'
-import { queryFreshness } from '@/api/queryPersistence'
+import { feedErrorText } from '@/api/snapshotHealth'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
 import { CandlestickChart } from '@/components/charts/CandlestickChart'
 import { FinancialCharts, FinancialHistory, LatestSources, OwnershipPanels, RevenueChart, SourcePanels, ValuationPanel, VolumeChart } from '@/components/pltr/PltrPanels'
@@ -30,7 +28,6 @@ export function PltrPage({ onStatusChange, onNavigate }: {
 }) {
   const marketQuery = useStocks('PLTR', null)
   const financialQuery = useFundamentalsPage('PLTR', null)
-  const now = useSnapshotClock()
   const [range, setRange] = useState<StocksRangePreset>('1Y')
   const [section, setSection] = useState<Section>('Overview')
   const refreshing = false
@@ -59,9 +56,6 @@ export function PltrPage({ onStatusChange, onNavigate }: {
     ], '')
   }, [marketQuery.data, marketQuery.error, marketQuery.isEnabled, marketQuery.isFetching, financialQuery.data, financialQuery.error, financialQuery.isEnabled, financialQuery.isFetching, onStatusChange])
 
-  const freshness = (envelope: Envelope<unknown> | undefined, fetching: boolean, lifetime: number) => fetching ? 'loading…' : envelope ? effectiveFreshness(envelope, now, lifetime) : 'unavailable'
-  const marketStatus = freshness(marketQuery.data, marketQuery.isFetching, queryFreshness(queryKeys.stocks('PLTR')))
-  const financialStatus = freshness(financialQuery.data, financialQuery.isFetching, queryFreshness(queryKeys.fundamentalsPage('PLTR')))
   const period = latest?.endDate ?? 'unavailable'
   const tiles = [
     ['Quarterly revenue', compactCurrency(latest?.revenue), `${percent(latest?.revenueGrowth)} Y/Y`],
@@ -91,7 +85,7 @@ export function PltrPage({ onStatusChange, onNavigate }: {
     </header>
     <nav className="pltr-tabs shrink-0" aria-label="PLTR research navigation">
       <div className="flex flex-wrap gap-x-5" role="tablist" aria-label="PLTR sections">
-        {SECTIONS.map((item, index) => <button key={item} ref={element => { tabRefs.current[index] = element }} id={`${sectionId(item)}-tab`} role="tab" aria-selected={section === item} aria-controls="pltr-section-panel" tabIndex={section === item ? 0 : -1} className="pltr-tab text-2xs" onClick={() => setSection(item)} onKeyDown={event => {
+        {SECTIONS.map((item, index) => <button type="button" key={item} ref={element => { tabRefs.current[index] = element }} id={`${sectionId(item)}-tab`} role="tab" aria-selected={section === item} aria-controls="pltr-section-panel" tabIndex={section === item ? 0 : -1} className="pltr-tab text-2xs" onClick={() => setSection(item)} onKeyDown={event => {
           const next = event.key === 'ArrowRight' ? (index + 1) % SECTIONS.length : event.key === 'ArrowLeft' ? (index + SECTIONS.length - 1) % SECTIONS.length : event.key === 'Home' ? 0 : event.key === 'End' ? SECTIONS.length - 1 : null
           if (next !== null) { event.preventDefault(); setSection(SECTIONS[next]); tabRefs.current[next]?.focus() }
         }}>{item}</button>)}
@@ -126,8 +120,10 @@ export function PltrPage({ onStatusChange, onNavigate }: {
       : <SourcePanels market={market} financials={financials} marketLoading={marketQuery.isFetching} financialLoading={financialQuery.isFetching} marketWarning={marketWarning} financialWarning={financialWarning} />}
     </div>
     <footer className="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border pt-2 text-2xs text-text-muted">
-      <div>Market {marketStatus} · Financials {financialStatus}</div><div>Quarter ended {period} · USD</div>
-      <details><summary>Source details</summary><div className="mt-1">Market: {marketQuery.data?.meta.source || 'Unavailable'} · fetched {marketQuery.data ? new Date(marketQuery.data.meta.fetchedAt).toLocaleString() : 'unavailable'}<br />Financials: {financialQuery.data?.meta.source || 'Unavailable'} · fetched {financialQuery.data ? new Date(financialQuery.data.meta.fetchedAt).toLocaleString() : 'unavailable'}</div></details>
+      <div>Quarter ended {period} · USD</div>
+      <div title={[marketQuery.data?.meta.source && `Market · ${marketQuery.data.meta.source}`, financialQuery.data?.meta.source && `Financials · ${financialQuery.data.meta.source}`].filter(Boolean).join(' · ') || undefined}>
+        {[marketQuery.data?.meta.source, financialQuery.data?.meta.source].filter(Boolean).join(' · ') || 'Sources in Settings'}
+      </div>
     </footer>
   </div>
 }

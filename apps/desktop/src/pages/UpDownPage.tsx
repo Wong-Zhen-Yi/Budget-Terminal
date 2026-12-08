@@ -17,7 +17,7 @@ import { currency, percent } from '@/lib/format'
 import { useUpDownPage } from '@/stores/upDown'
 
 function metric(value: number | null, formatter: (entry: number) => string): string {
-  return typeof value === 'number' && Number.isFinite(value) ? formatter(value) : 'N/A'
+  return typeof value === 'number' && Number.isFinite(value) ? formatter(value) : '—'
 }
 
 export function UpDownPage({
