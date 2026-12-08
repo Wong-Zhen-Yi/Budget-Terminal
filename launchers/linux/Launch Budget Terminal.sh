@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build shortens Personal Finance chart motion, drops visit autoplay, and respects reduced motion.
 # The shared build tightens local Ollama prompts, prefers text models over vision twins, and keeps portfolio briefing steps clear.
 # The shared build keeps Ollama failure text readable in Agents run details.
 # The shared build stops telling the local Ollama agent it can search the public web.

@@ -24,6 +24,8 @@ interface TotalsPanelProps {
   fxError: string
   onSetCurrency: (currency: FinanceCurrency) => void
   onReplay: () => void
+  /** True while a deliberate chart replay is in flight — disables the control. */
+  animationPlaying?: boolean
   /** 0..1 sweep shared by the ring and the counting centre number. */
   animationProgress: number
   className?: string
@@ -57,6 +59,7 @@ export function TotalsPanel({
   fxError,
   onSetCurrency,
   onReplay,
+  animationPlaying = false,
   animationProgress,
   className = '',
 }: TotalsPanelProps) {
@@ -74,7 +77,7 @@ export function TotalsPanel({
           onChange={onSetCurrency}
           className="w-16"
         />
-        <Button variant="accent" className="ml-auto" onClick={onReplay}>
+        <Button variant="accent" className="ml-auto" onClick={onReplay} disabled={animationPlaying}>
           Show Animation
         </Button>
       </div>
