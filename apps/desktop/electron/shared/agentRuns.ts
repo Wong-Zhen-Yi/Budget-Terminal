@@ -56,6 +56,12 @@ export function agentFailureReason(error: unknown): string {
   if (error instanceof TelegramError) return error.message.slice(0, 300)
   if (agentArgumentsRejected(error)) return 'The tool rejected these arguments. The agent can retry with corrected arguments.'
   const text = error instanceof Error ? error.message : String(error)
+  // Keep the fixed Ollama status lines the local client already wrote (including HTTP codes it formats).
+  // They name Install / Download / Check again without provider payloads; the generic fallback hid why a local run stopped.
+  // Check before "stopped" / "without an answer" categories so local wording is not rewritten.
+  if (/\bOllama\b/.test(text) && !/https?:\/\/|api[_-]?key|token|authorization|bearer\s+\S+/i.test(text)) {
+    return text.replace(/\s+/g, ' ').trim().slice(0, 300)
+  }
   if (/run reached its .*minute limit/i.test(text)) return 'The run reached its time limit.'
   if (/80-tool limit/i.test(text)) return 'The run reached its tool limit.'
   if (/without (an answer|a response)/i.test(text)) return 'The provider completed without an answer.'

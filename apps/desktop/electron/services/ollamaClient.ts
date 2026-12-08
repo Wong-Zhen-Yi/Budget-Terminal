@@ -24,7 +24,24 @@ const TURN_KEEP_ALIVE = '2m'
 const SERVER_WAIT_MS = 8_000
 /** Families that follow tool calls well enough to prefer when several models fit. Longer prefixes first. */
 const TOOL_FAMILIES = ['qwen3', 'qwen2.5', 'qwen2', 'llama3.3', 'llama3.2', 'llama3.1', 'gemma3', 'mistral', 'granite', 'phi4', 'phi3', 'gpt-oss', 'command-r']
-const ollamaInstructions = 'You are running as a local Ollama model on this computer. No account is billed. Call the provided functions for Budget Terminal data. You have no web search, web fetch, shell or file tools. Do not claim that you searched the web. If a question needs a public web page, say that Claude Code or Codex can search the web and this local model cannot. Do not invent tool results.'
+/**
+ * Everyday tools only. Ollama has no tool search, and the full MCP catalog (~100 tools) crowds out
+ * an 8B model's context so it skips tools or invents names. Keep this close to Claude Code's always-loaded set,
+ * plus Agents navigation, portfolio review and the quick-prompt research reads.
+ */
+export const ollamaCoreTools = new Set([
+  'budget_terminal_connection_status', 'budget_terminal_company_overview', 'budget_terminal_portfolio_briefing',
+  'budget_terminal_portfolio', 'budget_terminal_quotes', 'budget_terminal_stocks', 'budget_terminal_news',
+  'budget_terminal_news_page', 'budget_terminal_screenshot', 'budget_terminal_settings', 'budget_terminal_operation_status',
+  'budget_terminal_global_markets', 'budget_terminal_economic', 'budget_terminal_calendar_month', 'budget_terminal_analytics',
+  'terminal_pages', 'terminal_show_page', 'terminal_propose_portfolio_update', 'terminal_notify',
+])
+
+export function filterOllamaTools<T extends { name: string }>(tools: readonly T[]): T[] {
+  return tools.filter(tool => ollamaCoreTools.has(tool.name))
+}
+
+const ollamaInstructions = 'You are running as a local Ollama model on this computer. No account is billed. Call only the provided functions for Budget Terminal data; MCP tools need a request object (often {}). For portfolio news or a daily brief: call budget_terminal_portfolio with request {}, take activeId or the only portfolio id, then budget_terminal_portfolio_briefing with request: { "portfolioId": "<id>" }. Do not call portfolio_briefing with an empty request. You have no web search, web fetch, shell or file tools, and no tool search for the rest of the catalog. Do not invent tool names or results. Do not claim that you searched the web. If a question needs a public web page or a tool that is not listed, say that Claude Code or Codex can handle it and this local model cannot.'
 
 export interface OllamaCandidate {
   name: string
@@ -164,6 +181,12 @@ function familyRank(model: OllamaCandidate): number {
   return index === -1 ? TOOL_FAMILIES.length : index
 }
 
+/** Vision twins of the same size are heavier and weaker at tools; prefer a text model when both fit. */
+function visionRank(model: OllamaCandidate): number {
+  if (model.capabilities.includes('vision')) return 1
+  return /\bvl\b|[-_]vl\b|[-_]vl:|qwen3vl|llava|minicpm-v/i.test(`${model.name} ${model.family}`) ? 1 : 0
+}
+
 /** One installed model: it can call tools, and it is the smallest reasonable fit on this computer. */
 export function suitableOllamaModel(models: readonly OllamaCandidate[]): OllamaCandidate | null {
   const usable = models.filter(model => model.capabilities.includes('tools') && !/embed/i.test(`${model.name} ${model.family}`))
@@ -172,7 +195,7 @@ export function suitableOllamaModel(models: readonly OllamaCandidate[]): OllamaC
     const sizeA = billions(a.parameterSize) ?? 999
     const sizeB = billions(b.parameterSize) ?? 999
     const rank = (model: OllamaCandidate, size: number) => sizeBand(size) + ((model.contextLength ?? 16384) < 8192 ? 1 : 0)
-    return rank(a, sizeA) - rank(b, sizeB) || sizeA - sizeB || familyRank(a) - familyRank(b) || a.name.length - b.name.length || a.name.localeCompare(b.name)
+    return rank(a, sizeA) - rank(b, sizeB) || visionRank(a) - visionRank(b) || sizeA - sizeB || familyRank(a) - familyRank(b) || a.name.length - b.name.length || a.name.localeCompare(b.name)
   })[0]
 }
 
@@ -475,7 +498,7 @@ export class OllamaClient implements AgentTransport {
     const described = this.models.find(entry => entry.model === model)!
     const effort = typeof input.effort === 'string' && described.supportedReasoningEfforts.some(mode => mode.reasoningEffort === input.effort) ? input.effort : 'off'
     this.endThread()
-    const tools = ((input.dynamicTools as DynamicTool[] | undefined) ?? []).filter(tool => typeof tool?.name === 'string')
+    const tools = filterOllamaTools(((input.dynamicTools as DynamicTool[] | undefined) ?? []).filter(tool => typeof tool?.name === 'string'))
     const selected = this.account.selected()
     const session: Session = {
       id: randomUUID(), model, effort, vision: described.inputModalities?.includes('image') ?? false,

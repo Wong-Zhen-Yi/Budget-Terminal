@@ -7,7 +7,8 @@ import { AgentsService } from '../electron/services/agents.js'
 import { CliAgentClient, cliAgentModels, compareModelVersions } from '../electron/services/cliAgentClient.js'
 import { CodexAccount, CodexAgent, findCodex } from '../electron/services/codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient, claudeCodeArguments, claudeCodeEnvironment, claudeCodeModels, claudeCodeToolResult, findClaude } from '../electron/services/claudeCodeClient.js'
-import { OllamaAccount, OllamaClient, findOllama, ollamaEndpoint, ollamaServeEnvironment, suitableOllamaModel, type OllamaCandidate } from '../electron/services/ollamaClient.js'
+import { OllamaAccount, OllamaClient, filterOllamaTools, findOllama, ollamaEndpoint, ollamaNoModel, ollamaServeEnvironment, suitableOllamaModel, type OllamaCandidate } from '../electron/services/ollamaClient.js'
+import { agentFailureReason } from '../electron/shared/agentRuns.js'
 import { gpusFromPci, hasDiscreteGpu, parseWindowsDisplayDrivers, pciDeviceName, readLinuxGpus } from '../electron/services/discreteGpu.js'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import { ok } from '../electron/shared/envelope.js'
@@ -270,8 +271,20 @@ try {
     candidate('llama3.2:3b', 'llama', '3.2B', ['completion', 'tools'], 2048),
     candidate('nomic-embed-text', 'nomic-bert', '137M', ['embedding']),
   ])?.name, 'qwen3:8b', 'The suitable local model is the smallest tool-capable model in the 7B–14B band')
+  assert.equal(suitableOllamaModel([
+    candidate('qwen3-vl:8b', 'qwen3vl', '8.2B', ['completion', 'tools', 'vision']),
+    candidate('qwen3:8b', 'qwen3', '8.2B', ['completion', 'tools']),
+  ])?.name, 'qwen3:8b', 'A text twin beats a same-size vision model for Agents tools')
+  assert.equal(suitableOllamaModel([candidate('qwen3-vl:8b', 'qwen3vl', '8.2B', ['completion', 'tools', 'vision'])])?.name, 'qwen3-vl:8b', 'A vision model is still used when it is the only tool-capable install')
   assert.equal(suitableOllamaModel([candidate('llama3.2:3b', 'llama', '3.2B', ['completion', 'tools'])])?.name, 'llama3.2:3b')
   assert.equal(suitableOllamaModel([candidate('nomic-embed-text', 'nomic-bert', '137M', ['embedding'])]), null)
+  assert.deepEqual(filterOllamaTools([
+    { name: 'terminal_show_page' }, { name: 'budget_terminal_portfolio_briefing' }, { name: 'budget_terminal_options' }, { name: 'terminal_trackers' },
+  ]).map(tool => tool.name), ['terminal_show_page', 'budget_terminal_portfolio_briefing'], 'Ollama keeps everyday tools and drops the rest of the catalog')
+  assert.equal(agentFailureReason(new Error(ollamaNoModel)), ollamaNoModel, 'Ollama setup failures stay readable in run details')
+  assert.equal(agentFailureReason(new Error('Ollama returned HTTP 500.')), 'Ollama returned HTTP 500.')
+  assert.equal(agentFailureReason(new Error('Ollama stopped responding. Select Check again.')), 'Ollama stopped responding. Select Check again.')
+  assert.equal(agentFailureReason(new Error('Ollama completed without an answer.')), 'Ollama completed without an answer.')
   assert.equal(ollamaEndpoint({}).origin, 'http://127.0.0.1:11434')
   assert.equal(ollamaEndpoint({ OLLAMA_HOST: '127.0.0.1:11435' }).origin, 'http://127.0.0.1:11435')
   assert.equal(ollamaEndpoint({ OLLAMA_HOST: 'http://10.1.2.3:11434' }).origin, 'http://127.0.0.1:11434', 'A non-loopback Ollama host is ignored')
@@ -326,7 +339,7 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
   assert.equal(hasDiscreteGpu(await readLinuxGpus(join(sysfs, '0000:00:02.0'), '')), false, 'A directory that is not a PCI tree yields no discrete GPU')
   console.log('PASS: Ollama model choice, loopback-only endpoint, binary discovery and discrete GPU requirement on Windows and Linux')
 
-  const chats: { model?: string; think?: boolean; keep_alive?: unknown; tools?: { function: { name: string } }[]; authorization?: string; host?: string; local?: boolean }[] = []
+  const chats: { model?: string; think?: boolean; keep_alive?: unknown; tools?: { function: { name: string } }[]; authorization?: string; host?: string; local?: boolean; webResearch?: boolean; everydayCatalog?: boolean; fullCatalog?: boolean; portfolioFirst?: boolean }[] = []
   const unloads: { model?: string; keep_alive?: unknown; prompt?: unknown; stream?: unknown }[] = []
   let stallChat = false
   let holdUnloads = false
@@ -356,7 +369,13 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
         return
       }
       if (req.url === '/api/chat') {
-        chats.push({ model: body.model, think: body.think, keep_alive: body.keep_alive, tools: body.tools, authorization: req.headers.authorization, host: req.headers.host, local: JSON.stringify(body.messages ?? []).includes('local Ollama model') })
+        const prompt = JSON.stringify(body.messages ?? [])
+        chats.push({
+          model: body.model, think: body.think, keep_alive: body.keep_alive, tools: body.tools, authorization: req.headers.authorization, host: req.headers.host,
+          local: prompt.includes('local Ollama model'), webResearch: prompt.includes('Live public web research is available'),
+          everydayCatalog: prompt.includes('everyday Budget Terminal tools'), fullCatalog: prompt.includes('full validated Budget Terminal MCP tool catalog'),
+          portfolioFirst: prompt.includes('budget_terminal_portfolio with request {}') && prompt.includes('portfolio_briefing'),
+        })
         if (stallChat) { parked.chat = res; return }
         const answer = JSON.stringify(body).includes('CLI_EVIDENCE')
         const lines = answer
@@ -450,7 +469,14 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
     assert.equal(chats[0]?.authorization, undefined, 'No API key is sent to Ollama')
     assert.match(chats[0]?.host ?? '', /^127\.0\.0\.1:/)
     assert(chats[0]?.tools?.some(tool => tool.function.name === 'terminal_show_page'), 'Budget Terminal tools are offered as functions')
+    assert(chats[0]?.tools?.some(tool => tool.function.name === 'budget_terminal_portfolio_briefing'), 'Everyday portfolio research stays loaded for Ollama')
+    assert(!chats[0]?.tools?.some(tool => tool.function.name === 'budget_terminal_options'), 'Ollama does not receive the full MCP catalog')
+    assert(chats[0]?.tools && chats[0].tools.length <= 30, 'Ollama keeps a small everyday tool list')
     assert.equal(chats[0]?.local, true, 'The local model is told it has no web search')
+    assert.equal(chats[0]?.webResearch, false, 'Ollama is not told that live web research is available')
+    assert.equal(chats[0]?.everydayCatalog, true, 'Ollama is told it has the everyday tool list, not the full catalog')
+    assert.equal(chats[0]?.fullCatalog, false, 'Ollama is not told it has the full MCP catalog')
+    assert.equal(chats[0]?.portfolioFirst, true, 'Ollama is told to read portfolio before portfolio_briefing')
     await local.command({ type: 'configure', model: 'ollama/qwen3:8b', thinking: 'on' })
     await local.command({ type: 'send', text: 'Think first' })
     await wait(() => !local.snapshot().busy && chats.some(chat => chat.think === true), 'the thinking Ollama run')

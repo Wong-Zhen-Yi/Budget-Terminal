@@ -1,4 +1,8 @@
 @echo off
+rem The shared build tightens local Ollama prompts, prefers text models over vision twins, and keeps portfolio briefing steps clear.
+rem The shared build keeps Ollama failure text readable in Agents run details.
+rem The shared build stops telling the local Ollama agent it can search the public web.
+rem The shared build sends Ollama only everyday Agent tools so local chats can call portfolio and news.
 rem The shared build keeps News search hints fully visible, eases Dictionary list clipping, and clears Price table and scatter crowding.
 rem The shared build keeps Price loading and failures in the table and chart instead of a status strip beside Fetch.
 rem The shared build keeps long Calendar holiday names readable with ellipsis instead of spilling out of the table.
