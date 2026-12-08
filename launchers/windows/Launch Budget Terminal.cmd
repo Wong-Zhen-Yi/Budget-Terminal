@@ -1,4 +1,5 @@
 @echo off
+rem The shared build starts the headless phone server from a Linux systemd user unit at sign-in so Mobile Access links stay available without opening the desktop.
 rem The shared build routes Agents sign-in fixes to Check again, ignores disabled image-generation events, and keeps old generated images viewable.
 rem The shared build clarifies Agents CLI/MCP copy, rejects unknown btd options, and aligns Haiku/Luna guidance.
 rem The shared build replaces missing N/A with dashes, clears research-page freshness chrome, and keeps Polymarket off in-page Refresh.

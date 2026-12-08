@@ -1,10 +1,18 @@
 import path from 'node:path'
+import { homedir } from 'node:os'
 
 import { app } from 'electron'
 
 import type { LaunchOnStartupStatus } from '../shared/contract.js'
 import { BACKGROUND_FLAG } from '../shared/backgroundMode.js'
 import { autostartEnabled, autostartFile, setAutostart } from './linuxAutostart.js'
+import {
+  BACKGROUND_SERVICE_NAME,
+  backgroundServiceEnabled,
+  installBackgroundService,
+  scheduleBackgroundServiceStart,
+  uninstallBackgroundService,
+} from './linuxBackgroundService.js'
 
 /** The Run registry value Windows lists in Task Manager → Startup apps, and the Linux autostart entry name. */
 const ENTRY_NAME = 'Budget Terminal'
@@ -32,18 +40,30 @@ function unavailableReason(): string | undefined {
 }
 
 function linuxCommand(item = loginItem()) {
-  return { ...item, icon: path.join(app.getAppPath(), 'resources', 'budget-terminal-icon.png') }
+  return {
+    path: item.path,
+    args: item.args,
+    icon: path.join(app.getAppPath(), 'resources', 'budget-terminal-icon.png'),
+    workingDirectory: app.getAppPath(),
+  }
 }
 
 const sameArgs = (left: string[], right: string[]) =>
   left.length === right.length && left.every((value, index) => value.toLowerCase() === right[index].toLowerCase())
 
+function linuxStartupEnabled(): boolean {
+  const command = linuxCommand()
+  // Prefer the systemd user unit; an older XDG desktop entry still counts until Settings rewrites it.
+  return backgroundServiceEnabled(process.env, homedir(), command)
+    || autostartEnabled(autostartFile(), linuxCommand())
+    || autostartEnabled(autostartFile(), linuxCommand(legacyLoginItem()))
+}
+
 export function launchOnStartupStatus(): LaunchOnStartupStatus {
   const reason = unavailableReason()
   if (reason) return { supported: false, enabled: false, reason }
   if (process.platform === 'linux') {
-    const file = autostartFile()
-    return { supported: true, enabled: autostartEnabled(file, linuxCommand()) || autostartEnabled(file, linuxCommand(legacyLoginItem())) }
+    return { supported: true, enabled: linuxStartupEnabled() }
   }
   const item = loginItem()
   const legacy = legacyLoginItem()
@@ -59,8 +79,31 @@ export function configureLaunchOnStartup(enabled: unknown): LaunchOnStartupStatu
   if (typeof enabled !== 'boolean') throw new Error('Choose whether Budget Terminal starts when you sign in.')
   const reason = unavailableReason()
   if (reason) throw new Error(reason)
-  if (process.platform === 'linux') setAutostart(autostartFile(), enabled, ENTRY_NAME, linuxCommand())
-  // The Run value is keyed by name, so writing it replaces an older full-desktop entry.
-  else app.setLoginItemSettings({ ...loginItem(), name: ENTRY_NAME, openAtLogin: enabled })
+  if (process.platform === 'linux') {
+    const command = linuxCommand()
+    if (enabled) {
+      installBackgroundService(command)
+      // Drop the older XDG entry so sign-in does not start two competing --background processes.
+      setAutostart(autostartFile(), false, ENTRY_NAME, command)
+    } else {
+      uninstallBackgroundService()
+      setAutostart(autostartFile(), false, ENTRY_NAME, command)
+      setAutostart(autostartFile(), false, ENTRY_NAME, linuxCommand(legacyLoginItem()))
+    }
+  } else {
+    // The Run value is keyed by name, so writing it replaces an older full-desktop entry.
+    app.setLoginItemSettings({ ...loginItem(), name: ENTRY_NAME, openAtLogin: enabled })
+  }
   return launchOnStartupStatus()
 }
+
+/**
+ * Closing the desktop (or restarting onto a new build) returns to the systemd-managed phone
+ * server when Launch on startup installed it, so crash restart keeps applying in-session.
+ */
+export function returnToBackgroundService(): boolean {
+  if (process.platform !== 'linux') return false
+  return scheduleBackgroundServiceStart()
+}
+
+export { BACKGROUND_SERVICE_NAME }

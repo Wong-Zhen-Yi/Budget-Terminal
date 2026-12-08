@@ -89,4 +89,13 @@ assert.equal(linuxPattern.test(`${electron} ${app} --background`), true, 'the si
 assert.equal(linuxPattern.test(`${electron} ${app}`), false, 'the desktop process must still be stopped')
 assert.equal(linuxPattern.test(`${electron} /home/me/--background-notes/app`), false, 'a folder name is not the flag')
 
+// Linux Launch on startup must install a durable systemd user unit (not only an XDG desktop entry).
+const backgroundService = readFileSync(join(import.meta.dirname, '..', 'electron', 'services', 'linuxBackgroundService.ts'), 'utf8')
+assert.match(backgroundService, /Restart=on-failure/, 'the Linux phone-server unit must restart after a crash')
+assert.match(backgroundService, /WantedBy=default\.target/, 'the Linux phone-server unit must start at sign-in')
+assert.match(backgroundService, /budget-terminal-background\.service/, 'the Linux phone-server unit must keep a stable name')
+const launchOnStartup = readFileSync(join(import.meta.dirname, '..', 'electron', 'services', 'launchOnStartup.ts'), 'utf8')
+assert.match(launchOnStartup, /installBackgroundService/, 'Launch on startup must install the systemd phone-server unit on Linux')
+assert.match(launchOnStartup, /returnToBackgroundService|scheduleBackgroundServiceStart/, 'closing the desktop must return through the systemd unit when it is installed')
+
 console.log('background mode probe passed')

@@ -7,9 +7,9 @@
  *
  * Opening Budget Terminal while the background server runs hands off: the background process
  * stops polling, drains its saves and relaunches as the desktop app on the current build. Closing
- * the desktop window relaunches it in the background again when the sign-in entry and either
- * Mobile Access or Telegram receiving are on. See docs/adr/0006-background-mobile-server.md.
- * Kept free of Electron imports for the probes.
+ * the desktop window returns to the background again when Launch on startup and either Mobile
+ * Access or Telegram receiving are on (Linux uses the systemd user unit when installed). See
+ * docs/adr/0006-background-mobile-server.md. Kept free of Electron imports for the probes.
  */
 export const BACKGROUND_FLAG = '--background'
 /** Carry `btd mobile` and `btd -Logs` requests across a hand-off, where the environment is not passed on. */
