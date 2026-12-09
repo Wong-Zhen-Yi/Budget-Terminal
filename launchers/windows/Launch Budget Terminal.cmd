@@ -1,4 +1,5 @@
 @echo off
+rem The shared build adds an MIT license, a shorter README with install details in docs/, and absolute social preview URLs for the Pages site.
 rem The shared build fixes elongated phone headings on the GitHub Pages landing page.
 rem The shared build refreshes the GitHub Pages hero with a short demo tour video and clearer Download CTAs.
 rem The shared build tightens the GitHub Pages landing page for phone widths and normal section titles.
