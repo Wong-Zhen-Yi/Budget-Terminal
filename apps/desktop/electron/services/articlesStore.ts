@@ -5,7 +5,15 @@ import { z } from 'zod'
 import type { ArticlesMutation, ArticlesPayload } from '../shared/articles.js'
 import { describeError, failed, ok } from '../shared/envelope.js'
 import { withAutomaticBackup } from './automaticBackup.js'
-import { keepOwnerOnly, writeOwnerOnly } from './ownerOnlyFile.js'
+import { keepOwnerOnly, quarantineDamagedFile, writeOwnerOnly } from './ownerOnlyFile.js'
+
+/** The original file stays in place so a damaged library is never uploaded as empty. */
+export class ArticlesDamagedError extends Error {
+  readonly code = 'ARTICLES_DAMAGED' as const
+  constructor() {
+    super('The articles file is damaged and was left unchanged. A recovery copy was saved beside it.')
+  }
+}
 
 const fields = z.object({
   title: z.string().trim().min(1).max(300),
@@ -26,13 +34,20 @@ export function articlesPath(): string {
 }
 
 export async function readArticles(target = articlesPath()): Promise<ArticlesPayload> {
+  let raw: string
   try {
-    const raw = await readFile(target, 'utf8')
-    await keepOwnerOnly(target)
-    return { ...document.parse(JSON.parse(raw)), sourcePath: target }
+    raw = await readFile(target, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { articles: [], sourcePath: target }
     throw error
+  }
+  await keepOwnerOnly(target)
+  try {
+    return { ...document.parse(JSON.parse(raw)), sourcePath: target }
+  } catch (error) {
+    if (!(error instanceof SyntaxError) && !(error instanceof z.ZodError)) throw error
+    try { await quarantineDamagedFile(target, raw) } catch { /* The original file is still the source of truth. */ }
+    throw new ArticlesDamagedError()
   }
 }
 

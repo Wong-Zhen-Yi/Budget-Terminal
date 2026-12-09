@@ -173,6 +173,30 @@ try {
     assert.equal(throttled.state, 'synced', 'Pending edits resume after the quota resets')
   } finally { Date.now = realNow }
 
+  const kept = device('saved library')
+  await kept.engine.sync()
+  const cloudBeforeClear = remote!.payload
+  kept.edit('cleared factory defaults')
+  await kept.engine.sync()
+  assert.equal(kept.engine.state, 'conflict', 'Emptying a synced library must not upload over cloud records')
+  assert.equal(remote!.payload, cloudBeforeClear)
+  assert.match(kept.engine.message ?? '', /no saved records/)
+  await kept.engine.sync('local')
+  assert.equal(remote!.payload, 'cleared factory defaults', 'Keeping this device is the explicit way to replace the cloud copy')
+
+  const damagedArticles = new CloudSyncEngine({ account: 'articles-fixture', revision: 1, baseline: 'cloud library' }, {
+    readLocal: async () => { throw Object.assign(new Error('private-articles-detail'), { code: 'ARTICLES_DAMAGED' }) },
+    readRemote: async () => { throw Error('A damaged articles file must not be read from or written to the cloud') },
+    writeRemote: async () => { throw Error('A damaged articles file must not be uploaded') },
+    applyIfUnchanged: async () => { throw Error('A damaged articles file must not replace local data') },
+    saveCheckpoint: async () => { throw Error('A damaged articles file must not move the checkpoint') },
+  })
+  await damagedArticles.sync()
+  assert.equal(damagedArticles.state, 'error')
+  assert.equal(damagedArticles.pending, true)
+  assert.match(damagedArticles.message ?? '', /left unchanged/)
+  assert.doesNotMatch(damagedArticles.message ?? '', /private-articles-detail/)
+
   const data = await import('../electron/services/cloudSyncData.js')
   const { withSavedDataLock, withAutomaticBackup } = await import('../electron/services/automaticBackup.js')
   const { mutateSettings } = await import('../electron/services/settingsStore.js')
@@ -404,7 +428,30 @@ try {
   await updateProfile(profileCtx, { method: { name: 'google', profile: { id: 'verified-google-id', email: 'verified@example.invalid', emailVerified: true } }, userId: 'new-owner' })
   assert.deepEqual(patches, [{ googleEmail: undefined }, { googleEmail: 'verified@example.invalid' }], 'Only a Google-verified address is persisted by the sign-in hook')
 
-  console.log('PASS: shared strict snapshot validation, UTF-8 limits, large local backups, account write quotas/cooldown/reset/isolation, automatic first-sync restore/upload, revoked sessions, offline timestamps, conflicts, retries and recovery')
+  const beforeClear = await data.readSyncData()
+  assert.match(await data.clearSavedRecords(), /portfolio\.json\.before-clear\./)
+  assert.equal(JSON.parse(await data.readSyncData()).articles.articles.length, 0, 'Clear removes articles with the rest of the library')
+  const clearCopies = (await readdir(data.cloudDataPath('sync-backups'))).filter(name => name.startsWith('before-clear-'))
+  assert.equal(clearCopies.length, 1, 'Clear keeps one complete recovery copy')
+  const savedClear = JSON.parse(await readFile(join(data.cloudDataPath('sync-backups'), clearCopies[0]), 'utf8')) as Record<string, unknown>
+  const { app: clearApp, exportedAt: clearExportedAt, ...clearedSnapshot } = savedClear
+  assert.equal(clearApp, 'budget-terminal-electron')
+  assert(Number.isFinite(Date.parse(String(clearExportedAt))))
+  assert.equal(data.canonical(clearedSnapshot), beforeClear, 'The clear recovery copy is the library from before the clear')
+  for (let index = 0; index < 25; index += 1) {
+    await data.atomicSyncFile(data.cloudDataPath(`sync-backups/before-sync-probe-${String(index).padStart(2, '0')}.json`), { index })
+  }
+  await data.pruneSyncBackups()
+  const retained = (await readdir(data.cloudDataPath('sync-backups'))).filter(name => /^before-(sync|clear)-.+\.json$/.test(name))
+  assert.equal(retained.length, 20, 'Only the newest recovery copies are kept')
+
+  const { articlesPath } = await import('../electron/services/articlesStore.js')
+  const { writeFile } = await import('node:fs/promises')
+  await writeFile(articlesPath(), '{broken', 'utf8')
+  await assert.rejects(data.readSyncData(), (error: unknown) => error instanceof Error && (error as { code?: string }).code === 'ARTICLES_DAMAGED')
+  assert.equal(await readFile(articlesPath(), 'utf8'), '{broken', 'Snapshot capture must not overwrite a damaged articles file')
+
+  console.log('PASS: shared strict snapshot validation, UTF-8 limits, large local backups, account write quotas/cooldown/reset/isolation, automatic first-sync restore/upload, revoked sessions, offline timestamps, conflicts, retries, recovery, clear retention and damaged articles')
 } finally {
   for (const key of ['APPDATA', 'LOCALAPPDATA'] as const) {
     if (previous[key] === undefined) delete process.env[key]

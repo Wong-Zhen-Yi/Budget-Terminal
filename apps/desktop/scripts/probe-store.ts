@@ -9,9 +9,9 @@
  */
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import assert from 'node:assert/strict'
-import { mkdir, readFile, rmdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rmdir, stat, writeFile } from 'node:fs/promises'
 
 const scratch = mkdtempSync(join(tmpdir(), 'bt-store-'))
 process.env.APPDATA = scratch
@@ -131,6 +131,14 @@ async function regressionChecks(): Promise<void> {
   assert.equal(JSON.parse(await readFile(storePath(), 'utf8')).version, 2)
   assert.deepEqual((await readPersonalFinance()).cash, [])
   assert.equal((await readPortfolios()).portfolios[0].cashBalance, 1234)
+  await writeFile(storePath(), '{broken', 'utf8')
+  resetStoreCache()
+  assert.equal((await readPortfolios()).portfolios[0].tickers.length, 0)
+  const storeDir = dirname(storePath())
+  const damagedCopies = (await readdir(storeDir)).filter(name => name.startsWith('portfolio.json.damaged-'))
+  assert.equal(damagedCopies.length, 1, 'A damaged holdings file is copied aside before the empty book replaces it')
+  assert.equal(await readFile(join(storeDir, damagedCopies[0]), 'utf8'), '{broken')
+  assert.equal(JSON.parse(await readFile(storePath(), 'utf8')).version, 2)
   await clearUserData()
   console.log('Store regressions passed: import validation, save failures, concurrent initialization/backfill and retry.')
 }

@@ -74,7 +74,10 @@ export class CloudSyncEngine {
         if (!remote) { this.state = 'idle'; return }
         this.conflict = { local, remote }
         this.state = 'conflict'
-        this.message = 'Local and cloud copies differ. Choose which complete copy to keep. A cloud download backs up this device first.'
+        const emptied = this.deps.isFactoryDefault?.(local) && !this.deps.isFactoryDefault(remote.payload)
+        this.message = emptied
+          ? 'This device has no saved records, and the cloud copy still does. Choose which complete copy to keep. A cloud download backs up this device first.'
+          : 'Local and cloud copies differ. Choose which complete copy to keep. A cloud download backs up this device first.'
         return
       }
       if (decision === 'wait') {
@@ -119,10 +122,18 @@ export class CloudSyncEngine {
     } catch (error) {
       this.state = 'error'
       // Never send provider errors, request arguments, tokens or user data to diagnostics/UI.
-      const code = error instanceof ConvexError && error.data && typeof error.data === 'object'
-        && !Array.isArray(error.data) ? error.data.code : undefined
+      const data = error instanceof ConvexError && error.data && typeof error.data === 'object' && !Array.isArray(error.data)
+        ? error.data as { code?: unknown; retryAfterMs?: unknown } : undefined
+      const code = typeof data?.code === 'string' ? data.code
+        : error && typeof error === 'object' && 'code' in error && typeof (error as { code: unknown }).code === 'string'
+          ? (error as { code: string }).code : undefined
+      if (code === 'ARTICLES_DAMAGED') {
+        this.pending = true
+        this.message = 'The articles file is damaged and was left unchanged. A recovery copy was saved beside it. Other saved data stays on this device and was not uploaded.'
+        return
+      }
       if (code === 'SYNC_RATE_LIMITED' && error instanceof ConvexError) {
-        const retryAfterMs = (error.data as { retryAfterMs?: unknown }).retryAfterMs
+        const retryAfterMs = data?.retryAfterMs
         // Only a bounded duration is accepted; provider text and payloads stay private.
         const delay = typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs)
           ? Math.min(24 * 60 * 60_000, Math.max(1000, retryAfterMs)) : 60_000

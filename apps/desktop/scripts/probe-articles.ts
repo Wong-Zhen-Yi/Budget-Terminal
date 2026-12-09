@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, stat, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, stat, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { articleVisualSchema, parseArticleVisual, sensitivityReturn } from '../src/components/articles/articleVisuals.js'
@@ -55,6 +55,12 @@ try {
   assert.equal((await getArticles()).meta.freshness, 'failed')
   assert.equal((await saveArticles({ type: 'add', ...fields })).meta.freshness, 'failed')
   assert.equal(await readFile(articlesPath(), 'utf8'), before, 'Unreadable storage must not be overwritten')
+  const articleDir = join(directory, 'BudgetTerminalElectron')
+  const damagedCopies = (await readdir(articleDir)).filter(name => name.startsWith('articles.json.damaged-'))
+  assert.equal(damagedCopies.length, 1, 'A damaged articles file is copied aside once')
+  assert.equal(await readFile(join(articleDir, damagedCopies[0]), 'utf8'), before)
+  assert.equal((await getArticles()).meta.freshness, 'failed')
+  assert.equal((await readdir(articleDir)).filter(name => name.startsWith('articles.json.damaged-')).length, 1, 'Reading the damaged file again does not create another copy')
   console.log('PASS: article persistence, validation, concurrent edit protection, AI routes, backup and damaged-file safety')
 } finally {
   for (const key of ['APPDATA', 'LOCALAPPDATA'] as const) {

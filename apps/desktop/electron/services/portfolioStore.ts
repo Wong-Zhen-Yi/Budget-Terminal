@@ -1,4 +1,5 @@
 import { checkRecordRevision } from './mcpContext.js'
+import { quarantineDamagedFile } from './ownerOnlyFile.js'
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { watch, type FSWatcher } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -305,30 +306,42 @@ async function loadDocument(): Promise<StoredDocument> {
   return loading
 }
 
+async function seedEmptyBook(): Promise<StoredDocument> {
+  const document = withDefaultPortfolio(emptyDocument())
+  await persist(document)
+  return document
+}
+
 async function readDocument(): Promise<StoredDocument> {
-  let document: StoredDocument
-  let needsPersist = false
+  const path = storePath()
+  let raw: string
   try {
-    const path = storePath()
-    const raw = await readFile(path, 'utf8')
+    raw = await readFile(path, 'utf8')
     await keepOwnerOnly(path)
-    const parsed = documentSchema.safeParse(JSON.parse(raw))
-    if (!parsed.success) {
-      return withDefaultPortfolio(emptyDocument())
-    }
-    // Older app documents gain an empty finance section, never data from another app.
-    const backfill = !parsed.data.personalFinance
-    if (backfill) parsed.data.personalFinance = emptyFinance()
-    document = normalize(parsed.data)
-    needsPersist = backfill
   } catch (error) {
     if (!isAbsentOrDamaged(error)) throw error
-    document = withDefaultPortfolio(emptyDocument())
-    needsPersist = true
+    return seedEmptyBook()
   }
+  let parsedJson: unknown
+  try {
+    parsedJson = JSON.parse(raw)
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+    await quarantineDamagedFile(path, raw)
+    return seedEmptyBook()
+  }
+  const parsed = documentSchema.safeParse(parsedJson)
+  if (!parsed.success) {
+    await quarantineDamagedFile(path, raw)
+    return seedEmptyBook()
+  }
+  // Older app documents gain an empty finance section, never data from another app.
   // Keep write errors outside the read-recovery catch: ENOENT during a save does
   // not mean the original book was absent.
-  if (needsPersist) await persist(document)
+  const backfill = !parsed.data.personalFinance
+  if (backfill) parsed.data.personalFinance = emptyFinance()
+  const document = normalize(parsed.data)
+  if (backfill) await persist(document)
   return document
 }
 

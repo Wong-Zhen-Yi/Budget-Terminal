@@ -40,7 +40,8 @@ export interface LocalSyncSnapshot { payload: string; updatedAt: number; pristin
  * engine backs up this device first), and a cloud copy holding none is replaced by this
  * device's data. A device holding only factory defaults never uploads them to an empty cloud;
  * it waits for a device with saved data. Only edits made on two devices after they last synced
- * need a choice.
+ * need a choice. Emptying a library that already synced does not replace a cloud copy that
+ * still has records; that choice is explicit.
  */
 export function syncDecision(local: string, remote: CloudSnapshot | null, baseline?: string, pristine = false,
   isFactoryDefault: (payload: string) => boolean = () => false) {
@@ -48,6 +49,9 @@ export function syncDecision(local: string, remote: CloudSnapshot | null, baseli
   if (local === remote.payload) return 'equal' as const
   if (baseline === undefined) return !pristine && isFactoryDefault(remote.payload) ? 'upload' as const : 'download' as const
   if (local === baseline) return 'download' as const
-  if (remote.payload === baseline) return 'upload' as const
+  if (remote.payload === baseline) {
+    if (isFactoryDefault(local) && !isFactoryDefault(remote.payload)) return 'conflict' as const
+    return 'upload' as const
+  }
   return 'conflict' as const
 }

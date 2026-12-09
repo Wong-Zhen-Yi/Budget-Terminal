@@ -1,10 +1,11 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { defaultSyncUserData, exportUserData, importUserData, validateUserDataImport } from './portfolioStore.js'
+import { canonical } from '../shared/canonical.js'
+import { clearUserData, defaultSyncUserData, exportUserData, importUserData, validateUserDataImport } from './portfolioStore.js'
 import { defaultSyncSettings, exportSettings, replaceSettings, settingsSchema } from './settingsStore.js'
-import { exportCards, replaceCards } from './cardsStore.js'
+import { clearCards, exportCards, replaceCards } from './cardsStore.js'
 import { readArticles, replaceArticles, validateArticlesImport } from './articlesStore.js'
 import { publishSavedDataChanged } from './savedDataEvents.js'
 import { defaultCardsPayload, normalizeCardsPayload } from '../shared/cards.js'
@@ -22,13 +23,7 @@ export async function atomicSyncFile(path: string, value: unknown): Promise<void
   } finally { await rm(temporary, { force: true }) }
 }
 
-/** Stable serialization prevents object key order from creating spurious conflicts. */
-export function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
-  if (value && typeof value === 'object') return `{${Object.entries(value).filter(([, v]) => v !== undefined)
-    .sort(([a], [b]) => a.localeCompare(b, 'en')).map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`
-  return JSON.stringify(value)
-}
+export { canonical }
 
 /** Operation-local capture only; never retain snapshots across external file writes. */
 export async function captureSavedData() {
@@ -132,6 +127,54 @@ async function replace(payload: string): Promise<void> {
 }
 
 const journalPath = () => cloudDataPath('sync-apply-journal.json')
+const SYNC_BACKUP_KEEP = 20
+
+/** Keep the newest recovery copies. Older cloud restores and clears are removed. */
+export async function pruneSyncBackups(): Promise<void> {
+  const directory = cloudDataPath('sync-backups')
+  let names: string[]
+  try { names = await readdir(directory) }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error }
+  const copies = names.filter(name => /^before-(sync|clear)-.+\.json$/.test(name))
+  if (copies.length <= SYNC_BACKUP_KEEP) return
+  const ranked = await Promise.all(copies.map(async name => {
+    const path = join(directory, name)
+    return { path, mtime: (await stat(path)).mtimeMs }
+  }))
+  ranked.sort((a, b) => b.mtime - a.mtime)
+  await Promise.all(ranked.slice(SYNC_BACKUP_KEEP).map(entry => rm(entry.path, { force: true })))
+}
+
+async function writeRecoveryCopy(prefix: 'before-sync' | 'before-clear', payload: string): Promise<void> {
+  await atomicSyncFile(cloudDataPath(`sync-backups/${prefix}-${Date.now()}-${randomUUID()}.json`), {
+    ...JSON.parse(payload) as object, app: 'budget-terminal-electron', exportedAt: new Date().toISOString(),
+  })
+  await pruneSyncBackups()
+}
+
+/**
+ * Empty portfolios, cards and articles together.
+ *
+ * A journalled copy of the previous library is restored on the next launch if the
+ * process stops midway. Settings are untouched. Returns the holdings rollback path.
+ */
+export async function clearSavedRecords(): Promise<string> {
+  const local = await readLocalSyncData()
+  await writeRecoveryCopy('before-clear', local.payload)
+  await atomicSyncFile(journalPath(), { before: local.payload, local: { updatedAt: local.updatedAt, pristine: local.pristine } })
+  try {
+    const rollback = await clearUserData()
+    await clearCards()
+    await replaceArticles({ articles: [] })
+    await rm(journalPath())
+    return rollback
+  } catch (error) {
+    await replace(local.payload)
+    await saveLocalMetadata(local)
+    await rm(journalPath())
+    throw error
+  }
+}
 
 /** Called before the window opens. A crash during replacement restores the prior local copy. */
 export async function recoverSyncData(): Promise<void> {
@@ -150,9 +193,7 @@ export async function applySyncData(payload: string, updatedAt = Date.now()): Pr
   const local = await readLocalSyncData()
   const before = local.payload
   // Keep a complete local recovery copy, including cards, settings and articles.
-  await atomicSyncFile(cloudDataPath(`sync-backups/before-sync-${Date.now()}-${randomUUID()}.json`), {
-    ...JSON.parse(before), app: 'budget-terminal-electron', exportedAt: new Date().toISOString(),
-  })
+  await writeRecoveryCopy('before-sync', before)
   await atomicSyncFile(journalPath(), { before, local: { updatedAt: local.updatedAt, pristine: local.pristine } })
   try {
     await replace(payload)

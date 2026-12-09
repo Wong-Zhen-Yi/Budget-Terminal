@@ -19,7 +19,7 @@ const CONFIRMATIONS: Partial<Record<MaintenanceAction, { title: string; body: st
     clearUserData: {
       title: 'Clear all saved data',
       body:
-        'This removes every saved portfolio, holding, options position, personal finance row, Charts watchlist, custom Card and article. Settings — navigation order, privacy and the clock — are kept, and a rollback copy of the holdings store is written first.',
+        'This removes every saved portfolio, holding, options position, personal finance row, Charts watchlist, custom Card and article. Settings — navigation order, privacy and the clock — are kept, and a complete recovery copy is written first. If Cloud sync is signed in, this empty library does not replace the cloud copy until you choose Keep this device’s copy or Use cloud copy.',
       verb: 'Clear Everything',
     },
     resetCache: {
@@ -108,7 +108,7 @@ export function UserDataPanel({
           </Button>
           </>}
         </div>
-        {mode !== 'backups' && <p className="text-2xs text-text-muted">Reset Cache keeps saved work. Clear all saved data keeps settings and creates a rollback copy first.</p>}
+        {mode !== 'backups' && <p className="text-2xs text-text-muted">Reset Cache keeps saved work. Clear all saved data keeps settings and writes a complete recovery copy first. A signed-in cloud copy stays until you choose which copy to keep.</p>}
         {mode !== 'maintenance' && <details className="settings-path"><summary>Show saved data location</summary>
           <p className="break-all select-text">{sourcePath || 'Not resolved'}</p>
         </details>}

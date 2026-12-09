@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build asks before a cleared library replaces cloud data and keeps recovery copies of damaged stores.
 # The shared build clarifies sync waiting status, demo sync copy, and published privacy retention.
 # The shared build finds cloud sync when searching Settings for articles.
 # The shared build titles the backup file dialogs Export and Import saved data.

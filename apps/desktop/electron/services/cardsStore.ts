@@ -63,6 +63,12 @@ export async function readCards(
 
 let writeChain = Promise.resolve()
 
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = writeChain.then(task)
+  writeChain = run.then(() => undefined, () => undefined)
+  return run
+}
+
 function buildCustomCard(
   mutation: Extract<CardsMutation, { type: 'add' | 'update' }>,
   id: string,
@@ -173,21 +179,25 @@ export async function exportCards(targetPath = cardsPath()): Promise<unknown> {
   return snapshot
 }
 
-export async function replaceCards(value: unknown, targetPath = cardsPath()): Promise<CardsPayload> {
-  const normalized = normalizeCardsPayload(value, targetPath)
-  await persistCards(normalized, targetPath)
-  return normalized
+export function replaceCards(value: unknown, targetPath = cardsPath()): Promise<CardsPayload> {
+  return enqueue(async () => {
+    const normalized = normalizeCardsPayload(value, targetPath)
+    await persistCards(normalized, targetPath)
+    return normalized
+  })
 }
 
-export async function clearCards(targetPath = cardsPath()): Promise<CardsPayload> {
-  const cleared = normalizeCardsPayload({
-    version: CARDS_VERSION,
-    starterCardsVersion: STARTER_CARDS_VERSION,
-    customCards: [],
-    cardOrder: [BUILTIN_INDEX_CARD_ID],
-    hiddenPortfolioIds: [],
-    intervals: {},
-  }, targetPath)
-  await persistCards(cleared, targetPath)
-  return cleared
+export function clearCards(targetPath = cardsPath()): Promise<CardsPayload> {
+  return enqueue(async () => {
+    const cleared = normalizeCardsPayload({
+      version: CARDS_VERSION,
+      starterCardsVersion: STARTER_CARDS_VERSION,
+      customCards: [],
+      cardOrder: [BUILTIN_INDEX_CARD_ID],
+      hiddenPortfolioIds: [],
+      intervals: {},
+    }, targetPath)
+    await persistCards(cleared, targetPath)
+    return cleared
+  })
 }

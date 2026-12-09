@@ -4,7 +4,7 @@ import { RecordRevisionError } from './mcpContext.js'
 import { markEquityScreenRows } from './equityScreenMarks.js'
 import { clearMoneyCache } from './money.js'
 import { withSourceEnvelope } from './sourceHealth.js'
-import { importBackupData } from './cloudSyncData.js'
+import { clearSavedRecords, importBackupData } from './cloudSyncData.js'
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import { automaticBackupStatus, withAutomaticBackup, writeUserDataBackup } from './automaticBackup.js'
@@ -65,11 +65,9 @@ import { DEFAULT_YOUTUBE_PAGE_SETTINGS } from '../shared/youtube.js'
 import { cache } from './cache.js'
 import {
   cardsPath,
-  clearCards,
   mutateCards,
   readCards,
 } from './cardsStore.js'
-import { replaceArticles } from './articlesStore.js'
 import { BMNR_SOURCE, getBmnr } from './bmnr.js'
 import { GOLD_SOURCE, getGold } from './gold.js'
 import { OIL_SOURCE, getOil } from './oil.js'
@@ -119,7 +117,6 @@ import {
 } from './calendar.js'
 import { FX_SOURCE, getFxRate } from './fx.js'
 import {
-  clearUserData,
   mutatePersonalFinance,
   mutatePortfolios,
   readPersonalFinance,
@@ -1803,9 +1800,7 @@ export const rawMarketServices: MarketServiceImplementation = {
   async clearUserData() {
     return withAutomaticBackup(async () => {
       try {
-        const rollback = await clearUserData()
-        await clearCards()
-        await replaceArticles({ articles: [] })
+        const rollback = await clearSavedRecords()
         // Cached market data outlives the book it was fetched for, so drop it too.
         await cache.clear()
         await clearLatestSignals()

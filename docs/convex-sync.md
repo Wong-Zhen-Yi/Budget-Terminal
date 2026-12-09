@@ -130,6 +130,10 @@ Signing in to a different account, or changing the deployment, follows the same 
 
 After the first sync, devices compare against their last acknowledged checkpoint. Only edits made on two devices since they last synced need **Keep this device's copy** or **Use cloud copy**, followed by explicit confirmation. A selection must be confirmed again if either copy changes. Records from competing snapshots are not merged.
 
+Clearing every saved record on a device that has already synced does not upload that empty library over a cloud copy that still has records. Settings reports the conflict and waits for the same explicit choice. A damaged articles file is left unchanged, with a recovery copy beside it, and sync does not upload until it is repaired.
+
+Recovery copies live under the private application-data `sync-backups` directory. The newest 20 copies from cloud restores and clears are kept.
+
 ## Authentication state and sessions
 
 Settings distinguishes restored offline credentials, authenticated connections, pending browser approval, expired/revoked sessions and an unavailable credential keyring. It displays the connected deployment and the verified Google address after a new sign-in. The address is refreshed on sign-in; unverified addresses and provider credentials are not added to the account response. Older sessions can show a generic account label until their next sign-in.
@@ -146,7 +150,7 @@ Deploy the updated Convex functions and schema using `npm run convex:setup` for 
 
 Local edits save without waiting for network requests. Durable edit timestamps and the last acknowledged checkpoint preserve pending work across restarts. Server revisions order changes independently of device clocks; accepted updates have strictly increasing server timestamps. An authenticated subscription and a 15-second background check detect changes and retry failures.
 
-Downloads validate all stores, save a recovery backup, check for intervening local edits and journal the replacement. An interrupted replacement rolls back before the next window opens. Recovery copies live under the private application-data `sync-backups` directory. Disconnect keeps local data and the cloud copy. Complete snapshots have a 750 KB UTF-8 payload limit; larger libraries continue working locally and show a sync error.
+Downloads validate all stores, save a recovery backup, check for intervening local edits and journal the replacement. An interrupted replacement rolls back before the next window opens. Recovery copies live under the private application-data `sync-backups` directory; the newest 20 are kept. Disconnect keeps local data and the cloud copy. Complete snapshots have a 750 KB UTF-8 payload limit; larger libraries continue working locally and show a sync error.
 
 ## Snapshot validation and write allowances
 

@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
+import { canonical } from '../shared/canonical.js'
+
+export { canonical }
 
 export interface McpExecution {
   signal?: AbortSignal
@@ -7,12 +10,6 @@ export interface McpExecution {
   progress?: (completed: number, total?: number) => void
 }
 export const mcpExecution = new AsyncLocalStorage<McpExecution>()
-
-export function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
-  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`).join(',')}}`
-  return JSON.stringify(value)
-}
 
 /** Hash only saved, editable fields; local paths and backup timestamps are incidental. */
 export function recordRevision(payload: unknown): string {

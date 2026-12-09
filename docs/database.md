@@ -79,6 +79,7 @@ Do **not** put these in a cloud snapshot or in a store that `captureSavedData()`
 4. **Keep missing values distinct from zero.** Schema `.catch` / defaults repair damaged local files; cloud validation must not coerce (see `cloudSnapshot.ts`).
 5. **MCP edits are compare-and-swap.** Call `checkRecordRevision(current)` inside the write queue before applying the mutation. Clients send the `revision` they read; a mismatch throws `RecordRevisionError` and the agent must re-read. Articles also keep a per-row integer `revision` for UI edits.
 6. **Local save never waits on the network.** Cloud upload runs afterward from the sync host. Pending edits survive restart through local files and sync metadata.
+7. **An emptied library does not replace cloud records.** After this device has a sync checkpoint, clearing every saved record (or deleting them until none remain) while the cloud copy is unchanged raises a conflict. Settings asks for **Keep this device’s copy** or **Use cloud copy**. The first sync with an account still follows the new-device rules.
 
 ## Cloud snapshot shape
 
@@ -94,7 +95,11 @@ The synced payload is version `1` and looks like:
 }
 ```
 
-Serialization uses a **canonical key order** (`canonical()` in `cloudSyncData.ts`) so unchanged data does not create false conflicts. Complete snapshots are capped at **750 KB UTF-8**. Larger libraries keep working locally and surface a sync error in Settings; local backup import and crash recovery bypass the byte cap.
+Serialization uses a **canonical key order** (`canonical()` in `electron/shared/canonical.ts`, shared with MCP record revisions) so unchanged data does not create false conflicts. Complete snapshots are capped at **750 KB UTF-8**. Larger libraries keep working locally and surface a sync error in Settings; local backup import and crash recovery bypass the byte cap.
+
+**Clear all saved data** journals the whole library first, then empties portfolios, cards and articles together. Settings stay. If the process stops midway, the next launch restores that journal. A complete recovery copy is also written under `sync-backups/` (`before-clear-*.json`), and the holdings file still gets its `.before-clear` rollback. The newest 20 `before-sync` and `before-clear` copies are kept.
+
+A holdings file that cannot be parsed is copied aside (`portfolio.json.damaged-<hash>`) and replaced with an empty book. A damaged `articles.json` is copied aside the same way and **left in place**. Snapshot capture, cloud upload and automatic backup stop until that file is repaired, so an empty article library is not uploaded in its place. Other pages keep reading their own stores.
 
 Server rows live in Convex table `syncSnapshots` (`userId`, `revision`, `payload`, `updatedAt`). Ownership comes from the authenticated user; never trust a client-supplied owner id. Write allowances and validation details are in [convex-sync.md](convex-sync.md#snapshot-validation-and-write-allowances).
 
@@ -181,7 +186,7 @@ Cloud payloads are validated by `cloudSnapshot.ts` and capped at 750 KB. Larger 
 ### Retention
 
 - Local automatic backup: one `budget-terminal-backup.json` in Downloads, rewritten after saved changes; keep an off-machine copy yourself.
-- Local sync recovery copies: under the private app-data `sync-backups` directory after cloud restores.
+- Local sync recovery copies: under the private app-data `sync-backups` directory after cloud restores and **Clear all saved data**. The newest 20 copies are kept.
 - Cloud snapshots: latest accepted revision per account (whole-package replace). Write allowances: 60 changed snapshots / 60 seconds and 100,000,000 UTF-8 payload bytes / 24 hours per account ([convex-sync.md](convex-sync.md#snapshot-validation-and-write-allowances)).
 - OAuth request and grant rows expire and are cleaned by the five-minute cron.
 - Market/page caches follow Settings → Cache retention (7–90 days for page snapshots); they are not part of the cloud package.
@@ -214,6 +219,7 @@ Explicitly deferred — not bugs in the current snapshot design:
 | Cards | `apps/desktop/electron/services/cardsStore.ts` |
 | Articles | `apps/desktop/electron/services/articlesStore.ts` |
 | Snapshot capture / restore | `apps/desktop/electron/services/cloudSyncData.ts` |
+| Canonical JSON | `apps/desktop/electron/shared/canonical.ts` |
 | Network schema | `apps/desktop/electron/shared/cloudSnapshot.ts` |
 | Sync engine / host | `apps/desktop/electron/services/cloudSyncEngine.ts`, `cloudSyncHost.ts` |
 | Convex schema / sync | `apps/desktop/convex/schema.ts`, `sync.ts` |
