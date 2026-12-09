@@ -6,6 +6,7 @@ on:
     paths:
       - 'site/**'
       - 'docs/assets/screenshots/**'
+      - 'docs/assets/social-preview.png'
       - 'docs/design-concepts/branding/budget-terminal-mark.svg'
       - '.github/workflows/pages.yml'
   workflow_dispatch:

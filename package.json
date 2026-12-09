@@ -2,6 +2,7 @@
   "name": "budget-terminal",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Budget Terminal - Electron rebuild",
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || ^26.12.1",
