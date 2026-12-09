@@ -26,5 +26,8 @@ do
   cp "$root/docs/assets/screenshots/$name.png" "$out/assets/screenshots/"
 done
 
+cp "$root/docs/assets/screenshots/demo-tour.mp4" "$out/assets/screenshots/"
+cp "$root/docs/assets/screenshots/demo-tour.gif" "$out/assets/screenshots/"
+
 touch "$out/.nojekyll"
 echo "Assembled $out"

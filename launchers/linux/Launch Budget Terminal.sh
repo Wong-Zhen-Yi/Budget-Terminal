@@ -1,4 +1,6 @@
 #!/bin/sh
+# The shared build refreshes the GitHub Pages hero with a short demo tour video and clearer Download CTAs.
+# The shared build tightens the GitHub Pages landing page for phone widths and normal section titles.
 # The shared build adds a GitHub Pages landing site assembled from site/ and the demo screenshot gallery.
 # The shared build refreshes the GitHub README screenshots from a fresh demo capture on 9 December 2026.
 # The shared build clears Personal Finance and Up/Down layout rough edges from the skipped list.

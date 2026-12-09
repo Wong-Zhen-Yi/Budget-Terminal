@@ -13,25 +13,39 @@
   <img src="https://img.shields.io/badge/Electron-Desktop-47848F?logo=electron&amp;logoColor=white" alt="Electron desktop app">
   <img src="https://img.shields.io/badge/React-UI-149ECA?logo=react&amp;logoColor=white" alt="React user interface">
   <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&amp;logoColor=white" alt="Strict TypeScript">
+  <img src="https://img.shields.io/badge/MCP-Local%20tools-7B61FF" alt="Local MCP tools">
   <img src="https://img.shields.io/badge/Data-Local%20storage-22C55E" alt="Local data storage">
 </p>
 
 <p align="center">
   <a href="https://wong-zhen-yi.github.io/Budget-Terminal/">Website</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/archive/refs/heads/main.zip">Download</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#mobile-ui-showcase">Mobile UI</a> ·
   <a href="#explore-the-workspaces">Workspaces</a> ·
-  <a href="#documentation">Documentation</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/stargazers">⭐ Star</a> ·
   <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues">Report an issue</a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/demo-tour.gif" alt="Seven-second tour of Budget Terminal: Portfolio, Dashboard 2.0, Charts, Focus Dashboard, and Personal Finance" width="920">
+</p>
+
+<p align="center">
+  <em>Portfolio → Dashboard → Charts → Focus → Personal Finance (demo data).</em><br>
+  If this helps your research, <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">star the repo</a> so others can find it.
 </p>
 
 ---
 
 ## One workspace, from research to records
 
-On Windows, double-click **Launch Budget Terminal.cmd** in `launchers/windows` to open the desktop app
-directly. You can also type `btd` in a new terminal. Each launch installs any newer published version first, and the open app offers **Restart to update** in **Settings → App dashboard** when one appears.
+**Fastest path:** [download the source zip](https://github.com/Wong-Zhen-Yi/Budget-Terminal/archive/refs/heads/main.zip),
+unzip it, then double-click **Launch Budget Terminal.cmd** (Windows) or
+**Launch Budget Terminal.sh** (Linux). On Windows you can also type `btd` in a new terminal.
+Each launch installs any newer published version first, and the open app offers
+**Restart to update** in **Settings → App dashboard** when one appears.
 See [Quick start](#quick-start).
 
 Budget Terminal brings public market data and your saved financial records into an
@@ -538,6 +552,10 @@ The current comparison loads at startup, including when Scorecard is unvisited.
 
 ## Contributing
 
+If Budget Terminal is useful, please
+[⭐ star the repository](https://github.com/Wong-Zhen-Yi/Budget-Terminal) —
+stars help other people discover local-first finance and MCP tools like this.
+
 Bug reports and focused improvements are welcome. When reporting an issue, include
 your operating system, runtime versions, steps to reproduce, and relevant errors.
 
@@ -568,5 +586,8 @@ banner and bottom status strip remain hidden. See [Diagnostic logging](docs/diag
 
 <p align="center">
   <strong>Budget Terminal</strong><br>
-  Markets, research, and personal finance in one desktop workspace.
+  Markets, research, and personal finance in one desktop workspace.<br>
+  <a href="https://wong-zhen-yi.github.io/Budget-Terminal/">Website</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/archive/refs/heads/main.zip">Download</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Star on GitHub</a>
 </p>

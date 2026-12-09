@@ -1,8 +1,9 @@
 # GitHub Pages site
 
-Static landing page for Budget Terminal. Source lives here; branding and
-screenshot PNGs are copied from `docs/` at assemble time so the gallery stays
-in sync with the README captures.
+Static landing page for Budget Terminal. Source lives here; branding,
+screenshot PNGs, and the demo-tour MP4/GIF are copied from `docs/` at
+assemble time so the gallery stays in sync with the README captures.
+The hero leads with a short muted loop of the app, plus Download and install CTAs.
 
 ## Local preview
 

@@ -12,6 +12,7 @@ All six desktop images include the actual desktop navigation and the **Demo data
 | [Charts](charts.png) | Provider price history, technical tools, and demo watchlists |
 | [Focus Dashboard](focus-dashboard.png) | Current company, sector, digital-asset, and macro topics |
 | [Dictionary](dictionary.png) | Offline reference with the Relative Strength Index entry |
+| [Demo tour (GIF)](demo-tour.gif) / [MP4](demo-tour.mp4) | ~7s slideshow of Portfolio → Dashboard → Charts → Focus → Personal Finance for the README and GitHub Pages hero |
 
 ## Reproduce
 
