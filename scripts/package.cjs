@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+// Builds the desktop app with BUDGET_TERMINAL_BUILD_COMMIT embedded, then runs
+// electron-builder for the current platform (or --win / --linux).
+// Artifacts: Budget-Terminal-Setup.exe (NSIS) and Budget-Terminal.AppImage.
+// See docs/updates.md and docs/packaging.md.
+'use strict'
+
+const { execFileSync, spawnSync } = require('node:child_process')
+const { existsSync, mkdirSync, readdirSync } = require('node:fs')
+const path = require('node:path')
+
+const root = path.resolve(__dirname, '..')
+const desktop = path.join(root, 'apps', 'desktop')
+const releaseDir = path.join(desktop, 'release')
+const COMMIT = /^[a-f0-9]{40}$/
+
+function fail(message) {
+  console.error(message)
+  process.exit(1)
+}
+
+function gitHead() {
+  try {
+    return execFileSync('git', ['rev-parse', '--verify', 'HEAD'], {
+      cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    return ''
+  }
+}
+
+function resolveCommit() {
+  const fromEnv = (process.env.BUDGET_TERMINAL_BUILD_COMMIT || '').trim()
+  if (fromEnv) {
+    if (!COMMIT.test(fromEnv)) fail(`BUDGET_TERMINAL_BUILD_COMMIT must be a 40-character lowercase hex sha (got ${fromEnv}).`)
+    return fromEnv
+  }
+  const head = gitHead()
+  if (!COMMIT.test(head)) fail('Could not resolve HEAD; set BUDGET_TERMINAL_BUILD_COMMIT to the commit being packaged.')
+  return head
+}
+
+function parseTargets(argv) {
+  const wantWin = argv.includes('--win') || argv.includes('--windows')
+  const wantLinux = argv.includes('--linux')
+  if (wantWin && wantLinux) fail('Pass only one of --win or --linux (CI builds each platform separately).')
+  if (wantWin) return { label: 'win32', args: ['--win', 'nsis', '--x64'] }
+  if (wantLinux) return { label: 'linux', args: ['--linux', 'AppImage', '--x64'] }
+  if (process.platform === 'win32') return { label: 'win32', args: ['--win', 'nsis', '--x64'] }
+  if (process.platform === 'linux') return { label: 'linux', args: ['--linux', 'AppImage', '--x64'] }
+  fail(`Packaging on ${process.platform} is not configured. Use Windows for NSIS or Linux for AppImage.`)
+}
+
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, {
+    cwd: options.cwd || root,
+    env: options.env || process.env,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+    windowsHide: true,
+  })
+  if (result.status !== 0) process.exit(result.status || 1)
+}
+
+function expectedArtifact(label) {
+  return label === 'win32' ? 'Budget-Terminal-Setup.exe' : 'Budget-Terminal.AppImage'
+}
+
+function main() {
+  const commit = resolveCommit()
+  const target = parseTargets(process.argv.slice(2))
+  const env = {
+    ...process.env,
+    BUDGET_TERMINAL_BUILD_COMMIT: commit,
+    // Local/CI packages are unsigned; keep discovery off so missing certs do not fail the build.
+    CSC_IDENTITY_AUTO_DISCOVERY: process.env.CSC_IDENTITY_AUTO_DISCOVERY || 'false',
+  }
+
+  console.log(`[package] commit ${commit}`)
+  console.log(`[package] building desktop bundles`)
+  run('npm', ['run', 'build', '--workspace', 'budget-terminal-desktop'], { env })
+
+  mkdirSync(releaseDir, { recursive: true })
+  const electronBuilder = path.join(root, 'node_modules', 'electron-builder', 'cli.js')
+  if (!existsSync(electronBuilder)) {
+    fail('electron-builder is not installed. Run npm install from the repository root.')
+  }
+
+  console.log(`[package] electron-builder ${target.args.join(' ')}`)
+  run(process.execPath, [electronBuilder, ...target.args, '--config', 'electron-builder.yml'], {
+    cwd: desktop,
+    env,
+  })
+
+  const name = expectedArtifact(target.label)
+  const built = path.join(releaseDir, name)
+  if (!existsSync(built)) {
+    const listing = existsSync(releaseDir) ? readdirSync(releaseDir).join(', ') : '(missing release dir)'
+    fail(`Expected ${name} in apps/desktop/release/. Found: ${listing}`)
+  }
+  console.log(`[package] wrote ${path.relative(root, built)}`)
+}
+
+main()

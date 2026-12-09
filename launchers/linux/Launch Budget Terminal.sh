@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build packages Windows NSIS and Linux AppImage installers for GitHub Releases.
 # The shared build fixes elongated phone headings on the GitHub Pages landing page.
 # The shared build refreshes the GitHub Pages hero with a short demo tour video and clearer Download CTAs.
 # The shared build tightens the GitHub Pages landing page for phone widths and normal section titles.

@@ -1,4 +1,5 @@
 @echo off
+rem The shared build packages Windows NSIS and Linux AppImage installers for GitHub Releases.
 rem The shared build fixes elongated phone headings on the GitHub Pages landing page.
 rem The shared build refreshes the GitHub Pages hero with a short demo tour video and clearer Download CTAs.
 rem The shared build tightens the GitHub Pages landing page for phone widths and normal section titles.

@@ -1,0 +1,171 @@
+# Builds Windows NSIS + Linux AppImage packages and publishes them to:
+#   1. the versioned GitHub Release for the tag (humans downloading a release)
+#   2. the rolling `latest-build` release with budget-terminal-update.json last
+#      (packaged auto-update; see docs/updates.md)
+name: Package release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional version tag to create/update (for example v0.1.0). Leave empty to refresh latest-build only.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: package-release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+            artifact: Budget-Terminal-Setup.exe
+          - os: ubuntu-latest
+            platform: linux
+            artifact: Budget-Terminal.AppImage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.1'
+          cache: npm
+
+      - name: Install AppImage fuse (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Package
+        env:
+          BUDGET_TERMINAL_BUILD_COMMIT: ${{ github.sha }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: node scripts/package.cjs --${{ matrix.platform }}
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.platform }}
+          path: apps/desktop/release/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.1'
+
+      - name: Download Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: package-win
+          path: dist-packages
+
+      - name: Download Linux package
+        uses: actions/download-artifact@v4
+        with:
+          name: package-linux
+          path: dist-packages
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          fi
+          echo "commit=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          ls -la dist-packages
+          test -f dist-packages/Budget-Terminal-Setup.exe
+          test -f dist-packages/Budget-Terminal.AppImage
+
+      - name: Write update manifest
+        run: |
+          node scripts/write-update-manifest.cjs \
+            --commit "${{ steps.meta.outputs.commit }}" \
+            --win dist-packages/Budget-Terminal-Setup.exe \
+            --linux dist-packages/Budget-Terminal.AppImage \
+            --out dist-packages/budget-terminal-update.json
+          cat dist-packages/budget-terminal-update.json
+
+      - name: Publish versioned release
+        if: steps.meta.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          COMMIT: ${{ steps.meta.outputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          notes="Budget Terminal ${TAG} packaged build (${COMMIT}).
+
+          - Windows: \`Budget-Terminal-Setup.exe\` (NSIS; silent update uses \`/S --updated --force-run\`)
+          - Linux: \`Budget-Terminal.AppImage\`
+
+          Packaged auto-update continues to track the rolling \`latest-build\` release. See docs/updates.md and docs/packaging.md."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              dist-packages/Budget-Terminal-Setup.exe \
+              dist-packages/Budget-Terminal.AppImage \
+              dist-packages/budget-terminal-update.json \
+              --clobber
+          else
+            gh release create "$TAG" \
+              dist-packages/Budget-Terminal-Setup.exe \
+              dist-packages/Budget-Terminal.AppImage \
+              dist-packages/budget-terminal-update.json \
+              --title "Budget Terminal ${TAG}" \
+              --notes "$notes"
+          fi
+
+      - name: Publish rolling latest-build release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.meta.outputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Replace the rolling release each time. Upload packages first, then the
+          # manifest last so clients never see a manifest that points at missing files.
+          if gh release view latest-build >/dev/null 2>&1; then
+            gh release delete latest-build --yes --cleanup-tag
+          fi
+          gh release create latest-build \
+            dist-packages/Budget-Terminal-Setup.exe \
+            dist-packages/Budget-Terminal.AppImage \
+            --title "Latest build" \
+            --notes "Rolling packaged build for auto-update (commit ${COMMIT}). Manifest uploaded after both packages." \
+            --prerelease
+          gh release upload latest-build \
+            dist-packages/budget-terminal-update.json \
+            --clobber

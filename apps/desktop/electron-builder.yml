@@ -1,0 +1,50 @@
+# Packaged installers for the update contract in docs/updates.md.
+# Windows NSIS must accept `/S --updated --force-run`. Linux ships as an AppImage.
+appId: com.budgetterminal.app
+productName: Budget Terminal
+copyright: Copyright © Budget Terminal contributors
+# Must match the installed electron package (package.json may use a caret range).
+electronVersion: 45.3.1
+artifactName: ${productName}-${version}-${os}.${ext}
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**/*
+  - resources/**/*
+  - package.json
+asar: true
+# Unsigned local/CI packages; signing can be added later without renaming artifacts.
+forceCodeSigning: false
+publish: null
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: resources/budget-terminal-icon.ico
+  executableName: BudgetTerminal
+nsis:
+  artifactName: Budget-Terminal-Setup.${ext}
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Budget Terminal
+  installerIcon: resources/budget-terminal-icon.ico
+  uninstallerIcon: resources/budget-terminal-icon.ico
+  deleteAppDataOnUninstall: false
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  icon: resources/budget-terminal-icon.png
+  category: Office
+  executableName: BudgetTerminal
+  desktopName: BudgetTerminal
+  syncDesktopName: true
+  synopsis: Budget Terminal
+  description: Personal market terminal with portfolio, charts, and research tools.
+appImage:
+  artifactName: Budget-Terminal.${ext}

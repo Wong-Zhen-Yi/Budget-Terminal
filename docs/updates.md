@@ -52,7 +52,8 @@ and **Check for updates** in Settings checks and offers **Restart and update**.
 ## Packaged channel
 
 A packaged build has no Git or Node.js, so it cannot build itself. It installs a package built by a release
-pipeline instead. This is the contract that pipeline must meet:
+pipeline instead. How to cut a release and run that pipeline is in [packaging.md](packaging.md). This is the
+contract the pipeline must meet:
 
 - Build every `main` commit with `BUDGET_TERMINAL_BUILD_COMMIT=<full sha>` (or from a checkout, where
   `electron.vite.config.ts` reads `git rev-parse HEAD`). The commit is compiled into the main bundle as
