@@ -13,9 +13,12 @@ git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
 cd Budget-Terminal
 ```
 
-Packaged installers (Windows `.exe`, Linux AppImage) ship on
-[GitHub Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases)
-when published. Until you use a package, launch from this checkout.
+Packaged installers for **v0.1.0** (Windows setup `.exe` and Linux AppImage) are on
+[GitHub Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest).
+You can also launch from this checkout with the double-click launchers below.
+
+Windows SmartScreen may warn that the setup exe is unrecognized because the
+installer is not code-signed yet. Choose **More info**, then **Run anyway**.
 
 ## Double-click launchers
 
@@ -212,4 +215,5 @@ npm run preview --workspace budget-terminal-desktop
 ```
 
 Source updates remain available through Settings and the launcher commands above.
-Packaged installers, when published, are described in [updates.md](updates.md).
+Packaged v0.1.0 installers and their update channel are described in
+[updates.md](updates.md).

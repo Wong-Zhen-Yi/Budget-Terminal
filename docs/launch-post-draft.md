@@ -1,9 +1,9 @@
-# Launch post draft (do not publish until v0.1.0 ships)
+# Launch post draft (v0.1.0 is live)
 
-Pin this after the Windows installer and Linux AppImage are on
+Pin this now that the Windows installer and Linux AppImage are on
 [Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest).
 Attach the demo-tour video (`docs/assets/screenshots/demo-tour.mp4`) or a
-short clip from it. Replace the release URL if the tag differs.
+short clip from it.
 
 ## Suggested post
 

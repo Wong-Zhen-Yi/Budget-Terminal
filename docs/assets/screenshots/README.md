@@ -3,6 +3,7 @@
 Captured on 9 December 2026 from the current production Electron build at
 1600 × 1000 CSS pixels, using the repository's disposable demo session.
 All six desktop images include the actual desktop navigation and the **Demo data** label.
+Ask Agent, Obscure, and MCP status are hidden for the gallery so the top bar shows product chrome only.
 
 | Image | Rendered page |
 | :--- | :--- |

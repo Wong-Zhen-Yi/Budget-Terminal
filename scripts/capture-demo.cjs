@@ -36,6 +36,21 @@ app.on('browser-window-created', (_event, window) => {
       // Use the real Stop and New chat commands: demo capture needs no signed-in agent.
       if (!mobile) await run('window.api.agentsCommand({ type: "stop" }).then(() => window.api.agentsCommand({ type: "newChat" })).then(() => true)')
       await delay(1000)
+      // Marketing captures hide Ask Agent, Obscure, and MCP status so the gallery shows product chrome only.
+      if (!mobile) await run(\`(() => {
+        const obscure = document.querySelector('[aria-label="Obscure mode"]')
+        if (obscure?.getAttribute('aria-pressed') === 'true') obscure.click()
+        if (document.getElementById('demo-capture-chrome')) return true
+        const style = document.createElement('style')
+        style.id = 'demo-capture-chrome'
+        style.textContent = [
+          '.terminal-agent-launcher { display: none !important; }',
+          '.terminal-topbar [aria-label="Obscure mode"] { display: none !important; }',
+          '.terminal-topbar [role="status"][aria-label^="MCP"] { display: none !important; }',
+        ].join(' ')
+        document.head.appendChild(style)
+        return true
+      })()\`)
       for (const [id, label] of ${JSON.stringify(mobile ? [['portfolio', 'Portfolio'], ['dashboard-2', 'Dashboard 2.0'], ['charts', 'Charts']] : [['portfolio', 'Portfolio'], ['dashboard-2', 'Dashboard 2.0'], ['personal-finance', 'Personal Finance'], ['charts', 'Charts'], ['dictionary', 'Dictionary'], ['focus-dashboard', 'Focus Dashboard']])}) {
         if (mobile) {
           await run('document.querySelector(".mobile-page-button").click()')

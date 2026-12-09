@@ -22,7 +22,7 @@
   <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest">Download</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
-  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/stargazers">⭐ Star</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">⭐ Star</a> ·
   <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues">Report an issue</a>
 </p>
 
@@ -92,7 +92,7 @@ See [capture details](docs/assets/screenshots/README.md).
 
 ### 1. Get Budget Terminal
 
-- **Installer (when published):** download the Windows setup exe or Linux AppImage from
+- **Installer (v0.1.0):** download the Windows setup exe or Linux AppImage from
   [Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest).
 - **From source:**
 
