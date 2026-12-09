@@ -1,4 +1,8 @@
 @echo off
+rem The shared build clears Personal Finance and Up/Down layout rough edges from the skipped list.
+rem The shared build keeps Up/Down price-target upside text from clipping.
+rem The shared build keeps the Personal Finance goal ring inside its panel on narrow widths.
+rem The shared build stops Ollama Agents welcome copy from promising web search.
 rem The shared build adds restrained modal, button, context-menu and sign-in motion.
 rem The shared build shortens Personal Finance chart motion, drops visit autoplay, and respects reduced motion.
 rem The shared build tightens local Ollama prompts, prefers text models over vision twins, and keeps portfolio briefing steps clear.

@@ -149,6 +149,9 @@ export function UpDownPage({
     {
       key: 'priceTargets',
       header: 'Price Targets',
+      // Longest live form is like "$636.55 (+33.5%)"; without a floor the fixed table
+      // shrinks this column and clips the upside.
+      width: '10.5rem',
       align: 'right',
       numeric: true,
       cell: (row) => {
@@ -162,38 +165,6 @@ export function UpDownPage({
       sortValue: (row) => analystTargetDisplay(row.lastClose, targetProgress.targets[row.ticker]).upside,
     },
   ], [targetProgress.targets])
-
-  const status = useMemo(() => {
-    const label = UP_DOWN_SOURCES.find((entry) => entry.key === activeSource)?.label ?? activeSource
-    const intervalLabel = UP_DOWN_INTERVALS.find((entry) => entry.key === interval)?.label ?? interval.toUpperCase()
-    if (query.isFetching && !rows.length) return `Loading ${label} ${intervalLabel} up/down counts...`
-    if (query.data?.meta.freshness === 'failed') {
-      return `Up/Down load failed for ${label}: ${query.data.meta.failureReason ?? 'unknown error'}`
-    }
-    if (!rows.length) {
-      if ((activeSource === 'portfolio' || activeSource === 'custom') && !symbols.length) {
-        return `No ${label.toLowerCase()} tickers to load.`
-      }
-      return payload?.missing.length
-        ? `Loaded 0 ${label} ticker(s); ${payload.missing.length} missing.`
-        : `Loaded 0 ${label} ticker(s).`
-    }
-    const missing = payload?.missing.length ? `; ${payload.missing.length} missing` : ''
-    if (targetProgress.loading || targetProgress.resolved < rows.length) {
-      return `Loaded ${rows.length} ${label} ticker(s)${missing}; loading price targets (${targetProgress.resolved}/${rows.length})...`
-    }
-    const targetWarning = targetProgress.failures ? ` ${targetProgress.failures} target batch(es) failed.` : ''
-    return `Loaded ${rows.length} ${label} ticker(s)${missing}; price targets available for ${targetProgress.available}/${targetProgress.resolved}.${targetWarning}`
-  }, [
-    activeSource,
-    interval,
-    payload,
-    query.data,
-    query.isFetching,
-    rows.length,
-    symbols.length,
-    targetProgress,
-  ])
 
   const applyCustom = useCallback((save: boolean) => {
     const normalized = normalizeUpDownSymbols(draft)
@@ -218,10 +189,6 @@ export function UpDownPage({
             {entry.label}
           </Button>
         ))}
-
-        <p className="ml-auto max-w-[48%] truncate text-right text-2xs text-text-muted" title={status}>
-          {status}
-        </p>
       </div>
 
       <div className="flex shrink-0 border-b border-border">
@@ -264,7 +231,13 @@ export function UpDownPage({
           showIndex
           layout="fixed"
           defaultSort={{ key: 'daysUp', direction: 'desc' }}
-          empty={query.isFetching ? 'Loading Up/Down rows...' : 'No Up/Down rows to display'}
+          empty={
+            query.isFetching
+              ? 'Loading Up/Down rows…'
+              : (activeSource === 'portfolio' || activeSource === 'custom') && !symbols.length
+                ? `No ${activeSource === 'portfolio' ? 'portfolio' : 'custom'} tickers to load.`
+                : 'No Up/Down rows to display'
+          }
         />
       </div>
     </div>

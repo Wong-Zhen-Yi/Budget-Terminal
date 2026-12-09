@@ -9,7 +9,7 @@ import { Panel } from '@/components/ui/Panel'
 import { TextInput } from '@/components/ui/TextInput'
 
 interface EntriesPanelProps {
-  /** Panel heading; the reference spells the currency into it, as `CASH (SGD)`. */
+  /** Panel heading; currency stays on the Amount column (`Amount (SGD)`). */
   title: string
   rows: FinanceEntry[]
   footer: ReactNode
@@ -64,7 +64,7 @@ export function EntriesPanel({
       header: 'Amount (SGD)',
       align: 'right',
       numeric: true,
-      width: '8.75rem',
+      width: '7.25rem',
       sortValue: (row) => row.amount,
       cell: (row) => (
         <NumberInput

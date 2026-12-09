@@ -97,7 +97,7 @@ export function GoalPanel({
         />
       </div>
 
-      <div className="flex min-h-0 flex-1 items-center justify-center p-2">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">
         <GoalRing
           progress={progress}
           animationProgress={animationProgress}
@@ -105,7 +105,7 @@ export function GoalPanel({
           centerText={available || partial ? moneyRounded(shown, goal.currency) : 'Unavailable'}
           subtext={
             goal.targetAmount > 0
-              ? `of ${maskNumbers ? '****' : moneyRounded(goal.targetAmount, goal.currency)} ${goal.currency}`
+              ? `of ${maskNumbers ? '****' : moneyRounded(goal.targetAmount, goal.currency)}`
               : `${goal.currency} target`
           }
         />
@@ -113,9 +113,9 @@ export function GoalPanel({
 
       {/* The status line is a whole sentence, so it wraps rather than clipping in a
           panel this narrow. */}
-      <div className="flex min-h-8 shrink-0 items-center justify-center border-t border-border px-2 py-1 text-center text-2xs leading-tight text-text-muted">
+      <div className="flex min-h-8 shrink-0 items-center justify-center border-t border-border px-2 py-1 text-center text-2xs leading-snug text-text-muted">
         {partial
-          ? `Known accounts: ${statusText(shown, goal.targetAmount, goal.currency, true, maskNumbers)}. ${unavailableReason ?? 'Some positions have no market price.'}`
+          ? statusText(shown, goal.targetAmount, goal.currency, true, maskNumbers)
           : !available && unavailableReason ? unavailableReason : statusText(current, goal.targetAmount, goal.currency, available, maskNumbers)}
       </div>
     </Panel>

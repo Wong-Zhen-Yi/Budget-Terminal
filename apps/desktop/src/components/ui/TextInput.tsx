@@ -149,7 +149,7 @@ export function TextInput({
           event.currentTarget.blur()
         }
       }}
-      className={`${base} block resize-none overflow-hidden py-[3px] leading-tight ${className}`}
+      className={`${base} block min-h-7 resize-none overflow-hidden py-[3px] leading-snug ${className}`}
     />
   )
 }

@@ -50,6 +50,7 @@ function offlineChecks(): void {
   const source = readFileSync(new URL('../electron/services/upDown.ts', import.meta.url), 'utf8')
   assert(source.includes('writeOwnerOnly('), 'up/down cache files must be written for this user only')
   assert(source.includes('keepOwnerOnly('), 'an existing up/down cache is restricted on the next read')
+  assert(source.includes('series.longName'), 'portfolio and custom rows should fall back to Yahoo longName')
 }
 
 async function main(): Promise<void> {

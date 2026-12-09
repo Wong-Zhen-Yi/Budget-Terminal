@@ -23,39 +23,63 @@
 
 .finance-totals > div > div:first-child { flex-wrap: wrap; }
 .finance-totals select { width: 4.5rem; flex: none; }
+/* Let Totals scroll when the panel is shorter than FX + note + donut + warning. */
+.finance-totals > div.flex { overflow-y: auto; }
+.finance-goal > div.flex { overflow-y: auto; }
 
 .finance-donut {
   display: grid;
   flex: 1;
   min-height: 0;
   min-width: 0;
+  overflow: auto;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  align-items: center;
+  align-items: stretch;
   gap: 0.5rem;
   padding: 0.5rem;
 }
 
 .finance-donut-value { grid-column: 1 / -1; text-align: center; }
-.finance-donut-ring { width: 100%; height: 100%; min-height: 0; max-height: 240px; }
-.finance-donut-legend { display: flex; flex-direction: column; gap: 0.25rem; min-height: 0; max-height: 100%; overflow: auto; }
+.finance-donut-ring {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 240px;
+  align-self: center;
+  justify-self: center;
+}
+.finance-donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
 
 .finance-goal-ring {
+  /* Size from width, then keep the square inside the panel so a short Goal
+     column never draws the ring over Target / Currency. */
   position: relative;
-  height: 100%;
-  max-height: 220px;
-  max-width: 100%;
+  width: min(100%, 220px);
+  max-height: 100%;
+  min-height: 0;
   aspect-ratio: 1;
+  height: auto;
+  overflow: hidden;
 }
 
 .finance-goal-value {
   position: absolute;
-  inset: 20%;
+  inset: 22%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
@@ -67,12 +91,31 @@
     grid-template-areas: none;
   }
 
-  .finance-cash { grid-area: 1 / 1 / 2 / 4; }
-  .finance-debt { grid-area: 1 / 4 / 2 / 7; }
-  .finance-bills { grid-area: 1 / 7 / 2 / 13; }
+  /* Equal thirds so Cash/Debt keep room for Description + Amount. */
+  .finance-cash { grid-area: 1 / 1 / 2 / 5; }
+  .finance-debt { grid-area: 1 / 5 / 2 / 9; }
+  .finance-bills { grid-area: 1 / 9 / 2 / 13; }
   .finance-totals { grid-area: 2 / 1 / 3 / 5; }
   .finance-goal { grid-area: 2 / 5 / 3 / 9; }
   .finance-silos { grid-area: 2 / 9 / 3 / 13; }
+}
 
+@container (max-width: 1100px) {
+  .finance-grid {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  }
 
+  .finance-cash { grid-area: 1 / 1 / 2 / 7; }
+  .finance-debt { grid-area: 1 / 7 / 2 / 13; }
+  .finance-bills { grid-area: 2 / 1 / 3 / 13; }
+  .finance-totals { grid-area: 3 / 1 / 4 / 5; }
+  .finance-goal { grid-area: 3 / 5 / 4 / 9; }
+  .finance-silos { grid-area: 3 / 9 / 4 / 13; }
+
+  .finance-donut {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .finance-donut-ring { max-height: 140px; justify-self: center; }
 }

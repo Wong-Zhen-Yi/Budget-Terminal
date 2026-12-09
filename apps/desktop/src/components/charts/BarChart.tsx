@@ -168,7 +168,7 @@ export function BarChart({
           <span
             key={barIndex}
             title={bar.label}
-            className="line-clamp-2 min-w-0 flex-1 text-center text-[10px] leading-tight break-words text-text-muted"
+            className="line-clamp-2 min-w-0 flex-1 text-center text-[10px] leading-snug break-words text-text-muted"
           >
             {bar.label}
           </span>

@@ -277,7 +277,7 @@ export function PersonalFinancePage({
 
       <div className="finance-grid">
         <EntriesPanel
-          title="Cash (SGD)"
+          title="Cash"
           className="finance-cash"
           rows={finance.cash}
           footer={<>Cash total: <PrivateNumber>{money(cashTotal, 'SGD')}</PrivateNumber></>}
@@ -287,7 +287,7 @@ export function PersonalFinancePage({
           onSetAmount={(id, amount) => void send({ type: 'setEntry', category: 'cash', id, amount })}
         />
         <EntriesPanel
-          title="Debt (SGD)"
+          title="Debt"
           className="finance-debt"
           rows={finance.debt}
           footer={debtFooter(debtTotal, margin, rate)}

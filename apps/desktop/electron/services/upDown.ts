@@ -133,7 +133,7 @@ async function fetchCloseSeries(
   symbol: string,
   interval: UpDownInterval,
   force: boolean,
-): Promise<UpDownCloseSeries> {
+): Promise<UpDownCloseSeries & { longName: string }> {
   const start = historyStart(interval)
   const chart = await getYahooSeries({ symbol: yahooSymbol(symbol), start, interval: '1d', force })
   const byDate = new Map<string, number>()
@@ -144,7 +144,11 @@ async function fetchCloseSeries(
   }
   const points = [...byDate].sort(([left], [right]) => left.localeCompare(right))
   if (points.length < 2) throw new Error(`No daily close history returned for ${symbol}.`)
-  return { dates: points.map(([date]) => date), values: points.map(([, close]) => close) }
+  return {
+    dates: points.map(([date]) => date),
+    values: points.map(([, close]) => close),
+    longName: chart.longName?.trim() && chart.longName.trim() !== symbol ? chart.longName.trim() : '',
+  }
 }
 
 async function loadHoldings(
@@ -215,7 +219,7 @@ async function fetchLive(request: UpDownRequest): Promise<UpDownLoad> {
   const settled = await Promise.allSettled(
     seed.symbols.map(async (symbol) => {
       const series = await fetchCloseSeries(symbol, interval, force)
-      return calculateUpDownRow(symbol, series, interval, seed.names[symbol] ?? '')
+      return calculateUpDownRow(symbol, series, interval, seed.names[symbol] || series.longName || '')
     }),
   )
   const rows: UpDownRow[] = []

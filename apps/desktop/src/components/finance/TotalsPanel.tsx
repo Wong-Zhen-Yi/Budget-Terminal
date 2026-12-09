@@ -84,7 +84,7 @@ export function TotalsPanel({
       <div className="shrink-0 px-2 pt-1 text-2xs text-text-muted">
         {fxLabel(fx, fxLoading, fxError, maskNumbers)}
       </div>
-      <p className="shrink-0 px-2 pt-1 text-2xs text-text-muted">
+      <p className="shrink-0 px-2 pt-1 text-2xs leading-snug text-text-muted">
         Cash and debt are SGD. Investments and brokerage accounts are USD.
       </p>
       <Donut

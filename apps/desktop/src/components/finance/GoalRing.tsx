@@ -68,8 +68,8 @@ export function GoalRing({
         </g>
       </svg>
       <div className="finance-goal-value">
-        <div className="num text-2xs font-semibold text-text"><PrivateNumber>{centerText}</PrivateNumber></div>
-        <div className="text-2xs text-text-muted">{subtext}</div>
+        <div className="num max-w-full truncate text-2xs font-semibold text-text" title={centerText}><PrivateNumber>{centerText}</PrivateNumber></div>
+        <div className="max-w-full truncate text-2xs text-text-muted" title={subtext}>{subtext}</div>
       </div>
     </div>
   )

@@ -187,6 +187,9 @@ const scan = String.raw`(() => {
       issues.push({ kind: 'control-offscreen', detail: path(element) + ' "' + (element.textContent || element.getAttribute('aria-label') || '').trim().slice(0, 40) + '" spans ' + Math.round(box.left) + '..' + Math.round(box.right) + 'px' })
     const ownText = [...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim())
     if (!ownText) continue
+    // Screen-reader-only labels are intentionally 1×1 with overflow hidden.
+    if (/(^| )(sr-only|agents-sr-only|crypto-sr-only)( |$)/.test(typeof element.className === 'string' ? element.className : '')) continue
+    if (style.clipPath.includes('inset(50%)')) continue
     const clips = /(hidden|clip)/.test(style.overflowX)
     if (clips && element.scrollWidth > element.clientWidth + 1 && style.textOverflow !== 'ellipsis')
       issues.push({ kind: 'text-clipped', detail: path(element) + ' "' + element.textContent.trim().slice(0, 40) + '" needs ' + element.scrollWidth + 'px, has ' + element.clientWidth + 'px' })
@@ -195,6 +198,8 @@ const scan = String.raw`(() => {
       if (scrollers.has(parent)) break
       const parentStyle = getComputedStyle(parent)
       if (!/(hidden|clip)/.test(parentStyle.overflowX + parentStyle.overflowY)) continue
+      // Ellipsis truncation is intentional; a 1px sort chevron peeking past a header is not a layout bug.
+      if (style.textOverflow === 'ellipsis' || element.textContent.trim() === '▼') break
       const outer = parent.getBoundingClientRect()
       if (box.right > outer.right + 2 || box.bottom > outer.bottom + 2)
         issues.push({ kind: 'text-cut-by-container', detail: path(element) + ' "' + element.textContent.trim().slice(0, 40) + '" extends past ' + path(parent) })

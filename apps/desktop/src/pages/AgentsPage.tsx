@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AgentImage } from '@shared/agents'
-import { agentRuntimeLabel } from '@shared/agents'
+import { agentRuntimeLabel, agentRuntimeOf } from '@shared/agents'
 import { useAgentComposer } from '@/api/agentComposer'
 import { AgentMessages } from '@/components/agents/AgentMessages'
 import { AgentWorkspacePanel } from '@/components/agents/AgentWorkspacePanel'
@@ -87,7 +87,7 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
     <div className={`agents-layout${showControls ? ' with-controls' : ''}`}>
       <section className="agents-chat" aria-label={`Chat with ${label}`}>
         <div ref={transcript} className="agents-transcript" role="log" aria-label="Conversation" aria-live="polite">
-          {!agent?.messages.some(message => message.role !== 'activity') && <div className="agents-welcome"><div className="agents-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6h16v11H9l-5 4V6Z" strokeLinejoin="round"/><path d="m8 10 3 2-3 2m5 0h3" strokeLinecap="round" strokeLinejoin="round"/></svg></div><h2>What would you like to explore?</h2><p>Research your watchlist. Understand your portfolio. Read the web and your saved records.</p>
+          {!agent?.messages.some(message => message.role !== 'activity') && <div className="agents-welcome"><div className="agents-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6h16v11H9l-5 4V6Z" strokeLinejoin="round"/><path d="m8 10 3 2-3 2m5 0h3" strokeLinecap="round" strokeLinejoin="round"/></svg></div><h2>What would you like to explore?</h2><p>{agentRuntimeOf(agent?.model) === 'ollama' ? 'Research your watchlist. Understand your portfolio. Read your saved records.' : 'Research your watchlist. Understand your portfolio. Read the web and your saved records.'}</p>
             <div className="agents-suggestions">{agentQuickPrompts.map(({ label, prompt }) => <button key={label} type="button" onClick={() => {
               setDraft(prompt)
               document.getElementById(`${idPrefix}-message`)?.focus()

@@ -49,6 +49,7 @@ export function SilosPanel({ bars, display, className = '', complete = true }: S
         signed={false}
         logScale={logScale}
         sortByMagnitude
+        minBarWidth={56}
         format={(value) => moneyRounded(Math.abs(value), display)}
         compactFormat={(value) => shortMoney(value, display)}
         empty="No accounts to show"
