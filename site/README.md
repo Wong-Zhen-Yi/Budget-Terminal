@@ -1,9 +1,12 @@
 # GitHub Pages site
 
 Static landing page for Budget Terminal. Source lives here; branding,
-screenshot PNGs, and the demo-tour MP4/GIF are copied from `docs/` at
-assemble time so the gallery stays in sync with the README captures.
-The hero leads with a short muted loop of the app, plus Download and install CTAs.
+screenshot PNGs, the Open Graph card (`docs/assets/social-preview.png`),
+and the demo-tour MP4/GIF are copied from `docs/` at assemble time so the
+gallery stays in sync with the README captures. Social meta tags use absolute
+`https://wong-zhen-yi.github.io/Budget-Terminal/...` image URLs so shared links
+get a preview. The hero leads with a short muted loop of the app, plus Download
+and install CTAs.
 
 ## Local preview
 

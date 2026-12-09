@@ -10,6 +10,7 @@ mkdir -p "$out/assets/screenshots"
 
 cp "$root/site/index.html" "$root/site/styles.css" "$out/"
 cp "$root/docs/design-concepts/branding/budget-terminal-mark.svg" "$out/assets/"
+cp "$root/docs/assets/social-preview.png" "$out/assets/"
 
 for name in \
   portfolio \

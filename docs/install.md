@@ -1,0 +1,215 @@
+# Install and launch
+
+Budget Terminal runs on Windows and Linux with the same commands and options.
+macOS uses the shared POSIX launcher from a Git checkout.
+
+For a short overview, see the [README Quick start](../README.md#quick-start).
+This page covers launchers, updates, demo mode, and platform notes.
+
+## Get the source
+
+```bash
+git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
+cd Budget-Terminal
+```
+
+Packaged installers (Windows `.exe`, Linux AppImage) ship on
+[GitHub Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases)
+when published. Until you use a package, launch from this checkout.
+
+## Double-click launchers
+
+Windows has a launcher in [launchers/windows](../launchers/windows) and Linux
+has one in [launchers/linux](../launchers/linux). On macOS, start with
+`sh scripts/launch-posix.sh` from the checkout.
+
+### Windows
+
+Double-click [Launch Budget Terminal.cmd](../launchers/windows/Launch%20Budget%20Terminal.cmd)
+from the checkout. It installs or repairs a supported Node.js runtime,
+dependencies and Electron, builds and checks the desktop app, and installs or
+updates the per-user `btd` command. Keep that terminal open while using the app.
+
+The launcher shows five numbered stages with completion times and live output.
+Colours follow the app's accents; redirected output and `NO_COLOR` use plain text.
+Setup also removes the retired `bt` command when it belongs to this checkout.
+Every launch runs `npm install`, checks or repairs Electron, builds the app and
+verifies its files before opening it. No administrator access is needed.
+From the checkout, `npm.cmd run setup` runs the Windows checks without opening
+the app.
+
+To open the app from an exe, run `npm run setup:windows` once from the checkout.
+It compiles `Budget Terminal.exe` into the checkout root from
+[scripts/windows-app.cs](../scripts/windows-app.cs) and adds **Budget Terminal**
+shortcuts to the Start Menu and desktop. The exe contains no app code. Each
+launch runs the shared launcher, which builds the current checkout and opens the
+app. The exe must stay in the checkout; it is not a standalone installer.
+Re-run `npm run setup:windows` after moving the checkout.
+
+On Windows, the double-click launcher finds a supported Node.js installation even
+when an older version comes first on PATH. If none is available, it downloads
+Node.js 24.22.1 from nodejs.org, checks the pinned SHA-256 checksum, and installs
+it under `%LOCALAPPDATA%\BudgetTerminal\runtimes`. Internet access is required for
+the first download; subsequent launches reuse it. The root `npm run dev` command
+uses this same runtime recovery. Other command-line `npm` commands still use the
+Node.js installation configured in your shell.
+
+### macOS
+
+Run `sh scripts/launch-posix.sh` from the checkout in Terminal. It checks the
+runtime, installs dependencies, builds the latest source and opens the desktop
+app. Keep its Terminal window open while using the app. Homebrew, Volta, fnm and
+nvm installation locations are checked automatically. If needed, the launcher
+downloads and verifies Node.js with npm and installs it under
+`~/Library/Application Support/BudgetTerminal/runtimes` without administrator
+access.
+
+### Linux and Steam Deck
+
+On any Linux desktop, double-click
+[Launch Budget Terminal.sh](../launchers/linux/Launch%20Budget%20Terminal.sh)
+(choose **Run** or **Execute** if the file manager asks; in Ubuntu's Files,
+right-click it and choose **Run as a Program**), or run
+`sh scripts/launch-posix.sh` from the checkout.
+
+On Steam Deck, switch to **Desktop Mode** and install desktop and application
+menu shortcuts once:
+
+```bash
+npm run setup:linux
+```
+
+`npm run setup:linux` (and every regular launch) also installs a `btd` command
+in `~/.local/bin` with the same commands and options as on Windows, including
+`btd restart` and `btd mobile`. Re-run `npm run setup:linux` after moving the
+checkout. For Gaming Mode, add the application menu entry as a non-Steam game
+and leave Proton compatibility disabled.
+
+Steam Deck Desktop Mode opens the window within the display's usable area,
+including panel offsets and desktop scaling. Gaming Mode (Gamescope) opens in
+native fullscreen. The title-bar restore button exits fullscreen.
+
+#### AppArmor (Ubuntu 23.10+)
+
+Ubuntu 23.10+ restricts the unprivileged user namespaces Electron's Chromium
+sandbox needs (`kernel.apparmor_restrict_unprivileged_userns=1`), so Electron
+aborts before it opens a window. The launcher detects this and asks once for
+your sudo password to install an AppArmor profile for this checkout's Electron
+in `/etc/apparmor.d/budget-terminal-<id>`, as Chrome and VS Code do. The sandbox
+stays on, and the profile survives dependency reinstalls. To install it yourself,
+run `npm run setup:linux-sandbox` from the checkout. Re-run it after moving the
+checkout.
+
+If no supported Node.js is installed, the launcher downloads and verifies
+Node.js 24 into `~/.local/share/budget-terminal` without administrator access.
+
+## Manual install
+
+Use **Node.js 24 LTS and npm 11** for a new installation. Supported versions are
+Node.js **22.23.4+, 24.22.1+, or 26.12.1+**, with **npm 10.9.8+**, as defined in
+[package.json](../package.json).
+
+```bash
+npm install
+npm run dev
+```
+
+Close any existing Budget Terminal window first (the app allows only one running
+instance). Live mode checks dependencies, verifies Electron and builds MCP tools
+before starting `electron-vite dev --watch`. Keep the terminal open. For a fixed
+production build, run `node scripts/launch.cjs` instead.
+
+## Open with `btd`
+
+After Windows setup, open a new PowerShell or Command Prompt window and type
+`btd`. On Linux, use `btd` after `npm run setup:linux`.
+
+`btd` works from any directory. It shows the five startup stages and build output,
+then opens the desktop app. Once the launcher confirms it has launched, you can
+close that terminal. To install or repair it manually on Windows, run
+`npm run setup:desktop` from the checkout. The detached desktop process writes
+output under `%LOCALAPPDATA%\BudgetTerminal\launcher-logs`.
+
+`btd restart` gracefully closes the running app, waits for pending saves, rebuilds
+the latest source and reopens it. Run `btd --help` for the full list of commands
+and options, including `btd -Dev` for live reloading, `btd -Logs` to open
+diagnostics, and `btd -Attached` to keep runtime output in the terminal. To remove
+only the `btd` command on Windows, run
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-bt.ps1 -Uninstall`.
+
+## Updates
+
+Budget Terminal updates itself from new commits on the project's published `main`
+branch when you run from a Git checkout:
+
+- **Every launch** (both double-click launchers, `btd`, `btd restart` and
+  `btd mobile`) checks for a newer commit and applies it before building. If the
+  update fails to build, the launcher returns to the previous version.
+- **While the app is open**, it checks a few minutes after startup and every four
+  hours. When an update is found, **Settings → App dashboard** offers
+  **Restart to update**.
+- **On request**, click **Check for updates** there, or run `btd update`
+  (on macOS: `sh scripts/launch-posix.sh update` from the checkout).
+
+Updates need Git and a clean checkout on `main` that can be fast-forwarded.
+Set `BUDGET_TERMINAL_SKIP_UPDATES=1` to turn automatic checks off. Packaged builds
+download and install a published package instead; see [updates.md](updates.md).
+
+## Demo data
+
+The demo is for development checks, screenshots and UI smoke tests, so it has no
+double-click launcher. On Windows, run `btd -Demo`. On macOS or Linux, run
+`sh scripts/launch-posix.sh --demo` from the checkout.
+
+The app displays **Demo data** in the top bar. Each launch copies the checked-in
+[demo fixture](../fixtures/demo-user-data.json) into a fresh temporary profile.
+The regular launcher still opens your personal profile, and cloud sync is
+disabled in the demo. Market prices still use the app's usual providers.
+
+Select **Open phone viewport** under **Settings → Labs → Mobile Access** for a
+resizable phone window. After an update, run `btd mobile` to save, rebuild, and
+reopen with the viewport. For temporary sample data, run `btd -MobilePreview`.
+See [Mobile Access](mobile-access.md#open-the-connected-mobile-window).
+
+## Controller support
+
+Basic controller support works with standard gamepads while the desktop app has
+focus. Use the D-pad or left stick to move focus, A/Cross to activate, B/Circle to
+dismiss or leave a text field, LB/RB (L1/R1) to switch pages, Menu/Options to open
+the page picker, and the right stick to scroll. On Steam Deck, select a **Gamepad**
+Steam Input layout. The control reference is in
+Settings → Workspace → Keyboard Shortcuts → Controller controls.
+
+## Troubleshooting
+
+On Windows, the app bypasses Chromium's GPU shader disk caches to avoid locked-file
+errors during startup or relaunch. GPU acceleration stays enabled.
+
+These Node minimums include the October 2026 eMudhra certificate compromise fix.
+Electron **45.1.0** includes the corresponding native SPKI blocklist. Keep both
+runtimes patched and fully restart the app after updating. Startup rejects
+certificate-verification bypasses. See
+[certificate security notes](certificate-security.md).
+
+The **Agents** page runs on your own signed-in Claude Code and Codex CLIs. Sign in
+once in a terminal with `claude` then `/login`, or with `codex login`. See
+[Agents](agents.md#codex-and-claude-code-clis). Autonomous mode remains off by
+default.
+
+### Electron repair and production bundles
+
+If Electron's download was interrupted:
+
+```bash
+npm run ensure:electron
+```
+
+To build and preview the desktop bundles:
+
+```bash
+npm run build
+npm run preview --workspace budget-terminal-desktop
+```
+
+Source updates remain available through Settings and the launcher commands above.
+Packaged installers, when published, are described in [updates.md](updates.md).
