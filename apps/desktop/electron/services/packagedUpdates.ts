@@ -4,7 +4,7 @@
 // docs/updates.md. This module has no Electron imports so probe-app-updates can drive it offline.
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -14,6 +14,10 @@ export const RELEASE_TAG = 'latest-build'
 export const MANIFEST_NAME = 'budget-terminal-update.json'
 const releaseBase = `https://github.com/${UPDATE_REPOSITORY}/releases/download/${RELEASE_TAG}/`
 export const MANIFEST_URL = releaseBase + MANIFEST_NAME
+/** Schemas this client understands. Higher schema numbers with the same required fields stay readable. */
+export const MANIFEST_SCHEMA_MIN = 1
+export const MANIFEST_SCHEMA_MAX = 1
+const CHECK_CACHE_NAME = 'packaged-check-cache.json'
 
 const COMMIT = /^[a-f0-9]{40}$/
 const SHA256 = /^[a-f0-9]{64}$/
@@ -21,10 +25,16 @@ const ASSET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const MAX_PACKAGE_BYTES = 2 * 1024 ** 3
 const REQUEST_TIMEOUT_MS = 30_000
 const DOWNLOAD_TIMEOUT_MS = 30 * 60_000
+/** Keep the newly downloaded commit plus this many earlier verified commits for recovery. */
+export const RETAINED_PACKAGE_COMMITS = 1
 
-/** nsis: a Windows installer that supports silent install. appimage: a Linux AppImage that replaces the running one. */
+/**
+ * Known installers. Unknown kinds are skipped when parsing so a newer publisher can add platforms
+ * (for example macOS) without breaking older clients that only need win32/linux assets.
+ */
 export type PackageKind = 'nsis' | 'appimage'
 const KIND_PLATFORM: Record<PackageKind, NodeJS.Platform> = { nsis: 'win32', appimage: 'linux' }
+const KNOWN_KINDS = new Set<string>(Object.keys(KIND_PLATFORM))
 
 export interface PackageAsset {
   name: string
@@ -34,18 +44,22 @@ export interface PackageAsset {
 }
 
 export interface UpdateManifest {
-  schema: 1
+  schema: number
   commit: string
   publishedAt: string
   /** Keyed by `${process.platform}-${process.arch}`, such as win32-x64 or linux-x64. */
   assets: Record<string, PackageAsset>
+  /** Optional publisher hint: stable versioned cut vs rolling latest-build. Ignored by older clients. */
+  channel?: 'latest' | 'stable'
+  /** Prior published commit, when known. Clients may retain that package for recovery. */
+  previousCommit?: string
 }
 
 export type PackagedCheck =
-  | { status: 'current'; commit: string }
-  | { status: 'ahead' | 'diverged'; commit: string }
-  | { status: 'unsupported'; commit: string }
-  | { status: 'available'; commit: string; asset: PackageAsset }
+  | { status: 'current'; commit: string; fromCache?: boolean }
+  | { status: 'ahead' | 'diverged'; commit: string; fromCache?: boolean }
+  | { status: 'unsupported'; commit: string; fromCache?: boolean }
+  | { status: 'available'; commit: string; asset: PackageAsset; previousCommit?: string; fromCache?: boolean }
 
 export type Fetcher = (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<Response>
 
@@ -55,30 +69,65 @@ export function platformKey(platform: NodeJS.Platform = process.platform, arch: 
   return `${platform}-${arch}`
 }
 
+function isPackageKind(value: unknown): value is PackageKind {
+  return typeof value === 'string' && KNOWN_KINDS.has(value)
+}
+
 export function parseManifest(value: unknown): UpdateManifest {
   const fail = (reason: string): never => { throw new PackagedUpdateError(`The update manifest is invalid: ${reason}.`) }
   if (!value || typeof value !== 'object') fail('not an object')
   const manifest = value as Record<string, unknown>
-  if (manifest.schema !== 1) fail('unsupported schema')
+  if (typeof manifest.schema !== 'number' || !Number.isInteger(manifest.schema)
+      || manifest.schema < MANIFEST_SCHEMA_MIN || manifest.schema > MANIFEST_SCHEMA_MAX) {
+    fail(typeof manifest.schema === 'number' ? 'unsupported schema' : 'schema')
+  }
+  const schema = manifest.schema as number
   if (typeof manifest.commit !== 'string' || !COMMIT.test(manifest.commit)) fail('commit')
+  const commit = manifest.commit as string
   if (typeof manifest.publishedAt !== 'string' || Number.isNaN(Date.parse(manifest.publishedAt))) fail('publishedAt')
+  const publishedAt = manifest.publishedAt as string
   if (!manifest.assets || typeof manifest.assets !== 'object' || Array.isArray(manifest.assets)) fail('assets')
   const assets: Record<string, PackageAsset> = {}
   for (const [key, raw] of Object.entries(manifest.assets as Record<string, unknown>)) {
     if (!/^[a-z0-9]+-[a-z0-9]+$/.test(key) || !raw || typeof raw !== 'object') fail(`asset ${key}`)
     const asset = raw as Record<string, unknown>
-    const kind = asset.kind as PackageKind
+    // Skip package kinds this build does not install yet (forward-compatible with new platforms).
+    if (!isPackageKind(asset.kind)) continue
     if (typeof asset.name !== 'string' || !ASSET_NAME.test(asset.name)) fail(`asset ${key} name`)
-    if (!(kind in KIND_PLATFORM) || !key.startsWith(`${KIND_PLATFORM[kind]}-`)) fail(`asset ${key} kind`)
+    if (!key.startsWith(`${KIND_PLATFORM[asset.kind]}-`)) fail(`asset ${key} kind`)
     if (typeof asset.sha256 !== 'string' || !SHA256.test(asset.sha256)) fail(`asset ${key} sha256`)
-    if (typeof asset.size !== 'number' || !Number.isSafeInteger(asset.size) || asset.size <= 0 || asset.size > MAX_PACKAGE_BYTES) fail(`asset ${key} size`)
-    assets[key] = { name: asset.name as string, kind, sha256: asset.sha256 as string, size: asset.size as number }
+    if (typeof asset.size !== 'number' || !Number.isSafeInteger(asset.size) || asset.size <= 0 || asset.size > MAX_PACKAGE_BYTES) {
+      fail(`asset ${key} size`)
+    }
+    assets[key] = {
+      name: asset.name as string,
+      kind: asset.kind,
+      sha256: asset.sha256 as string,
+      size: asset.size as number,
+    }
   }
-  return { schema: 1, commit: manifest.commit as string, publishedAt: manifest.publishedAt as string, assets }
+  if (Object.keys(assets).length === 0) fail('assets')
+  const channel = manifest.channel === 'latest' || manifest.channel === 'stable' ? manifest.channel : undefined
+  const previousCommit = typeof manifest.previousCommit === 'string' && COMMIT.test(manifest.previousCommit)
+    ? manifest.previousCommit
+    : undefined
+  return {
+    schema,
+    commit,
+    publishedAt,
+    assets,
+    ...(channel ? { channel } : {}),
+    ...(previousCommit ? { previousCommit } : {}),
+  }
 }
 
 const headers = { 'User-Agent': 'Budget-Terminal-Updater', Accept: 'application/json' }
 const rateLimitMessage = 'GitHub has reached its update request rate limit. Try again later.'
+
+function isRetriableUpdateError(error: unknown): boolean {
+  if (!(error instanceof PackagedUpdateError)) return false
+  return /rate limit|Could not reach|HTTP 5\d\d|unreadable data/i.test(error.message)
+}
 
 async function fetchJson(fetcher: Fetcher, url: string, accept?: string): Promise<unknown> {
   const response = await fetcher(url, { headers: accept ? { ...headers, Accept: accept } : headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
@@ -100,17 +149,31 @@ async function fetchJson(fetcher: Fetcher, url: string, accept?: string): Promis
   return response.json().catch(() => { throw new PackagedUpdateError('The update source returned unreadable data.') })
 }
 
-/**
- * Compares this build with the published one. An unknown build commit counts as older, so a build made
- * without Git still finds its first update. Never offers a published commit that is behind this build.
- */
-export async function checkPackagedUpdate({ currentCommit, platform = process.platform, arch = process.arch, fetcher = fetch }: {
+interface CheckCache {
   currentCommit: string | null
-  platform?: NodeJS.Platform
-  arch?: string
-  fetcher?: Fetcher
-}): Promise<PackagedCheck> {
-  const manifest = parseManifest(await fetchJson(fetcher, MANIFEST_URL))
+  result: PackagedCheck
+  savedAt: string
+}
+
+async function readCheckCache(directory: string | undefined): Promise<CheckCache | null> {
+  if (!directory) return null
+  try {
+    const raw = JSON.parse(await readFile(join(directory, CHECK_CACHE_NAME), 'utf8')) as CheckCache
+    if (!raw || typeof raw !== 'object' || !raw.result || typeof raw.result.commit !== 'string') return null
+    return raw
+  } catch {
+    return null
+  }
+}
+
+async function writeCheckCache(directory: string | undefined, currentCommit: string | null, result: PackagedCheck): Promise<void> {
+  if (!directory) return
+  await mkdir(directory, { recursive: true })
+  const payload: CheckCache = { currentCommit, result, savedAt: new Date().toISOString() }
+  await writeFile(join(directory, CHECK_CACHE_NAME), `${JSON.stringify(payload)}\n`, { mode: 0o600 })
+}
+
+async function evaluateManifest(manifest: UpdateManifest, currentCommit: string | null, platform: NodeJS.Platform, arch: string, fetcher: Fetcher): Promise<PackagedCheck> {
   const commit = manifest.commit
   if (commit === currentCommit) return { status: 'current', commit }
   if (currentCommit) {
@@ -121,7 +184,39 @@ export async function checkPackagedUpdate({ currentCommit, platform = process.pl
     if (relation !== 'ahead') return { status: 'diverged', commit }
   }
   const asset = manifest.assets[platformKey(platform, arch)]
-  return asset ? { status: 'available', commit, asset } : { status: 'unsupported', commit }
+  if (!asset) return { status: 'unsupported', commit }
+  return {
+    status: 'available',
+    commit,
+    asset,
+    ...(manifest.previousCommit ? { previousCommit: manifest.previousCommit } : {}),
+  }
+}
+
+/**
+ * Compares this build with the published one. An unknown build commit counts as older, so a build made
+ * without Git still finds its first update. Never offers a published commit that is behind this build.
+ * When GitHub is unreachable or rate-limited, reuses the last successful check for the same build commit.
+ */
+export async function checkPackagedUpdate({ currentCommit, platform = process.platform, arch = process.arch, fetcher = fetch, cacheDirectory }: {
+  currentCommit: string | null
+  platform?: NodeJS.Platform
+  arch?: string
+  fetcher?: Fetcher
+  /** Directory for the last successful check, usually `<userData>/updates`. */
+  cacheDirectory?: string
+}): Promise<PackagedCheck> {
+  try {
+    const manifest = parseManifest(await fetchJson(fetcher, MANIFEST_URL))
+    const result = await evaluateManifest(manifest, currentCommit, platform, arch, fetcher)
+    await writeCheckCache(cacheDirectory, currentCommit, result)
+    return result
+  } catch (error) {
+    if (!isRetriableUpdateError(error)) throw error
+    const cached = await readCheckCache(cacheDirectory)
+    if (cached && cached.currentCommit === currentCommit) return { ...cached.result, fromCache: true }
+    throw error
+  }
 }
 
 async function sha256File(file: string): Promise<string> {
@@ -135,26 +230,31 @@ async function verified(file: string, asset: PackageAsset): Promise<boolean> {
   return Boolean(info?.isFile() && info.size === asset.size && await sha256File(file) === asset.sha256)
 }
 
+async function cleanOldPackages(directory: string, keep: Set<string>): Promise<void> {
+  for (const entry of await readdir(directory).catch(() => [] as string[])) {
+    if (COMMIT.test(entry) && !keep.has(entry)) await rm(join(directory, entry), { recursive: true, force: true }).catch(() => {})
+  }
+}
+
 /**
- * Downloads the package for `commit` into `directory/<commit>/`, verifying its size and SHA-256, and removes
- * packages of older commits. Returns the verified file; a file that does not match is never kept.
+ * Downloads the package for `commit` into `directory/<commit>/`, verifying its size and SHA-256.
+ * Keeps the new commit and any `retainCommits` (usually the previous published build) so a bad update
+ * can be replaced by republishing without wiping the last good download. Returns the verified file.
  */
-export async function downloadPackagedUpdate({ commit, asset, directory, fetcher = fetch }: {
+export async function downloadPackagedUpdate({ commit, asset, directory, retainCommits = [], fetcher = fetch }: {
   commit: string
   asset: PackageAsset
   directory: string
+  /** Extra commit folders to keep (for example the prior published build). */
+  retainCommits?: string[]
   fetcher?: Fetcher
 }): Promise<string> {
   if (!COMMIT.test(commit) || !ASSET_NAME.test(asset.name)) throw new PackagedUpdateError('The update package is invalid.')
   const folder = join(directory, commit)
   const target = join(folder, asset.name)
-  const cleanOldPackages = async () => {
-    for (const entry of await readdir(directory).catch(() => [] as string[])) {
-      if (entry !== commit && COMMIT.test(entry)) await rm(join(directory, entry), { recursive: true, force: true }).catch(() => {})
-    }
-  }
+  const keep = new Set<string>([commit, ...retainCommits.filter(value => COMMIT.test(value))])
   if (await verified(target, asset)) {
-    await cleanOldPackages()
+    await cleanOldPackages(directory, keep)
     return target
   }
   await mkdir(folder, { recursive: true })
@@ -174,7 +274,7 @@ export async function downloadPackagedUpdate({ commit, asset, directory, fetcher
     await pipeline(Readable.fromWeb(response.body as import('node:stream/web').ReadableStream), limit, createWriteStream(partial, { mode: 0o600 }))
     if (!await verified(partial, asset)) throw new PackagedUpdateError('The downloaded update did not match its published checksum, so it was discarded.')
     await rename(partial, target)
-    await cleanOldPackages()
+    await cleanOldPackages(directory, keep)
     return target
   } catch (error) {
     await rm(partial, { force: true })

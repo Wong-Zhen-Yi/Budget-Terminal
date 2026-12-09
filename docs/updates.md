@@ -59,7 +59,8 @@ contract the pipeline must meet:
 - Build every `main` commit with `BUDGET_TERMINAL_BUILD_COMMIT=<full sha>` (or from a checkout, where
   `electron.vite.config.ts` reads `git rev-parse HEAD`). The commit is compiled into the main bundle as
   `__BUILD_COMMIT__`.
-- Publish to the rolling GitHub release tagged `latest-build`, replacing its files each time:
+- Publish on **every push to `main`**, every `v*` tag, and manual workflow runs, to the rolling GitHub
+  release tagged `latest-build`, replacing its files each time:
   - one package per platform, such as `Budget-Terminal-Setup.exe` (an electron-builder NSIS installer that
     accepts `/S --updated --force-run`) and `Budget-Terminal.AppImage`;
   - `budget-terminal-update.json`, uploaded last:
@@ -69,6 +70,8 @@ contract the pipeline must meet:
   "schema": 1,
   "commit": "<40-character sha of the build>",
   "publishedAt": "2026-12-02T00:00:00Z",
+  "channel": "latest",
+  "previousCommit": "<40-character sha of the prior latest-build, when known>",
   "assets": {
     "win32-x64": { "name": "Budget-Terminal-Setup.exe", "kind": "nsis", "sha256": "<64 hex>", "size": 123456789 },
     "linux-x64": { "name": "Budget-Terminal.AppImage", "kind": "appimage", "sha256": "<64 hex>", "size": 123456789 }
@@ -78,25 +81,43 @@ contract the pipeline must meet:
 
 Asset keys are `${process.platform}-${process.arch}`. `nsis` packages must use a `win32-` key and
 `appimage` packages a `linux-` key. Names may contain only letters, digits, `.`, `_` and `-`.
+Optional `channel` is `latest` (rolling) or `stable` (versioned tag archives). Optional `previousCommit`
+names the prior published build so clients can keep that download for recovery. Clients ignore unknown
+top-level fields and skip asset kinds they do not install yet, so new platforms (for example macOS) can
+be added without breaking older installs. Schema numbers outside the client's supported range are rejected.
 
 The app then:
 
 1. fetches the manifest and asks GitHub's compare API whether the manifest commit is ahead of its own. It
    never offers a commit that is behind its own or on another branch. A build with no embedded commit takes
-   the published one;
+   the published one. When GitHub is unreachable or rate-limited, it reuses the last successful check for
+   the same embedded commit from `<userData>/updates/` and Settings says so;
 2. downloads the package for its platform in the background into `<userData>/updates/<commit>/`, checks the
    size while streaming and verifies the SHA-256. A verified package stays available if a later check or
-   download fails. Older packages are removed after a replacement has passed verification;
+   download fails. The previous published commit's folder is retained when the manifest names it; older
+   unrelated packages are removed after a replacement has passed verification;
 3. shows **Restart to update**. On Windows it starts the installer silently and quits. On Linux it copies
    the AppImage beside the running one (`$APPIMAGE`), renames it into place, and relaunches.
 
 A manifest without a package for the computer shows "has no package for this computer yet". Packaged
-builds have no rollback. Publish a manifest only after the package it names has passed its checks.
+builds do not auto-roll back after a successful install; publish a fixed `latest-build` (or keep the prior
+verified download and install it manually) instead. Publish a manifest only after the package it names has
+passed its checks.
+
+## Extending the packaged channel
+
+| Change | How |
+| --- | --- |
+| New CPU arch (for example `linux-arm64`) | Add a CI matrix job, pass `--asset linux-arm64 appimage <path>` to `write-update-manifest`, keep artifact names stable |
+| New OS installer kind | Add the kind to `packagedUpdates.ts` + `installPlan`, teach `write-update-manifest`, then ship the asset; older clients skip unknown kinds |
+| Code signing | Set repository secrets `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`; the Package release workflow signs when they are present |
+| Schema bump | Raise `MANIFEST_SCHEMA_MAX` only after older clients in the wild understand the new required fields |
 
 ## Checks
 
 - `npm run probe:launcher`: Git steps against a fixture repository (fast-forward, ahead, diverged, local
   changes, rollback, failed-commit memory, `BUDGET_TERMINAL_SKIP_UPDATES`) and the launcher's stage 2,
-  including rolling back and rebuilding after a failed update.
+  including rolling back and rebuilding after a failed update. Also asserts Package release refreshes
+  `latest-build` on `main`.
 - `npm run probe:app-updates`: offline packaged channel (manifest validation, ancestry, verified download,
-  install plans) and the Settings status wording.
+  retain previous, check cache, install plans) and the Settings status wording.

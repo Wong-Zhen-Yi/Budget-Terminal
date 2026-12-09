@@ -2,10 +2,13 @@
 #   1. the versioned GitHub Release for the tag (humans downloading a release)
 #   2. the rolling `latest-build` release with budget-terminal-update.json last
 #      (packaged auto-update; see docs/updates.md)
+# Every push to main refreshes latest-build so packaged installs stay near source.
 name: Package release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
@@ -19,7 +22,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: package-release-${{ github.workflow }}-${{ github.ref }}
+  # One publish at a time so main pushes and version tags do not race on latest-build.
+  group: package-release
   cancel-in-progress: true
 
 env:
@@ -57,10 +61,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # WIN_CSC_LINK / WIN_CSC_KEY_PASSWORD sign Windows when present; otherwise unsigned packages are fine.
       - name: Package
         env:
           BUDGET_TERMINAL_BUILD_COMMIT: ${{ github.sha }}
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.WIN_CSC_LINK != '' && 'true' || 'false' }}
         run: node scripts/package.cjs --${{ matrix.platform }}
 
       - name: Upload package artifact
@@ -109,13 +116,38 @@ jobs:
           test -f dist-packages/Budget-Terminal-Setup.exe
           test -f dist-packages/Budget-Terminal.AppImage
 
-      - name: Write update manifest
+      - name: Read previous latest-build commit
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          node scripts/write-update-manifest.cjs \
-            --commit "${{ steps.meta.outputs.commit }}" \
-            --win dist-packages/Budget-Terminal-Setup.exe \
-            --linux dist-packages/Budget-Terminal.AppImage \
+          set -euo pipefail
+          previous=''
+          if gh release download latest-build --pattern budget-terminal-update.json --dir /tmp/bt-prev-manifest 2>/dev/null; then
+            previous="$(node -e "const m=require('/tmp/bt-prev-manifest/budget-terminal-update.json'); if (/^[a-f0-9]{40}$/.test(m.commit||'')) process.stdout.write(m.commit)")"
+          fi
+          echo "commit=${previous}" >> "$GITHUB_OUTPUT"
+
+      - name: Write update manifests
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.commit }}
+          COMMIT: ${{ steps.meta.outputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          common=(
+            --commit "$COMMIT"
+            --win dist-packages/Budget-Terminal-Setup.exe
+            --linux dist-packages/Budget-Terminal.AppImage
+          )
+          if [[ -n "$PREVIOUS" && "$PREVIOUS" != "$COMMIT" ]]; then
+            common+=(--previous-commit "$PREVIOUS")
+          fi
+          node scripts/write-update-manifest.cjs "${common[@]}" --channel latest \
             --out dist-packages/budget-terminal-update.json
+          node scripts/write-update-manifest.cjs "${common[@]}" --channel stable \
+            --out dist-packages/budget-terminal-update.stable.json
           cat dist-packages/budget-terminal-update.json
 
       - name: Publish versioned release
@@ -139,22 +171,19 @@ jobs:
 
           Packaged auto-update tracks the rolling \`latest-build\` release. See [docs/install.md](https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/install.md)."
           cp scripts/install-linux-appimage.sh scripts/install-windows-setup.ps1 dist-packages/
+          # Versioned releases archive the stable-channel manifest under the usual filename.
+          assets=(
+            dist-packages/Budget-Terminal-Setup.exe
+            dist-packages/Budget-Terminal.AppImage
+            "dist-packages/budget-terminal-update.stable.json#budget-terminal-update.json"
+            dist-packages/install-linux-appimage.sh
+            dist-packages/install-windows-setup.ps1
+          )
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --notes "$notes"
-            gh release upload "$TAG" \
-              dist-packages/Budget-Terminal-Setup.exe \
-              dist-packages/Budget-Terminal.AppImage \
-              dist-packages/budget-terminal-update.json \
-              dist-packages/install-linux-appimage.sh \
-              dist-packages/install-windows-setup.ps1 \
-              --clobber
+            gh release upload "$TAG" "${assets[@]}" --clobber
           else
-            gh release create "$TAG" \
-              dist-packages/Budget-Terminal-Setup.exe \
-              dist-packages/Budget-Terminal.AppImage \
-              dist-packages/budget-terminal-update.json \
-              dist-packages/install-linux-appimage.sh \
-              dist-packages/install-windows-setup.ps1 \
+            gh release create "$TAG" "${assets[@]}" \
               --title "Budget Terminal ${TAG}" \
               --notes "$notes"
           fi
@@ -167,7 +196,7 @@ jobs:
         run: |
           set -euo pipefail
           # Replace the rolling release each time. Upload packages first, then the
-          # manifest last so clients never see a manifest that points at missing files.
+          # latest-channel manifest last so clients never see a manifest that points at missing files.
           if gh release view latest-build >/dev/null 2>&1; then
             gh release delete latest-build --yes --cleanup-tag
           fi
@@ -175,7 +204,7 @@ jobs:
             dist-packages/Budget-Terminal-Setup.exe \
             dist-packages/Budget-Terminal.AppImage \
             --title "Latest build" \
-            --notes "Rolling packaged build for auto-update (commit ${COMMIT}). Manifest uploaded after both packages." \
+            --notes "Rolling packaged build for auto-update (commit ${COMMIT}). Manifest uploaded after both packages. Refreshed on every main push and version tag." \
             --prerelease
           gh release upload latest-build \
             dist-packages/budget-terminal-update.json \

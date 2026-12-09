@@ -182,7 +182,8 @@ branch when you run from a Git checkout:
 
 Updates need Git and a clean checkout on `main` that can be fast-forwarded.
 Set `BUDGET_TERMINAL_SKIP_UPDATES=1` to turn automatic checks off. Packaged builds
-download and install a published package instead; see [updates.md](updates.md).
+download and install from the rolling `latest-build` release, which CI refreshes
+on every push to `main`; see [updates.md](updates.md).
 
 ## Demo data
 

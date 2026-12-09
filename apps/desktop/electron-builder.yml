@@ -14,7 +14,7 @@ files:
   - resources/**/*
   - package.json
 asar: true
-# Unsigned local/CI packages; signing can be added later without renaming artifacts.
+# Unsigned by default. CI signs Windows when WIN_CSC_LINK is set; keep artifact names stable.
 forceCodeSigning: false
 publish: null
 win:
@@ -22,6 +22,7 @@ win:
     - target: nsis
       arch:
         - x64
+        # Add arm64 here and a matching win32-arm64 manifest asset when a Windows ARM CI job exists.
   icon: resources/budget-terminal-icon.ico
   executableName: BudgetTerminal
 nsis:
@@ -39,6 +40,7 @@ linux:
     - target: AppImage
       arch:
         - x64
+        # Add arm64 here and a matching linux-arm64 manifest asset when an ARM CI job exists.
   icon: resources/budget-terminal-icon.png
   category: Office
   executableName: BudgetTerminal

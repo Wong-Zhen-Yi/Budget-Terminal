@@ -46,12 +46,14 @@ export function UpdateButton() {
           : install ? UPDATE_ACTION_INSTALL
             : held ? UPDATE_ACTION_HELD
               : failed ? UPDATE_ACTION_RETRY : UPDATE_ACTION_CHECK
+  const channelLabel = update?.channel === 'packaged' ? 'Packaged install' : update?.channel === 'source' ? 'Source checkout' : null
   const status = update?.message && update.state && showUpdateStatusMessage(update.state) ? update.message : null
+  const statusLine = status && channelLabel ? `${channelLabel} · ${status}` : status
   return <div className="settings-update-group">
-    {status && <span className="settings-update-status" title={status}>{status}</span>}
+    {statusLine && <span className="settings-update-status" title={statusLine}>{statusLine}</span>}
     <button className="settings-update" type="button" data-update-state={update?.state ?? 'idle'}
       disabled={unavailable || action === 'checking' || update?.state === 'checking' || update?.state === 'downloading'}
-      title={update?.message} onClick={() => void run()}>
+      title={statusLine ?? update?.message} onClick={() => void run()}>
       {label}
     </button>
   </div>

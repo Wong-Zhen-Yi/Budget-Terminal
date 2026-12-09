@@ -40,8 +40,22 @@ export interface UpdateSummary {
 /** A Git checkout: scripts/update.cjs check() results, plus the commit a launch rolled back after it failed to build. */
 export function describeSourceCheck(result: { status: string; revision?: string }, { failedCommit, canRestart }: { failedCommit?: string; canRestart: boolean }): UpdateSummary {
   const latestCommit = result.revision ?? null
-  if (result.status === 'current') return { state: 'current', latestCommit, message: 'Budget Terminal is up to date.', canRestart: false }
-  if (result.status === 'ahead') return { state: 'ahead', latestCommit, message: 'This checkout has every published update, plus unpublished commits.', canRestart: false }
+  if (result.status === 'current') {
+    return {
+      state: 'current', latestCommit, canRestart: false,
+      message: latestCommit
+        ? `Budget Terminal is up to date (${shortCommit(latestCommit)}).`
+        : 'Budget Terminal is up to date.',
+    }
+  }
+  if (result.status === 'ahead') {
+    return {
+      state: 'ahead', latestCommit, canRestart: false,
+      message: latestCommit
+        ? `This checkout includes unpublished commits beyond ${shortCommit(latestCommit)}.`
+        : 'This checkout has every published update, plus unpublished commits.',
+    }
+  }
   if (result.status !== 'available') return { state: 'failed', latestCommit, message: 'The update check returned an unknown result.', canRestart: false }
   if (failedCommit && failedCommit === latestCommit) {
     return { state: 'held', latestCommit, message: `Update ${shortCommit(latestCommit)} failed to build on this computer. Budget Terminal waits for a newer one.`, canRestart: false }
@@ -55,12 +69,33 @@ export function describeSourceCheck(result: { status: string; revision?: string 
 }
 
 /** A packaged build: checkPackagedUpdate results before any download. */
-export function describePackagedCheck(result: { status: string; commit: string }): UpdateSummary {
+export function describePackagedCheck(result: { status: string; commit: string; fromCache?: boolean }): UpdateSummary {
   const latestCommit = result.commit
-  if (result.status === 'current') return { state: 'current', latestCommit, message: 'Budget Terminal is up to date.', canRestart: false }
-  if (result.status === 'ahead') return { state: 'ahead', latestCommit, message: 'This build is newer than the published one.', canRestart: false }
-  if (result.status === 'diverged') return { state: 'held', latestCommit, message: 'This build is not on the published main branch, so it does not update itself.', canRestart: false }
-  if (result.status === 'unsupported') return { state: 'held', latestCommit, message: `Update ${shortCommit(latestCommit)} has no package for this computer yet.`, canRestart: false }
+  const cached = result.fromCache ? ' Using the last successful check while the update source is unavailable.' : ''
+  if (result.status === 'current') {
+    return {
+      state: 'current', latestCommit, canRestart: false,
+      message: `Budget Terminal is up to date (${shortCommit(latestCommit)}).${cached}`,
+    }
+  }
+  if (result.status === 'ahead') {
+    return {
+      state: 'ahead', latestCommit, canRestart: false,
+      message: `This build is newer than published ${shortCommit(latestCommit)}.${cached}`,
+    }
+  }
+  if (result.status === 'diverged') {
+    return {
+      state: 'held', latestCommit, canRestart: false,
+      message: `This build is not on the published main branch, so it does not update itself.${cached}`,
+    }
+  }
+  if (result.status === 'unsupported') {
+    return {
+      state: 'held', latestCommit, canRestart: false,
+      message: `Update ${shortCommit(latestCommit)} has no package for this computer yet. A later build can add one.${cached}`,
+    }
+  }
   return { state: 'downloading', latestCommit, message: `Downloading update ${shortCommit(latestCommit)}…`, canRestart: false }
 }
 

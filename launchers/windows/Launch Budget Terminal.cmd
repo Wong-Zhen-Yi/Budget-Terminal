@@ -1,4 +1,10 @@
 @echo off
+rem The shared build explains cached update checks and clearer ahead or unsupported status.
+rem The shared build keeps Check for updates on every Settings tab.
+rem The shared build finds update settings via packaged install and build search.
+rem The shared build labels source vs packaged update channel in Settings.
+rem The shared build shows the short commit in Settings update status.
+rem The shared build keeps packaged auto-update current on every main push and tolerates future platforms.
 rem The shared build steers Linux site visitors to the one-enter install instead of the raw AppImage.
 rem The shared build adds Copy buttons beside the one-enter Windows and Linux install commands.
 rem The shared build checks that one-enter Windows and Linux install scripts stay published together.

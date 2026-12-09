@@ -75,9 +75,14 @@ try {
       clickText(document.querySelector('.settings-search-destinations'), 'App dashboard'); await wait(80)
       check(visible(document.querySelector('.settings-update')), 'Searching for updates must take you to the update control')
       check(document.querySelector('.settings-update').textContent === 'Check for updates', 'Without a found update the button checks for one')
+      await setSearch('packaged install')
+      check([...document.querySelectorAll('.settings-search-destinations button')].some(button => button.textContent === 'App dashboard'),
+        'Searching for packaged install must find the App dashboard update control')
+      clickText(document.querySelector('.settings-search-destinations'), 'App dashboard'); await wait(80)
+      check(visible(document.querySelector('.settings-update')), 'Packaged-install search must open the update control')
       await setSearch('gamepad')
       clickText(document.querySelector('.settings-search-destinations'), 'Controller controls'); await wait(80)
-      check(!document.querySelector('.settings-update'), 'The update button must be unmounted before the background check')
+      check(visible(document.querySelector('.settings-update')), 'Update control stays available outside App dashboard')
       // An older snapshot can finish after a newer main-process notification.
       let finishUpdateRead
       const snapshot = window.api.appUpdateStatus

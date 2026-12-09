@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path'
 import { BUILD_COMMIT } from '../buildInfo.js'
 import {
   describePackagedCheck, describePackagedFailure, describeSourceCheck, packagedReady,
-  shouldPromptForUpdate, updateChoiceButtons, type UpdateSummary,
+  shortCommit, shouldPromptForUpdate, updateChoiceButtons, type UpdateSummary,
 } from '../shared/appUpdate.js'
 import { CHANNELS, type AppUpdateStatus } from '../shared/contract.js'
 import { checkPackagedUpdate, downloadPackagedUpdate, installPlan, PackagedUpdateError, type PackageAsset } from './packagedUpdates.js'
@@ -47,7 +47,10 @@ const skipped = () => {
 
 let status: AppUpdateStatus = {
   channel, state: 'idle', currentCommit: BUILD_COMMIT, latestCommit: null, checkedAt: null,
-  message: 'Budget Terminal has not checked for updates yet.', canRestart: false, canCheck: !demo,
+  message: BUILD_COMMIT
+    ? `Automatic update checks start a few minutes after launch (build ${shortCommit(BUILD_COMMIT)}).`
+    : 'Automatic update checks start a few minutes after launch.',
+  canRestart: false, canCheck: !demo,
 }
 let running: Promise<AppUpdateStatus> | null = null
 let restarting = false
@@ -81,16 +84,25 @@ async function checkSource(): Promise<AppUpdateStatus> {
 }
 
 async function checkPackaged(): Promise<AppUpdateStatus> {
+  const updatesDirectory = join(app.getPath('userData'), 'updates')
   try {
-    const result = await checkPackagedUpdate({ currentCommit: BUILD_COMMIT })
+    const result = await checkPackagedUpdate({ currentCommit: BUILD_COMMIT, cacheDirectory: updatesDirectory })
     if (result.status !== 'available') {
       staged = null
       return finished(describePackagedCheck(result))
     }
     if (staged?.commit === result.commit && staged.asset.sha256 === result.asset.sha256 &&
-        staged.asset.name === result.asset.name && staged.asset.size === result.asset.size) return finished(packagedReady(result.commit))
+        staged.asset.name === result.asset.name && staged.asset.size === result.asset.size) {
+      const ready = packagedReady(result.commit)
+      return finished(result.fromCache
+        ? { ...ready, message: `${ready.message} Using the last successful check while the update source is unavailable.` }
+        : ready)
+    }
     publish(describePackagedCheck(result))
-    const file = await downloadPackagedUpdate({ commit: result.commit, asset: result.asset, directory: join(app.getPath('userData'), 'updates') })
+    const retainCommits = [result.previousCommit, staged?.commit].filter((value): value is string => Boolean(value))
+    const file = await downloadPackagedUpdate({
+      commit: result.commit, asset: result.asset, directory: updatesDirectory, retainCommits,
+    })
     staged = { commit: result.commit, asset: result.asset, file }
     return finished(packagedReady(result.commit))
   } catch (error) {
@@ -102,7 +114,14 @@ async function checkPackaged(): Promise<AppUpdateStatus> {
 /** Runs one check; concurrent callers share it. */
 export function checkAppUpdates(): Promise<AppUpdateStatus> {
   if (restarting) return Promise.resolve(status)
-  if (demo) return Promise.resolve(publish({ state: 'off', message: 'Demo profiles do not update.', canRestart: false, canCheck: false }))
+  if (demo) {
+    return Promise.resolve(publish({
+      state: 'off', canRestart: false, canCheck: false,
+      message: BUILD_COMMIT
+        ? `Demo profiles do not update (build ${shortCommit(BUILD_COMMIT)}).`
+        : 'Demo profiles do not update.',
+    }))
+  }
   running ??= (async () => {
     publish({ state: 'checking', message: 'Checking for updates…', canRestart: false })
     return channel === 'packaged' ? checkPackaged() : checkSource()
@@ -163,7 +182,14 @@ async function promptIfUpdateReady(result: AppUpdateStatus): Promise<void> {
 
 /** Starts the background checks. Demo profiles, the dev server and BUDGET_TERMINAL_SKIP_UPDATES=1 check only on request. */
 export function startAppUpdates(): () => void {
-  if (demo) publish({ state: 'off', message: 'Demo profiles do not update.', canCheck: false })
+  if (demo) {
+    publish({
+      state: 'off', canCheck: false,
+      message: BUILD_COMMIT
+        ? `Demo profiles do not update (build ${shortCommit(BUILD_COMMIT)}).`
+        : 'Demo profiles do not update.',
+    })
+  }
   else if (devServer) publish({ state: 'off', message: 'Live development does not check for updates by itself.' })
   else if (skipped()) publish({ state: 'off', message: 'Automatic update checks are turned off by BUDGET_TERMINAL_SKIP_UPDATES.' })
   else {

@@ -13,7 +13,9 @@ Packaged builds embed `BUDGET_TERMINAL_BUILD_COMMIT` (or `git rev-parse HEAD`) a
 `latest-build` release also carries `budget-terminal-update.json` (uploaded last).
 
 Windows and Linux stay 1:1: the same `npm run package` entry point, the same
-artifact names, and the same CI matrix job for both platforms.
+artifact names, and the same CI matrix job for both platforms. Additional arches
+or OSes land as extra matrix jobs plus `--asset` entries on the manifest writer;
+clients skip unknown package kinds until they learn them.
 
 ## Local package
 
@@ -46,19 +48,59 @@ npm run write-update-manifest -- \
   --commit "$(git rev-parse HEAD)" \
   --win apps/desktop/release/Budget-Terminal-Setup.exe \
   --linux apps/desktop/release/Budget-Terminal.AppImage \
+  --channel latest \
+  --previous-commit "<prior latest-build sha>" \
   --out apps/desktop/release/budget-terminal-update.json
 ```
 
-Code signing is off by default (`CSC_IDENTITY_AUTO_DISCOVERY=false`). Unsigned
-installers are enough for the update channel; add signing later without renaming
-artifacts.
+Extra platform assets (when you have them):
 
-## Cut v0.1.0 (and later version tags)
+```bash
+npm run write-update-manifest -- \
+  --commit "$(git rev-parse HEAD)" \
+  --win apps/desktop/release/Budget-Terminal-Setup.exe \
+  --linux apps/desktop/release/Budget-Terminal.AppImage \
+  --asset linux-arm64 appimage apps/desktop/release/Budget-Terminal-arm64.AppImage \
+  --out apps/desktop/release/budget-terminal-update.json
+```
 
-1. Confirm `apps/desktop/package.json` / root `package.json` version is `0.1.0`
-   (or the version you are shipping).
-2. Merge the packaging changes to `main`.
-3. Tag and push from `main` (do this only when you are ready for CI to publish):
+## Code signing
+
+Unsigned local and CI packages are the default and keep update artifact names
+stable. To sign Windows installers in CI, add repository secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `WIN_CSC_LINK` | Base64-encoded `.pfx` (or a file URL electron-builder accepts as `CSC_LINK`) |
+| `WIN_CSC_KEY_PASSWORD` | Certificate password |
+
+The Package release workflow passes them through when present. Leave them unset
+for unsigned builds. Do not describe an unsigned package as a signed installer.
+
+## Publish cadence
+
+GitHub Actions workflow [Package release](../.github/workflows/package-release.yml)
+runs on:
+
+- every push to `main` (refreshes rolling `latest-build` only),
+- every `v*` tag (versioned release + `latest-build`),
+- manual **Actions → Package release → Run workflow**.
+
+Each run builds on `windows-latest` and `ubuntu-latest`, uploads artifacts, then:
+
+- for a version tag: creates/updates that GitHub Release with both packages, the
+  install scripts, and a **stable**-channel manifest copy;
+- always replaces the rolling **`latest-build`** prerelease with both packages,
+  then uploads the **latest**-channel `budget-terminal-update.json` last, including
+  `previousCommit` from the prior rolling manifest when available.
+
+Do not publish a manifest that names packages that failed their build.
+
+## Cut a version tag
+
+1. Confirm `apps/desktop/package.json` / root `package.json` version matches the tag.
+2. Merge the packaging changes to `main` (that push already refreshes `latest-build`).
+3. Tag and push from `main` when you want a versioned GitHub Release:
 
    ```bash
    git checkout main
@@ -67,25 +109,11 @@ artifacts.
    git push origin v0.1.0
    ```
 
-4. GitHub Actions workflow [Package release](../.github/workflows/package-release.yml)
-   builds on `windows-latest` and `ubuntu-latest`, uploads artifacts, then:
-   - creates/updates the **versioned** GitHub Release for the tag with both
-     packages (and a copy of the manifest for humans);
-   - replaces the rolling **`latest-build`** prerelease with both packages, then
-     uploads `budget-terminal-update.json` last.
-
-You can also run the workflow manually (**Actions → Package release → Run
-workflow**). Leave the tag input empty to refresh `latest-build` only, or set it
-to `v0.1.0` to publish that versioned release from the current `main` SHA.
-
-Do not publish a manifest that names packages that failed their build. Prefer
-letting the tag push create the first real `v0.1.0` assets in CI rather than
-attaching empty placeholders.
-
 ## Checks
 
 - `npm run typecheck`
 - `npm run probe:app-updates -- --offline` (or `npm run probe:app-updates`)
+- `npm run probe:launcher` (asserts main-push publish + signing hooks)
 - On Linux: `npm run package:linux` and confirm
   `apps/desktop/release/Budget-Terminal.AppImage` exists
 - Windows NSIS is produced in CI (`windows-latest`); local Windows hosts can run

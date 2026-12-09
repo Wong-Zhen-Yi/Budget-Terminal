@@ -47,7 +47,7 @@ const categories = [
 ] as const
 type Category = (typeof categories)[number]['id']
 const searchDestinations = [
-  { id: 'dashboard', label: 'App dashboard', terms: 'check for updates app version startup status app metrics' },
+  { id: 'dashboard', label: 'App dashboard', terms: 'check for updates app version startup status app metrics build commit packaged install source checkout release' },
   { id: 'controller', label: 'Controller controls', terms: 'gamepad steam deck playstation xbox button mapping input test controller shortcuts' },
 ] as const
 const logSearchTerms = 'application diagnostic logs events search severity area session export folder pause live'
@@ -341,7 +341,8 @@ export function SettingsPage({
       <header className="settings-toolbar">
         <nav className="settings-tabs" aria-label="Settings categories">{navigation}</nav>
         <div className="settings-toolbar-actions">
-          {showDashboard && <UpdateButton />}
+          {/* Keep the update control on every Settings tab so toolbar height stays stable and the channel stays visible. */}
+          <UpdateButton />
           <div className="settings-search" role="search" aria-label="Settings">
             <span aria-hidden="true">⌕</span>
             <input ref={searchRef} type="search" aria-label="Search settings" placeholder="Search settings…" value={search}

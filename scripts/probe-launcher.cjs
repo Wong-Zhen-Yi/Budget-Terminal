@@ -241,6 +241,10 @@ assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: tr
   const workflow = readFileSync(resolve(__dirname, '../.github/workflows/package-release.yml'), 'utf8')
   assert.match(workflow, /install-linux-appimage\.sh/, 'Package release publishes the Linux one-enter script')
   assert.match(workflow, /install-windows-setup\.ps1/, 'Package release publishes the Windows one-enter script')
+  assert.match(workflow, /branches:\s*\n\s*-\s*main/, 'Package release refreshes latest-build on every main push')
+  assert.match(workflow, /--channel latest/, 'Package release writes a latest-channel update manifest')
+  assert.match(workflow, /--previous-commit/, 'Package release records the prior latest-build commit for recovery')
+  assert.match(workflow, /WIN_CSC_LINK/, 'Package release can sign Windows when a certificate secret is present')
   console.log('PASS: packaged one-enter Windows and Linux install scripts stay paired on Releases.')
 }
 
