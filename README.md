@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <a href="https://wong-zhen-yi.github.io/Budget-Terminal/">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#mobile-ui-showcase">Mobile UI</a> ·
@@ -517,6 +518,7 @@ The current comparison loads at startup, including when Scorecard is unvisited.
 
 ## Documentation
 
+- [Website](https://wong-zhen-yi.github.io/Budget-Terminal/) — public landing page with demo screenshots ([source in `site/`](site/README.md)).
 - [Market data provider policy](docs/defeatbeta-backup.md) — Yahoo Finance fundamentals and history, source failures, and the dedicated DefeatBeta research page.
 - [DefeatBeta Terminal](docs/defeatbeta-terminal.md) — ten research tabs, published datasets, startup loading, and valuation assumptions.
 

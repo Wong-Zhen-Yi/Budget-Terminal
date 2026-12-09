@@ -107,3 +107,5 @@ conf/
 
 # Local diagnostic exports (never commit private activity metadata).
 BudgetTerminal-diagnostics-*.jsonl
+
+_site/

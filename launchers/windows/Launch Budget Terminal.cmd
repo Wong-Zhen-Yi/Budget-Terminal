@@ -1,4 +1,5 @@
 @echo off
+rem The shared build adds a GitHub Pages landing site assembled from site/ and the demo screenshot gallery.
 rem The shared build refreshes the GitHub README screenshots from a fresh demo capture on 9 December 2026.
 rem The shared build clears Personal Finance and Up/Down layout rough edges from the skipped list.
 rem The shared build keeps Up/Down price-target upside text from clipping.

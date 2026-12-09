@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budget Terminal — desktop market research and personal finance</title>
+  <meta name="description" content="Budget Terminal is a desktop workspace for market research, portfolio tracking, and personal finance. Local records, public market data, charts, agents, and phone access.">
+  <meta name="theme-color" content="#080b12">
+  <link rel="icon" href="./assets/budget-terminal-mark.svg" type="image/svg+xml">
+  <meta property="og:title" content="Budget Terminal">
+  <meta property="og:description" content="A desktop workspace for market research, portfolio tracking, and personal finance.">
+  <meta property="og:image" content="./assets/screenshots/portfolio.png">
+  <meta property="og:type" content="website">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="shell top">
+    <a class="top-brand" href="#top" id="top">
+      <img src="./assets/budget-terminal-mark.svg" width="32" height="32" alt="">
+      <span><span class="budget">budget</span> <span class="terminal">terminal</span></span>
+    </a>
+    <nav class="top-nav" aria-label="Page">
+      <a href="#screenshots">Screenshots</a>
+      <a href="#start">Get started</a>
+      <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="shell hero" aria-labelledby="hero-title">
+      <p class="hero-lockup">
+        <img src="./assets/budget-terminal-mark.svg" width="72" height="72" alt="">
+        <span class="hero-wordmark" aria-label="budget terminal">
+          <span class="budget">budget</span><span class="terminal">terminal</span>
+        </span>
+      </p>
+      <h1 id="hero-title">One desktop workspace for markets and money<span class="pulse" aria-hidden="true"></span></h1>
+      <p class="hero-lead">
+        Explore public market data, research companies, track portfolios, and keep personal
+        finance records on your computer — with optional phone access and local agent tools.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">View on GitHub</a>
+        <a class="btn btn-secondary" href="#start">Get started</a>
+      </div>
+      <figure class="hero-shot">
+        <img
+          src="./assets/screenshots/portfolio.png"
+          width="1600"
+          height="1000"
+          alt="Budget Terminal Portfolio page with the Demo Core Portfolio, positions table, and daily moves chart"
+          fetchpriority="high"
+        >
+        <figcaption>Rendered from the disposable demo profile — fictional holdings, live public quotes where available.</figcaption>
+      </figure>
+    </section>
+
+    <section class="shell section" aria-labelledby="can-title">
+      <div class="section-head">
+        <h2 id="can-title">What you can do</h2>
+        <p>Windows and Linux stay in parity. macOS launches from the same shared path.</p>
+      </div>
+      <dl class="capabilities">
+        <dt>Follow markets</dt>
+        <dd>Heatmaps, ETFs, forex, crypto, commodities, news, and economic events.</dd>
+        <dt>Research companies</dt>
+        <dd>Fundamentals, valuation, institutional activity, and focused topic pages.</dd>
+        <dt>Study price action</dt>
+        <dd>Charts, technical tools, options, quantitative screens, and backtests.</dd>
+        <dt>Track your money</dt>
+        <dd>Portfolios, personal finance, Cards, and projections with local saved records.</dd>
+        <dt>Extend the workspace</dt>
+        <dd>Local MCP tools, Agents on your own CLI sign-in, and private phone access over Tailscale.</dd>
+      </dl>
+    </section>
+
+    <section class="shell section" id="screenshots" aria-labelledby="shots-title">
+      <div class="section-head">
+        <h2 id="shots-title">Screenshots</h2>
+        <p>
+          Captured from the real Electron build with the checked-in demo portfolio.
+          Market panels use public providers and may show delayed or unavailable data.
+        </p>
+      </div>
+      <div class="gallery">
+        <figure>
+          <img src="./assets/screenshots/dashboard-2.png" width="1600" height="1000" alt="Dashboard 2.0 with demo portfolio, pie allocation, agent panel, and heatmap" loading="lazy">
+          <figcaption>
+            <strong>Dashboard 2.0</strong>
+            Portfolio overview with allocation, heatmap, and the agent workspace.
+          </figcaption>
+        </figure>
+        <figure>
+          <img src="./assets/screenshots/charts.png" width="1600" height="1000" alt="Charts page showing SPY candles with moving averages and volume" loading="lazy">
+          <figcaption>
+            <strong>Charts</strong>
+            Price history, technical tools, and demo watchlists.
+          </figcaption>
+        </figure>
+        <figure>
+          <img src="./assets/screenshots/focus-dashboard.png" width="1600" height="1000" alt="Focus Dashboard grid of company, sector, digital-asset, and macro topics" loading="lazy">
+          <figcaption>
+            <strong>Focus Dashboard</strong>
+            Company, sector, digital-asset, and macro research topics.
+          </figcaption>
+        </figure>
+      </div>
+      <div class="gallery" style="margin-top: 1.5rem">
+        <figure>
+          <img src="./assets/screenshots/personal-finance.png" width="1600" height="1000" alt="Personal Finance page with fictional cash, debt, bills, and reserve goal" loading="lazy">
+          <figcaption>
+            <strong>Personal Finance</strong>
+            Sample accounts, liabilities, recurring bills, and a savings goal.
+          </figcaption>
+        </figure>
+        <figure>
+          <img src="./assets/screenshots/dictionary.png" width="1600" height="1000" alt="Dictionary entry for Relative Strength Index with formula and explanation" loading="lazy">
+          <figcaption>
+            <strong>Dictionary</strong>
+            Offline financial terms and chart-pattern reference.
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="section-head" style="margin-top: 2.5rem; margin-bottom: 1rem">
+        <h2 id="mobile-title">On your phone</h2>
+        <p>The same workspace in the disposable mobile preview — stacked panels and touch-sized controls.</p>
+      </div>
+      <div class="mobile-row" aria-labelledby="mobile-title">
+        <figure>
+          <img src="./assets/screenshots/mobile-portfolio.png" width="390" height="844" alt="Mobile Portfolio with demo holdings" loading="lazy">
+          <figcaption>Portfolio</figcaption>
+        </figure>
+        <figure>
+          <img src="./assets/screenshots/mobile-dashboard-2.png" width="390" height="844" alt="Mobile Dashboard 2.0 with stacked portfolio panels" loading="lazy">
+          <figcaption>Dashboard 2.0</figcaption>
+        </figure>
+        <figure>
+          <img src="./assets/screenshots/mobile-workspaces.png" width="390" height="844" alt="Mobile Workspaces navigation with grouped page pills" loading="lazy">
+          <figcaption>Workspaces</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="shell section" id="start" aria-labelledby="start-title">
+      <div class="section-head">
+        <h2 id="start-title">Get started</h2>
+        <p>Clone the repository, then use the double-click launcher or open it from a terminal.</p>
+      </div>
+      <div class="start">
+        <div class="start-block">
+          <h3>From source</h3>
+          <p>Requires a supported Node.js runtime. The launchers install or repair one when needed.</p>
+          <pre><code>git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
+cd Budget-Terminal</code></pre>
+        </div>
+        <div class="start-block">
+          <h3>Open the app</h3>
+          <p>Windows: double-click <code>launchers/windows/Launch Budget Terminal.cmd</code>. Linux: use the Linux launcher. Or run <code>btd</code> after setup.</p>
+          <pre><code>npm run setup
+btd</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer">
+    <p>
+      Budget Terminal is a desktop application. Holdings shown in screenshots are fictional demo data.
+      Market figures come from public providers and are not investment advice.
+    </p>
+    <p>Local records stay on your computer unless you opt into cloud sync.</p>
+    <div class="footer-links">
+      <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Source</a>
+      <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/README.md">README</a>
+      <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues">Issues</a>
+      <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/user-guide.md">User guide</a>
+    </div>
+  </footer>
+</body>
+</html>
