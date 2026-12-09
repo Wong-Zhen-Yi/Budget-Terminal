@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build packages Windows NSIS and Linux AppImage installers for GitHub Releases.
 # The shared build adds an MIT license, a shorter README with install details in docs/, and absolute social preview URLs for the Pages site.
 # The shared build fixes elongated phone headings on the GitHub Pages landing page.
 # The shared build refreshes the GitHub Pages hero with a short demo tour video and clearer Download CTAs.

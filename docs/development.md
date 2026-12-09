@@ -111,4 +111,6 @@ flag. Validate visible changes in the app as well as with TypeScript.
   place when tidying the checkout. They are excluded from Git and may be needed
   by an installed or running application.
 
-Installer packaging and automatic application updates are not configured.
+Installer packaging is configured: `npm run package` (or `package:linux` /
+`package:win`) builds `Budget-Terminal.AppImage` and `Budget-Terminal-Setup.exe`.
+See [packaging.md](packaging.md) and the packaged channel in [updates.md](updates.md).

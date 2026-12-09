@@ -1,6 +1,8 @@
 node_modules/
 dist/
 out/
+# electron-builder output (NSIS / AppImage); never commit packaged installers.
+apps/desktop/release/
 .vite/
 *.log
 .DS_Store
