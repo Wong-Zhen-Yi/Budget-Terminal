@@ -1,7 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { AUTOMATIC_BACKUP_FILENAME } from '../services/automaticBackup.js'
+import { AUTOMATIC_BACKUP_FILENAME, EXPORT_SAVED_DATA_TITLE, IMPORT_SAVED_DATA_TITLE } from '../services/automaticBackup.js'
 import type { Envelope, MaintenanceAction, MaintenanceResult, StoredDataVerification, WindowAction } from '../shared/contract.js'
 import { CHANNELS } from '../shared/contract.js'
 import { ok } from '../shared/envelope.js'
@@ -164,7 +164,7 @@ export function registerIpcHandlers(
 
       if (action === 'exportUserData') {
         const options = {
-          title: 'Export User Data',
+          title: EXPORT_SAVED_DATA_TITLE,
           defaultPath: join(app.getPath('downloads'), AUTOMATIC_BACKUP_FILENAME),
           filters: [{ name: 'JSON files', extensions: ['json'] }],
         }
@@ -177,7 +177,7 @@ export function registerIpcHandlers(
 
       if (action === 'importUserData') {
         const options = {
-          title: 'Import User Data',
+          title: IMPORT_SAVED_DATA_TITLE,
           properties: ['openFile' as const],
           filters: [{ name: 'JSON files', extensions: ['json'] }],
         }

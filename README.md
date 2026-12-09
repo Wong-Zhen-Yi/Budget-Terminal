@@ -150,7 +150,7 @@ Provider routing and quote labels are in [public data routing](docs/public-data-
   Settings provides JSON export/import and automatic backups. See [user guide](docs/user-guide.md#saved-data-and-backups).
 - **Desktop and phone.** Optional [Mobile Access](docs/mobile-access.md) serves the same records over Tailscale.
 - **Local MCP tools.** Connect research and saved-record tools to Claude Code, Codex, and other clients. See [MCP setup](docs/local-mcp.md).
-- **Optional cloud sync.** Google sign-in syncs snapshots when you opt in. See [Convex sync](docs/convex-sync.md).
+- **Optional cloud sync.** Google sign-in syncs snapshots when you opt in. See [Convex sync](docs/convex-sync.md), [database integration](docs/database.md) and [privacy / retention](docs/database.md#privacy-retention-and-support).
 
 ## Documentation
 
@@ -159,6 +159,7 @@ Provider routing and quote labels are in [public data routing](docs/public-data-
 - [User guide](docs/user-guide.md) — readiness, freshness, backups
 - [Local MCP](docs/local-mcp.md) — client registration and tools
 - [Development](docs/development.md) — architecture and verification
+- [Database integration](docs/database.md) — local JSON stores, revisions and cloud snapshots
 - [Agents](docs/agents.md) · [Browser](docs/browser.md) · [Mobile Access](docs/mobile-access.md) · [Updates](docs/updates.md)
 
 ## Contributing

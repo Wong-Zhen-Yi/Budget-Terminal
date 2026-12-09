@@ -13,6 +13,7 @@ React renderer -> window.api -> Electron IPC -> shared services
 - `apps/desktop/src/pages`: page components.
 - `src/components`, `src/charts`, `src/api`, `src/stores`: UI, charts, queries and state.
 - `electron/services`: provider access, rate limiting, caching and persistence.
+  Saved records are JSON stores under the app data folder; see [database.md](database.md).
 - `electron/shared`: typed contracts and pure calculations.
 - `electron/ipc` and `electron/preload.ts`: restricted desktop bridge.
 - `scripts/probe-*.ts`: standalone verification scripts.

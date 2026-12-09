@@ -57,4 +57,17 @@ The post-setup `build:release`, typecheck, release probe, launcher probe and age
 
 Application bundles are written to `apps/desktop/out/`. Settings and the terminal launcher can update a Git checkout from the published `main` branch. Packaged installers are built with electron-builder (`npm run package`) and published by the Package release GitHub Actions workflow on every `main` push (rolling `latest-build`) and on version tags (versioned release plus `latest-build`). See [packaging.md](packaging.md) and [updates.md](updates.md). Local and CI packages are unsigned unless `WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD` are set; do not describe an unsigned package as a signed installer.
 
-Public rollout acceptance remains separate: controlled production sign-in, two accounts/devices, deployed quota and cleanup/deletion checks, representative load/cost measurement, platform backups/budget alerts and the published privacy/retention/support policy. Keep `database.md` until those requirements are verified.
+### Public rollout acceptance
+
+| Item | Status |
+| --- | --- |
+| Published privacy / retention / support policy | Done — [database.md](database.md#privacy-retention-and-support), linked from the [user guide](user-guide.md#cloud-sync-privacy-and-retention) |
+| Application snapshot / store contract | Done — [database.md](database.md) |
+| Shipped sync quotas, validation and OAuth budgets | Done — exercised by offline/live policy probes in [convex-sync.md](convex-sync.md#verification) |
+| Controlled **production** Google sign-in (real browser) | Open — operator must complete against the production OAuth client |
+| Two accounts / two devices on **production** | Open — use `probe:auth-acceptance` against production after Google is configured |
+| Representative load / cost measurement and Convex budget alerts | Open — operator / platform |
+| Platform backups of the production deployment on a schedule | Open — operator; `convex:deploy` already requires a private export before deploy |
+| Per-record sync, E2E encryption, network edge gateway | Deferred designs — see [database.md](database.md#public-rollout-and-deferred-designs) |
+
+Keep [database.md](database.md) current while the open production items above remain.

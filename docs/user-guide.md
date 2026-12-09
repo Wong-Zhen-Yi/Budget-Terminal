@@ -86,19 +86,29 @@ A separate process using the same data folder still reports that the folder is
 in use. The operating system releases ownership after a crash; no manual
 lock-file cleanup is needed.
 
-Stores start empty and writes are serialized and atomic. Settings > User Data
-exports portfolios, the options tracker, personal finance, Cards and settings in
-one JSON backup. Imports replace the corresponding saved data; the confirmation
-describes rollback behavior. Clear User Data preserves settings.
+Stores start empty and writes are serialized and atomic. Settings → Data & storage →
+**Backups & saved data** exports portfolios, the options tracker, personal finance,
+Charts watchlists, Cards, articles and settings in one JSON backup. Imports replace
+the corresponding saved data; the confirmation describes rollback behavior.
+**Clear all saved data** removes those records, preserves settings, and writes a
+rollback copy of the holdings store first.
 
 A backup reminder appears in Settings when no export has been recorded or the last
 backup was at least seven days ago. Every saved change to portfolios, options,
-Personal Finance, Cards or settings also updates `budget-terminal-backup.json` in
+Personal Finance, Cards, articles or settings also updates `budget-terminal-backup.json` in
 Downloads. The app replaces that same file atomically and reports failures without
-discarding the local save or the previous backup. Imports and clearing user data
+discarding the local save or the previous backup. Imports and clearing saved data
 update the file too. Keep a copy outside this computer. Renderer
 preferences such as recent pages, chart drawings and data-health history are local
 to the Electron profile and are not included in the JSON backup.
+
+## Cloud sync privacy and retention
+
+Optional Google sign-in copies the portable saved package to Budget Terminal's
+Convex deployment. Local files remain the source of truth; the app works offline
+without an account. See [database.md](database.md#privacy-retention-and-support)
+and [convex-sync.md](convex-sync.md) for what syncs, what stays on the device,
+encryption boundaries, retention, disconnect versus deletion, quotas and support.
 
 The main window reopens at its last size, position and maximized state
 (`window-state.json` in the Electron profile). If that monitor is no longer

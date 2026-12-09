@@ -2,6 +2,8 @@
 
 Budget Terminal reads and writes its local stores first. Convex is an optional remote copy; no account or internet connection is required to use the application. Startup preloads every implemented page independently of cloud sign-in. Sync progress and failures appear only in Settings.
 
+For the local JSON stores, write rules, snapshot shape, checklist when adding a persisted domain, and the published privacy/retention/support policy, see [database.md](database.md).
+
 Every installation uses the same Budget Terminal cloud deployment. To connect a device, choose **Sign in with Google** on the startup screen or in **Settings > Data & storage > Cloud sync**. Use the same Google account on each device to access the same cloud workspace.
 
 GitHub sign-in was removed on 2026-11-25 (see [Retired GitHub sign-in](#retired-github-sign-in)). Accounts created with GitHub are not reachable from Google; a device that was signed in with GitHub keeps its local data and can import it into a Google account.

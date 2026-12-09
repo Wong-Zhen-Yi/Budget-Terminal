@@ -5,7 +5,7 @@ Budget Terminal is an Electron + React + TypeScript application in the `apps/des
 
 - `apps/desktop/src/pages/` contains page components. Reusable UI, charts, query hooks, and state live in `apps/desktop/src/components/`, `apps/desktop/src/charts/`, `apps/desktop/src/api/`, and `apps/desktop/src/stores/`.
 - `apps/desktop/src/assets/` and `apps/desktop/src/styles/` contain assets and shared styling.
-- `apps/desktop/electron/services/` handles data access and persistence. `apps/desktop/electron/ipc/` and `apps/desktop/electron/preload.ts` connect services to the renderer.
+- `apps/desktop/electron/services/` handles data access and persistence. `apps/desktop/electron/ipc/` and `apps/desktop/electron/preload.ts` connect services to the renderer. Local JSON stores, revisions and cloud snapshots: `docs/database.md`.
 - `apps/desktop/electron/shared/` contains contracts, types, and pure calculations shared across processes.
 - `apps/desktop/scripts/probe-*.ts` contains verification scripts, and `apps/desktop/docs/chart-patterns/` contains chart reference images. Generated bundles go into `apps/desktop/out/`.
 

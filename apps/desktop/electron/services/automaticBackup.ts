@@ -6,6 +6,8 @@ import { describeError, err, partial } from '../shared/envelope.js'
 import { captureSavedData, readLocalSyncData } from './cloudSyncData.js'
 
 export const AUTOMATIC_BACKUP_FILENAME = 'budget-terminal-backup.json'
+export const EXPORT_SAVED_DATA_TITLE = 'Export saved data'
+export const IMPORT_SAVED_DATA_TITLE = 'Import saved data'
 
 let downloads: string | undefined
 let status: AutomaticBackupStatus | undefined

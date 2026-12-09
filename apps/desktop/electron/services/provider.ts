@@ -69,6 +69,7 @@ import {
   mutateCards,
   readCards,
 } from './cardsStore.js'
+import { replaceArticles } from './articlesStore.js'
 import { BMNR_SOURCE, getBmnr } from './bmnr.js'
 import { GOLD_SOURCE, getGold } from './gold.js'
 import { OIL_SOURCE, getOil } from './oil.js'
@@ -1766,7 +1767,7 @@ export const rawMarketServices: MarketServiceImplementation = {
         {
           action: 'exportUserData' as const,
           performed: true,
-          message: `Exported holdings, personal finance, cards and settings to ${targetPath}`,
+          message: `Exported holdings, personal finance, cards, articles and settings to ${targetPath}`,
           path: targetPath,
         },
         SETTINGS_SOURCE,
@@ -1804,6 +1805,7 @@ export const rawMarketServices: MarketServiceImplementation = {
       try {
         const rollback = await clearUserData()
         await clearCards()
+        await replaceArticles({ articles: [] })
         // Cached market data outlives the book it was fetched for, so drop it too.
         await cache.clear()
         await clearLatestSignals()
@@ -1823,8 +1825,8 @@ export const rawMarketServices: MarketServiceImplementation = {
             action: 'clearUserData' as const,
             performed: true,
             message: rollback
-              ? `Cleared all holdings, personal finance, Charts watchlists and cards. Rollback copy: ${rollback}`
-              : 'Cleared all holdings, personal finance, Charts watchlists and cards.',
+              ? `Cleared all holdings, personal finance, Charts watchlists, cards and articles. Rollback copy: ${rollback}`
+              : 'Cleared all holdings, personal finance, Charts watchlists, cards and articles.',
             path: rollback,
           },
           SETTINGS_SOURCE,

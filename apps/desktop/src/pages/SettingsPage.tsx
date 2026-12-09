@@ -250,14 +250,14 @@ export function SettingsPage({
     {
       id: 'data', title: 'Data & storage', hint: 'Keep useful data close and your saved work protected.',
       cards: [
-        { id: 'cloud-sync', category: 'data', terms: 'cloud convex sync devices account offline google browser sign in email backup conflicts', content: <CloudSyncPanel /> },
+        { id: 'cloud-sync', category: 'data', terms: 'cloud convex sync devices account offline google browser sign in email backup conflicts articles portfolios finance cards preferences', content: <CloudSyncPanel /> },
         { id: 'cache', category: 'data', terms: 'cache retention disk memory snapshots market images previews limits startup', content: <CachePanel /> },
-        { id: 'backups', category: 'data', column: 'secondary', terms: 'automatic backups saved data export import restore storage location portfolios cards finance', content:
+        { id: 'backups', category: 'data', column: 'secondary', terms: 'automatic backups saved data export import restore storage location portfolios cards finance articles', content:
           <UserDataPanel mode="backups" onRun={onRunMaintenance} busy={busy} sourcePath={holdingsPath}
             lastBackupAt={settings.lastBackupAt} automaticBackup={settings.automaticBackup} /> },
-        { id: 'maintenance', category: 'data', column: 'secondary', terms: 'maintenance reset cache clear remove delete user data portfolios cards finance', content:
+        { id: 'maintenance', category: 'data', column: 'secondary', terms: 'maintenance reset cache clear remove delete user data portfolios cards finance articles', content:
           <UserDataPanel mode="maintenance" onRun={onRunMaintenance} busy={busy} sourcePath={holdingsPath} /> },
-        ...(mobile ? [{ id: 'mobile-backup', category: 'data' as const, terms: 'export download backup saved data portfolios cards finance settings', content: <Panel title="Backup">
+        ...(mobile ? [{ id: 'mobile-backup', category: 'data' as const, terms: 'export download backup saved data portfolios cards finance articles settings', content: <Panel title="Backup">
           <div className="space-y-2 p-2 text-2xs text-text-muted">
             <p>Download a copy of your saved records. Restore a backup in Budget Terminal on the computer.</p>
             <button type="button" className="min-h-11 rounded border border-border-strong px-3 text-text" disabled={downloading} onClick={() => void downloadBackup()}>

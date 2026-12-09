@@ -58,10 +58,10 @@ try {
         app.render(<UserDataPanel onRun={() => {}} busy={null} sourcePath="fixture" />)
         await settle()
         check(document.body.innerText.includes('Charts watchlists'), 'Backup scope does not mention charts')
-        const clear = [...document.querySelectorAll('button')].find(button => button.textContent === 'Clear All User Data and Cards')
+        const clear = [...document.querySelectorAll('button')].find(button => button.textContent === 'Clear all saved data')
         check(clear, 'Missing clear action')
         clear.click(); await settle()
-        check(document.body.innerText.includes('Charts watchlist and custom Card'), 'Clear confirmation omits watchlists')
+        check(document.body.innerText.includes('Charts watchlist') && document.body.innerText.includes('custom Card'), 'Clear confirmation omits watchlists')
         app.unmount()
         return 'PASS: legacy profile migration, serialized edits, stale reads, restore, rejected writes, clear and Settings confirmation'
       }

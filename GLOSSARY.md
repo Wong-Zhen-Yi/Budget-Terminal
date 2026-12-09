@@ -16,6 +16,8 @@ several of them are in [docs/adr](docs/adr/README.md).
 - **Probe**: a standalone `tsx` check at `apps/desktop/scripts/probe-<area>.ts`. `--offline` avoids live providers.
 - **UI probe**: a `*-ui` probe that renders real components in a hidden Electron window from fixtures. Needs `npm run build` first.
 - **Demo profile**: a temporary copy of `fixtures/demo-user-data.json` used by `btd -Demo`, `npm run render` and screenshots. Never real data.
+- **JSON store**: a saved-domain file under `$APPDATA/BudgetTerminalElectron/` (`portfolio.json`, `settings.json`, `strategies.json`, `articles.json`). Local source of truth; see [docs/database.md](docs/database.md).
+- **Cloud snapshot**: the canonical package of the four synced stores uploaded to Convex `syncSnapshots`. Whole-package replace with a server revision; not per-row sync.
 - **Background server**: the app started with `--background` by the sign-in entry. Runs Mobile Access and/or Telegram polling with no window; data services load on the first phone call or Telegram research request. Opening Budget Terminal hands off to the desktop, and closing the window returns to it (ADR 0006).
 - **Phone preview**: the mobile UI in a phone-sized desktop window (`btd -MobilePreview`, `npm run render -- <page> --mobile`).
 - **Launcher note**: the one-line `rem The shared build ...` / `# The shared build ...` comment added to both double-click launchers for every change (`npm run launcher-note`).

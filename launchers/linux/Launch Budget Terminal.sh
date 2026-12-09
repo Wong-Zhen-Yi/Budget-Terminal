@@ -1,4 +1,16 @@
 #!/bin/sh
+# The shared build clarifies sync waiting status, demo sync copy, and published privacy retention.
+# The shared build finds cloud sync when searching Settings for articles.
+# The shared build titles the backup file dialogs Export and Import saved data.
+# The shared build notes that automatic backups include articles.
+# The shared build aligns the MCP note with Clear all saved data.
+# The shared build matches the maintenance footnote to Clear all saved data.
+# The shared build finds backup and clear controls when searching Settings for articles.
+# The shared build clears articles with Clear all saved data and says so in the result.
+# The shared build drops the repeated pending label on cloud sync idle status.
+# The shared build names backup export, import and clear as saved data.
+# The shared build warns that backup clear and import cover articles too.
+# The shared build documents local JSON stores and cloud snapshot integration in docs/database.md.
 # The shared build explains cached update checks and clearer ahead or unsupported status.
 # The shared build keeps Check for updates on every Settings tab.
 # The shared build finds update settings via packaged install and build search.

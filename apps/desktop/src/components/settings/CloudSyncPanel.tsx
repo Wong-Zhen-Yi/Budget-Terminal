@@ -39,7 +39,7 @@ export function CloudSyncPanel() {
     } catch { setError('Unable to complete sync. Local saves continue as usual.') }
     finally { setBusy(false) }
   }
-  const stateLabels = { disconnected: 'Not connected', idle: 'Changes pending', syncing: 'Syncing', synced: 'Up to date', conflict: 'Choose a copy', error: 'Needs attention' }
+  const stateLabels = { disconnected: 'Not connected', idle: 'Waiting to sync', syncing: 'Syncing', synced: 'Up to date', conflict: 'Choose a copy', error: 'Needs attention' }
   const signInDisabled = busy || status?.credentialCleanupRequired || !status?.encryptionAvailable
   const authLabels = { restoring: 'Restoring saved sign-in', signedOut: 'Signed out', signingIn: 'Waiting for Google approval',
     authenticated: 'Signed in', offline: 'Saved sign-in · Connection unavailable', reauthRequired: 'Sign in again', keyringUnavailable: 'Credential keyring unavailable', storageError: 'Credential storage needs attention' }
@@ -49,7 +49,7 @@ export function CloudSyncPanel() {
       <p className="text-2xs text-text-muted">Your data always saves on this device. Cloud sync shares portfolios, finance, cards, articles and preferences across devices signed in to the same account. The app works normally without a cloud connection.</p>
       <p className="text-xs" role="status">{status ? stateLabels[status.state] : 'Checking sync settings…'}
         {status?.lastSyncedAt ? ` · Last synced ${new Date(status.lastSyncedAt).toLocaleString()}` : ''}
-        {status?.pending ? ' · Local changes pending' : ''}</p>
+        {status?.pending && status.state !== 'idle' ? ' · Local changes pending' : ''}</p>
       {status?.authState && <p className="text-2xs text-text-muted">{authLabels[status.authState]}</p>}
       {status?.credentialCleanupRequired ? <Button disabled={busy} onClick={() => void run({ type: 'retryCredentialCleanup' })}>Retry credential cleanup</Button> :
         ['keyringUnavailable', 'storageError'].includes(status?.authState ?? '') && !status?.signedIn && <Button disabled={busy} onClick={() => void run({ type: 'retrySession' })}>Retry saved sign-in</Button>}

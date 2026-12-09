@@ -8,12 +8,16 @@ const scratch = await mkdtemp(join(tmpdir(), 'budget-backup-'))
 process.env.APPDATA = join(scratch, 'roaming')
 process.env.LOCALAPPDATA = join(scratch, 'local')
 const downloads = join(scratch, 'Downloads')
-const { configureAutomaticBackup, initializeAutomaticBackup, automaticBackupStatus, flushAutomaticBackup } =
+const { configureAutomaticBackup, initializeAutomaticBackup, automaticBackupStatus, flushAutomaticBackup,
+  EXPORT_SAVED_DATA_TITLE, IMPORT_SAVED_DATA_TITLE } =
   await import('../electron/services/automaticBackup.js')
+assert.equal(EXPORT_SAVED_DATA_TITLE, 'Export saved data')
+assert.equal(IMPORT_SAVED_DATA_TITLE, 'Import saved data')
 const { yahooProvider: provider } = await import('../electron/services/provider.js')
 const { exportUserData, storePath } = await import('../electron/services/portfolioStore.js')
 const { exportSettings } = await import('../electron/services/settingsStore.js')
 const { exportCards } = await import('../electron/services/cardsStore.js')
+const { saveArticles, readArticles } = await import('../electron/services/articlesStore.js')
 configureAutomaticBackup(downloads)
 const backup = join(downloads, 'budget-terminal-backup.json')
 
@@ -34,6 +38,7 @@ async function checkComplete(): Promise<void> {
   // Optional preferences that have no value are omitted from the JSON backup.
   assert.deepEqual(bundle.settings, JSON.parse(JSON.stringify(await exportSettings())))
   assert.deepEqual(bundle.cards, await exportCards())
+  assert.deepEqual(bundle.articles, { articles: (await readArticles()).articles })
   assert.deepEqual(await readdir(downloads), ['budget-terminal-backup.json'])
 }
 
@@ -59,6 +64,9 @@ try {
   assert.equal((await snapshot()).userData.personalFinance.cash[0].amount, 456)
   succeeded(await provider.mutateCards({ type: 'add', name: 'Backup card', symbols: ['TEST'], weighting: 'equal', weights: {} }))
   assert.ok((await snapshot()).cards.customCards.some((card: { name: string }) => card.name === 'Backup card'))
+  succeeded(await saveArticles({ type: 'add', title: 'Backup article', topic: 'test', content: 'body', status: 'draft' }))
+  assert.equal((await snapshot()).articles.articles.length, 1)
+  assert.equal((await snapshot()).articles.articles[0].title, 'Backup article')
   succeeded(await provider.mutateSettings({ type: 'setClockCountry', code: 'SG' }))
   assert.equal((await snapshot()).settings.clockCountry, 'SG')
   assert.ok((await provider.settings()).data.automaticBackup?.savedAt)
@@ -108,15 +116,20 @@ try {
   const portable = join(scratch, 'import.json')
   await writeFile(portable, await readFile(backup))
   const saved = await snapshot()
-  succeeded(await provider.clearUserData())
+  const cleared = await provider.clearUserData()
+  succeeded(cleared)
+  assert.match(cleared.data.message, /articles/)
   assert.deepEqual((await provider.portfolio()).data.chartsWatchlists, { watchlist: [], multiCustomSymbols: [], multiOrder: [] })
   assert.equal((await snapshot()).userData.portfolios.portfolio_1.tickers.length, 0)
   assert.equal((await snapshot()).cards.customCards.length, 0)
+  assert.equal((await snapshot()).articles.articles.length, 0)
+  assert.equal((await readArticles()).articles.length, 0)
   await checkComplete()
   succeeded(await provider.importUserData(portable))
   assert.deepEqual((await provider.portfolio()).data.chartsWatchlists, chartsWatchlists)
   assert.deepEqual((await snapshot()).userData, saved.userData)
   assert.deepEqual((await snapshot()).cards, saved.cards)
+  assert.deepEqual((await snapshot()).articles, saved.articles)
   await checkComplete()
   await flushAutomaticBackup()
   // Old backups remain importable and explicitly clear lists, rather than resurrecting the profile copy.
