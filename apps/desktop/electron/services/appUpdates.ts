@@ -4,6 +4,7 @@
 // - A packaged build (packaged channel) checks the release manifest, downloads its package in the
 //   background and installs it on Restart to update.
 // It checks a few minutes after startup, so startup preloading keeps the network first, then every four hours.
+// When a check finds an installable update it opens the install dialog once per published commit.
 import { app, BrowserWindow, dialog } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
@@ -12,7 +13,10 @@ import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
 import { BUILD_COMMIT } from '../buildInfo.js'
-import { describePackagedCheck, describePackagedFailure, describeSourceCheck, packagedReady, type UpdateSummary } from '../shared/appUpdate.js'
+import {
+  describePackagedCheck, describePackagedFailure, describeSourceCheck, packagedReady,
+  shouldPromptForUpdate, updateChoiceButtons, type UpdateSummary,
+} from '../shared/appUpdate.js'
 import { CHANNELS, type AppUpdateStatus } from '../shared/contract.js'
 import { checkPackagedUpdate, downloadPackagedUpdate, installPlan, PackagedUpdateError, type PackageAsset } from './packagedUpdates.js'
 
@@ -43,10 +47,13 @@ const skipped = () => {
 
 let status: AppUpdateStatus = {
   channel, state: 'idle', currentCommit: BUILD_COMMIT, latestCommit: null, checkedAt: null,
-  message: 'Budget Terminal has not checked for updates yet.', canRestart: false,
+  message: 'Budget Terminal has not checked for updates yet.', canRestart: false, canCheck: !demo,
 }
 let running: Promise<AppUpdateStatus> | null = null
 let restarting = false
+let prompting = false
+/** Last published commit the install dialog already offered, so Later does not nag every four hours. */
+let promptedCommit: string | null = null
 let staged: { commit: string; asset: PackageAsset; file: string } | null = null
 let timers: Array<ReturnType<typeof setTimeout>> = []
 
@@ -95,7 +102,7 @@ async function checkPackaged(): Promise<AppUpdateStatus> {
 /** Runs one check; concurrent callers share it. */
 export function checkAppUpdates(): Promise<AppUpdateStatus> {
   if (restarting) return Promise.resolve(status)
-  if (demo) return Promise.resolve(publish({ state: 'off', message: 'Demo profiles do not update.', canRestart: false }))
+  if (demo) return Promise.resolve(publish({ state: 'off', message: 'Demo profiles do not update.', canRestart: false, canCheck: false }))
   running ??= (async () => {
     publish({ state: 'checking', message: 'Checking for updates…', canRestart: false })
     return channel === 'packaged' ? checkPackaged() : checkSource()
@@ -107,13 +114,60 @@ export function appUpdateStatus(): AppUpdateStatus {
   return status
 }
 
+function updateWindow(): BrowserWindow | null {
+  const focused = BrowserWindow.getFocusedWindow()
+  if (focused && !focused.isDestroyed()) return focused
+  return BrowserWindow.getAllWindows().find(window => !window.isDestroyed()) ?? null
+}
+
+const updateDialog = (window: BrowserWindow, type: 'info' | 'error', message: string, detail?: string) =>
+  dialog.showMessageBox(window, { type, title: 'Budget Terminal Updates', message, detail })
+
+/** Settings or a background check: offer Restart to update / Install update for an installable result. */
+async function offerInstallableUpdate(window: BrowserWindow, result: AppUpdateStatus): Promise<void> {
+  if (result.latestCommit) promptedCommit = result.latestCommit
+  if (prompting || restarting || window.isDestroyed()) return
+  prompting = true
+  try {
+    const choice = await dialog.showMessageBox(window, {
+      type: 'info', title: 'Budget Terminal Updates', message: 'A Budget Terminal update is available.', detail: result.message,
+      buttons: updateChoiceButtons(result.canRestart), defaultId: 0, cancelId: 1,
+    })
+    if (choice.response !== 0 || window.isDestroyed()) return
+    if (result.canRestart) {
+      await restartToUpdate().catch(error => updateDialog(window, 'error', 'Budget Terminal could not restart to update.',
+        error instanceof Error ? error.message : undefined))
+      return
+    }
+    const updater = updateScripts()
+    if (!updater) return
+    try {
+      const source = updater.createUpdater(checkoutRoot)
+      await source.install(await source.check())
+      if (!window.isDestroyed()) await updateDialog(window, 'info', 'Budget Terminal source updated.', updater.reopenMessage)
+    } catch (error) {
+      if (!window.isDestroyed()) await updateDialog(window, 'error', 'Budget Terminal update failed.', updater.updateErrorMessage(error))
+    }
+  } finally {
+    prompting = false
+  }
+}
+
+/** Background checks open the install dialog once per published commit. */
+async function promptIfUpdateReady(result: AppUpdateStatus): Promise<void> {
+  if (!shouldPromptForUpdate(result, promptedCommit) || prompting || restarting) return
+  const window = updateWindow()
+  if (!window) return
+  await offerInstallableUpdate(window, result)
+}
+
 /** Starts the background checks. Demo profiles, the dev server and BUDGET_TERMINAL_SKIP_UPDATES=1 check only on request. */
 export function startAppUpdates(): () => void {
-  if (demo) publish({ state: 'off', message: 'Demo profiles do not update.' })
+  if (demo) publish({ state: 'off', message: 'Demo profiles do not update.', canCheck: false })
   else if (devServer) publish({ state: 'off', message: 'Live development does not check for updates by itself.' })
   else if (skipped()) publish({ state: 'off', message: 'Automatic update checks are turned off by BUDGET_TERMINAL_SKIP_UPDATES.' })
   else {
-    const check = () => { void checkAppUpdates() }
+    const check = () => { void checkAppUpdates().then(result => promptIfUpdateReady(result)) }
     const first = setTimeout(check, FIRST_CHECK_MS)
     const every = setInterval(check, CHECK_EVERY_MS)
     first.unref()
@@ -206,37 +260,20 @@ export async function restartToUpdate(): Promise<void> {
 
 /** Settings → Check for updates: checks now and offers the next step in a dialog. */
 export async function checkForUpdates(window: BrowserWindow): Promise<void> {
-  if (restarting) return
-  const show = (type: 'info' | 'error', message: string, detail?: string) =>
-    dialog.showMessageBox(window, { type, title: 'Budget Terminal Updates', message, detail })
-  const result = await checkAppUpdates()
+  if (restarting || !status.canCheck) return
+  // Restart / Install already know the update; skip a second network check before the confirm dialog.
+  const known = status.state === 'available' || status.state === 'ready'
+  const result = known ? status : await checkAppUpdates()
   if (window.isDestroyed()) return
   if (result.state === 'failed') {
-    await show('error', 'Budget Terminal could not check for updates.', result.message)
+    await updateDialog(window, 'error', 'Budget Terminal could not check for updates.', result.message)
     return
   }
   const installable = result.state === 'available' || result.state === 'ready'
   if (!installable) {
-    await show('info', result.message)
+    await updateDialog(window, 'info', result.message)
     return
   }
   // The dev server cannot restart through the launcher: fast-forward the checkout as before.
-  const choice = await dialog.showMessageBox(window, {
-    type: 'info', title: 'Budget Terminal Updates', message: 'A Budget Terminal update is available.', detail: result.message,
-    buttons: [result.canRestart ? 'Restart and update' : 'Install update', 'Later'], defaultId: 0, cancelId: 1,
-  })
-  if (choice.response !== 0 || window.isDestroyed()) return
-  if (result.canRestart) {
-    await restartToUpdate().catch(error => show('error', 'Budget Terminal could not restart to update.', error instanceof Error ? error.message : undefined))
-    return
-  }
-  const updater = updateScripts()
-  if (!updater) return
-  try {
-    const source = updater.createUpdater(checkoutRoot)
-    await source.install(await source.check())
-    if (!window.isDestroyed()) await show('info', 'Budget Terminal source updated.', updater.reopenMessage)
-  } catch (error) {
-    if (!window.isDestroyed()) await show('error', 'Budget Terminal update failed.', updater.updateErrorMessage(error))
-  }
+  await offerInstallableUpdate(window, result)
 }

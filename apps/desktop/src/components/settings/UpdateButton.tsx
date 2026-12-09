@@ -1,37 +1,58 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
+import {
+  UPDATE_ACTION_CHECK,
+  UPDATE_ACTION_HELD,
+  UPDATE_ACTION_INSTALL,
+  UPDATE_ACTION_RESTART,
+  UPDATE_ACTION_RETRY,
+  UPDATE_ACTION_UNAVAILABLE,
+  showUpdateStatusMessage,
+} from '@shared/appUpdate'
 import { appUpdateQuery } from '@/api/appUpdateQueries'
 import { api } from '@/api/client'
 
 /**
- * Settings → App dashboard toolbar button. The main process checks for updates in the background
- * (electron/services/appUpdates.ts); this shows Restart to update once one is ready, and Check for updates otherwise.
+ * Settings → App dashboard toolbar control. Background checks (electron/services/appUpdates.ts) push
+ * status here; the button opens the confirm dialog for Restart / Install, and Check / Retry otherwise.
  */
 export function UpdateButton() {
   const client = useQueryClient()
   // Startup warms this key (prefetch.ts); the main process pushes every later change.
   const query = useQuery(appUpdateQuery(client))
-  const [action, setAction] = useState<'idle' | 'checking' | 'restarting' | 'failed'>('idle')
+  const [action, setAction] = useState<'idle' | 'checking' | 'failed'>('idle')
   const update = query.data
+  const unavailable = update?.canCheck === false
   const restart = Boolean(update?.canRestart && (update.state === 'available' || update.state === 'ready'))
+  const install = !restart && update?.state === 'available'
+  const held = update?.state === 'held'
   const run = async () => {
-    setAction(restart ? 'restarting' : 'checking')
+    if (unavailable) return
+    setAction('checking')
     try {
-      await (restart ? api.restartToUpdate() : api.checkForUpdates())
+      await api.checkForUpdates()
       setAction('idle')
     } catch {
       setAction('failed')
     }
   }
-  const label = action === 'restarting' ? 'Restarting…'
+  const failed = action === 'failed' || update?.state === 'failed'
+  const checkingNetwork = update?.state === 'checking' || (action === 'checking' && !restart && !install)
+  const label = unavailable ? UPDATE_ACTION_UNAVAILABLE
     : update?.state === 'downloading' ? 'Downloading update…'
-      : update?.state === 'checking' || action === 'checking' ? 'Checking for updates…'
-        : restart ? 'Restart to update'
-          : action === 'failed' ? 'Retry update check' : 'Check for updates'
-  return <button className="settings-update" type="button" data-update-state={update?.state ?? 'idle'}
-    disabled={action === 'restarting' || action === 'checking' || update?.state === 'checking' || update?.state === 'downloading'}
-    title={update?.message} onClick={() => void run()}>
-    {label}
-  </button>
+      : checkingNetwork ? 'Checking for updates…'
+        : restart ? UPDATE_ACTION_RESTART
+          : install ? UPDATE_ACTION_INSTALL
+            : held ? UPDATE_ACTION_HELD
+              : failed ? UPDATE_ACTION_RETRY : UPDATE_ACTION_CHECK
+  const status = update?.message && update.state && showUpdateStatusMessage(update.state) ? update.message : null
+  return <div className="settings-update-group">
+    {status && <span className="settings-update-status" title={status}>{status}</span>}
+    <button className="settings-update" type="button" data-update-state={update?.state ?? 'idle'}
+      disabled={unavailable || action === 'checking' || update?.state === 'checking' || update?.state === 'downloading'}
+      title={update?.message} onClick={() => void run()}>
+      {label}
+    </button>
+  </div>
 }

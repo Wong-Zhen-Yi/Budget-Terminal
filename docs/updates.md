@@ -38,16 +38,17 @@ is published. Recovery records and `update.json` live in the per-user launcher f
 `~/.local/state/BudgetTerminal`) on Linux, and `~/Library/Application Support/BudgetTerminal` on macOS.
 
 **While the app runs.** The main process checks three minutes after startup, so startup preloading keeps
-the network first, and every four hours after that. When a newer commit is published, the Settings → App
-dashboard button changes to **Restart to update**. That runs the platform's own `restart` command
-(`scripts/launch-windows.ps1 restart` or `scripts/launch-posix.sh restart`), which closes the app after its
-saves, applies the update, builds and reopens it. Windows shows the restart in a console window. macOS and
-Linux write it to `update-restart-*.log` in the `launcher-logs` folder next to `update.json`. A commit that
-failed to build shows as held. A checkout with local changes needs to be cleaned up before Settings offers a restart. The dev server only checks when asked, and **Install update**
-fast-forwards the checkout for the next launch.
+the network first, and every four hours after that. When a newer commit is published, Budget Terminal opens
+the same update dialog as **Check for updates** (once per published commit; **Later** waits for a newer
+one), and the Settings → App dashboard button changes to **Restart to update** (with the status sentence
+beside it). Clicking that button opens the confirm dialog before installing. Windows shows the restart in
+a console window. macOS and Linux write it to `update-restart-*.log` in the `launcher-logs` folder next to
+`update.json`. A commit that failed to build shows as **Update held**. Demo profiles show **Updates
+unavailable**. A checkout with local changes needs to be cleaned up before Settings offers a restart. The
+dev server only checks when asked, and **Install update** fast-forwards the checkout for the next launch.
 
 **On request.** `btd update` (or `sh scripts/launch-posix.sh update` on macOS) checks and fast-forwards now,
-and **Check for updates** in Settings checks and offers **Restart and update**.
+and **Check for updates** in Settings checks and offers **Restart to update**.
 
 ## Packaged channel
 

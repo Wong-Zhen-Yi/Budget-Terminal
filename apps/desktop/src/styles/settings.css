@@ -24,8 +24,15 @@
 .settings-search:focus-within { outline: 2px solid var(--color-accent-hover); outline-offset: 2px; }
 .settings-search button { flex: 0 0 22px; height: 22px; border-radius: 4px; color: var(--color-text-muted); font-size: 16px; line-height: 1; cursor: pointer; }
 .settings-search button:hover { background: var(--color-surface-hover); color: var(--color-text); }
+.settings-update-group { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: min(520px, 55vw); }
+.settings-update-status { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-muted); font-size: 11px; line-height: 1.2; }
 .settings-update { flex-shrink: 0; padding: 7px 10px; border: 1px solid var(--color-border-strong); border-radius: 5px; background: var(--color-surface-raised); color: var(--color-text); font: inherit; cursor: pointer; }
 .settings-update:disabled { color: var(--color-text-muted); cursor: wait; }
+.settings-update[data-update-state="failed"],
+.settings-update[data-update-state="held"] { border-color: var(--color-warn); color: var(--color-warn); }
+.settings-update[data-update-state="available"],
+.settings-update[data-update-state="ready"] { border-color: var(--color-accent); color: var(--color-accent); }
+.settings-update[data-update-state="off"]:disabled { cursor: default; }
 .settings-toolbar :is(.settings-search, .settings-update) { height: 34px; }
 .settings-tabs { display: flex; flex: 1; min-width: 0; gap: 4px; overflow-x: auto; }
 .settings-tabs button { flex-shrink: 0; color: var(--color-text-muted); font: inherit; font-size: 12px; border: 1px solid transparent; border-radius: 5px; background: transparent; padding: 7px 10px; cursor: pointer; white-space: nowrap; }

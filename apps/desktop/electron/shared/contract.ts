@@ -3895,6 +3895,8 @@ export interface AppUpdateStatus {
   message: string
   /** Whether Restart to update can install the update now. */
   canRestart: boolean
+  /** False for demo profiles that never check or install updates. */
+  canCheck: boolean
 }
 
 export interface DesktopApi {

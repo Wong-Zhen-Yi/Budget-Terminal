@@ -7,7 +7,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describePackagedCheck, describePackagedFailure, describeSourceCheck, packagedReady } from '../electron/shared/appUpdate.js'
+import {
+  UPDATE_ACTION_HELD, UPDATE_ACTION_INSTALL, UPDATE_ACTION_RESTART, UPDATE_ACTION_UNAVAILABLE,
+  describePackagedCheck, describePackagedFailure, describeSourceCheck, packagedReady,
+  shouldPromptForUpdate, showUpdateStatusMessage, updateChoiceButtons,
+} from '../electron/shared/appUpdate.js'
 import {
   MANIFEST_URL, checkPackagedUpdate, downloadPackagedUpdate, installPlan, parseManifest, PackagedUpdateError,
   type Fetcher, type PackageAsset,
@@ -124,3 +128,23 @@ const stagedOffline = describePackagedFailure(offlineMessage, theirs)
 assert.deepEqual([stagedOffline.state, stagedOffline.canRestart, stagedOffline.latestCommit], ['ready', true, theirs])
 assert(stagedOffline.message.includes(offlineMessage), 'A failed check keeps the verified package ready and explains the failure')
 console.log('PASS: Settings shows Restart to update only for an installable update, and holds a commit that failed to build.')
+
+assert.deepEqual(updateChoiceButtons(true), [UPDATE_ACTION_RESTART, 'Later'])
+assert.deepEqual(updateChoiceButtons(false), [UPDATE_ACTION_INSTALL, 'Later'])
+assert.equal(UPDATE_ACTION_RESTART, 'Restart to update')
+assert.equal(UPDATE_ACTION_HELD, 'Update held')
+assert.equal(UPDATE_ACTION_UNAVAILABLE, 'Updates unavailable')
+assert.equal(showUpdateStatusMessage('failed'), true)
+assert.equal(showUpdateStatusMessage('held'), true)
+assert.equal(showUpdateStatusMessage('idle'), false)
+console.log('PASS: Settings and the update dialog share Restart to update / Install update.')
+
+assert.equal(shouldPromptForUpdate({ state: 'ready', latestCommit: theirs }, null), true)
+assert.equal(shouldPromptForUpdate({ state: 'available', latestCommit: theirs }, null), true)
+assert.equal(shouldPromptForUpdate({ state: 'ready', latestCommit: theirs }, theirs), false, 'Later must not re-prompt the same commit')
+assert.equal(shouldPromptForUpdate({ state: 'ready', latestCommit: ours }, theirs), true, 'A newer commit prompts again')
+assert.equal(shouldPromptForUpdate({ state: 'downloading', latestCommit: theirs }, null), false)
+assert.equal(shouldPromptForUpdate({ state: 'current', latestCommit: theirs }, null), false)
+assert.equal(shouldPromptForUpdate({ state: 'held', latestCommit: theirs }, null), false)
+assert.equal(shouldPromptForUpdate({ state: 'available', latestCommit: null }, null), false)
+console.log('PASS: background checks prompt once per published commit when an update is ready to install.')

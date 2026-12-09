@@ -84,16 +84,44 @@ try {
       window.api.appUpdateStatus = () => new Promise(resolve => { finishUpdateRead = () => resolve(snapshot()) })
       const inFlight = client.fetchQuery({ ...appUpdateQuery(client), staleTime: 0 })
       window.fixtureUpdateListener?.({ channel: 'source', state: 'available', currentCommit: 'a'.repeat(40), latestCommit: 'b'.repeat(40),
-        checkedAt: new Date().toISOString(), message: 'Update bbbbbbb is published. Restart to install it.', canRestart: true })
+        checkedAt: new Date().toISOString(), message: 'Update bbbbbbb is published. Restart to install it.', canRestart: true, canCheck: true })
       finishUpdateRead()
       await inFlight
       window.api.appUpdateStatus = snapshot
       await setSearch('check for updates')
       clickText(document.querySelector('.settings-search-destinations'), 'App dashboard'); await wait(80)
       const updateButton = document.querySelector('.settings-update')
+      const updateStatus = () => document.querySelector('.settings-update-status')
       check(updateButton.textContent === 'Restart to update' && updateButton.title.includes('bbbbbbb'), 'A background update check must turn the button into Restart to update')
+      check(updateStatus()?.textContent?.includes('bbbbbbb'), 'An available update must show its status beside the button')
+      check(getComputedStyle(updateButton).borderTopColor === 'rgb(47, 111, 208)', 'Restart to update must use the accent border')
       updateButton.click(); await wait(80)
-      check(window.fixtureRestarts === 1, 'Restart to update must ask the main process to restart')
+      check(window.fixtureUpdateChecks === 1, 'Restart to update must open the update confirm path')
+      window.fixtureUpdateListener?.({ channel: 'source', state: 'failed', currentCommit: 'a'.repeat(40), latestCommit: null,
+        checkedAt: new Date().toISOString(), message: 'Could not reach the Budget Terminal update source.', canRestart: false, canCheck: true })
+      await wait(80)
+      check(updateButton.textContent === 'Retry update check' && updateButton.title.includes('Could not reach'),
+        'A failed background check must turn the button into Retry update check')
+      check(updateStatus()?.textContent?.includes('Could not reach'), 'A failed check must show its status beside the button')
+      window.fixtureUpdateListener?.({ channel: 'source', state: 'available', currentCommit: 'a'.repeat(40), latestCommit: 'b'.repeat(40),
+        checkedAt: new Date().toISOString(),
+        message: 'Update bbbbbbb is published. It installs the next time you open Budget Terminal with the launcher.',
+        canRestart: false, canCheck: true })
+      await wait(80)
+      check(updateButton.textContent === 'Install update' && updateButton.title.includes('bbbbbbb'),
+        'A published update that cannot restart this session must offer Install update')
+      window.fixtureUpdateListener?.({ channel: 'source', state: 'held', currentCommit: 'a'.repeat(40), latestCommit: 'b'.repeat(40),
+        checkedAt: new Date().toISOString(),
+        message: 'Update bbbbbbb failed to build on this computer. Budget Terminal waits for a newer one.',
+        canRestart: false, canCheck: true })
+      await wait(80)
+      check(updateButton.textContent === 'Update held' && updateStatus()?.textContent?.includes('failed to build'),
+        'A held update must label the button and show why')
+      window.fixtureUpdateListener?.({ channel: 'source', state: 'off', currentCommit: 'a'.repeat(40), latestCommit: null,
+        checkedAt: null, message: 'Demo profiles do not update.', canRestart: false, canCheck: false })
+      await wait(80)
+      check(updateButton.textContent === 'Updates unavailable' && updateButton.disabled && updateStatus()?.textContent?.includes('Demo'),
+        'Demo profiles must disable the update control')
       choose('labs'); await wait(80)
       const lab = card('labs').querySelector('[role=switch][aria-labelledby="lab-dashboard-lite"]')
       const startupLite = () => card('navigation').querySelector('option[value="dashboard-lite"]')
@@ -444,10 +472,10 @@ try {
       },
       platform: 'win32', settings: async () => envelope(window.fixtureSettings),
       launchOnStartupStatus: async () => ({ ...window.fixtureLaunchOnStartup }),
-      appUpdateStatus: async () => ({ channel: 'source', state: 'current', currentCommit: 'a'.repeat(40), latestCommit: 'a'.repeat(40), checkedAt: null, message: 'Budget Terminal is up to date.', canRestart: false }),
+      appUpdateStatus: async () => ({ channel: 'source', state: 'current', currentCommit: 'a'.repeat(40), latestCommit: 'a'.repeat(40), checkedAt: null, message: 'Budget Terminal is up to date.', canRestart: false, canCheck: true }),
       onAppUpdateChanged: listener => { window.fixtureUpdateListener = listener; return () => { window.fixtureUpdateListener = undefined } },
       restartToUpdate: async () => { window.fixtureRestarts = (window.fixtureRestarts ?? 0) + 1 },
-      checkForUpdates: async () => {},
+      checkForUpdates: async () => { window.fixtureUpdateChecks = (window.fixtureUpdateChecks ?? 0) + 1 },
       idleModeStatus: async () => ({ ...window.fixtureIdle }),
       configureIdleMode: async change => {
         window.fixtureIdle = { ...window.fixtureIdle, ...change }

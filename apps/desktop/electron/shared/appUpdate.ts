@@ -3,6 +3,33 @@ import type { AppUpdateState } from './contract.js'
 
 export const shortCommit = (commit: string | null | undefined): string => (commit ?? '').slice(0, 7)
 
+/** Primary action labels shared by Settings and the update dialog. */
+export const UPDATE_ACTION_RESTART = 'Restart to update'
+export const UPDATE_ACTION_INSTALL = 'Install update'
+export const UPDATE_ACTION_RETRY = 'Retry update check'
+export const UPDATE_ACTION_CHECK = 'Check for updates'
+export const UPDATE_ACTION_HELD = 'Update held'
+export const UPDATE_ACTION_UNAVAILABLE = 'Updates unavailable'
+
+/** States that show the latest update sentence beside the Settings button. */
+export function showUpdateStatusMessage(state: AppUpdateState): boolean {
+  return state === 'failed' || state === 'held' || state === 'available' || state === 'ready'
+    || state === 'ahead' || state === 'current' || state === 'downloading' || state === 'off'
+}
+
+export function updateChoiceButtons(canRestart: boolean): [string, string] {
+  return [canRestart ? UPDATE_ACTION_RESTART : UPDATE_ACTION_INSTALL, 'Later']
+}
+
+/** Whether a finished check should open the install prompt. One prompt per published commit. */
+export function shouldPromptForUpdate(
+  result: { state: AppUpdateState; latestCommit: string | null },
+  promptedCommit: string | null,
+): boolean {
+  if (result.state !== 'available' && result.state !== 'ready') return false
+  return Boolean(result.latestCommit) && result.latestCommit !== promptedCommit
+}
+
 export interface UpdateSummary {
   state: AppUpdateState
   latestCommit: string | null
