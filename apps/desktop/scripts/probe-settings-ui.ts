@@ -232,7 +232,7 @@ try {
       check(visible(card('backups')) && visible(card('cache')), 'Reset search failed')
       choose('data'); await wait(80)
       check(card('maintenance').getBoundingClientRect().top - card('backups').getBoundingClientRect().bottom <= 16, 'Maintenance leaves a large gap below backups')
-      clickText(card('maintenance'), 'Clear All User Data and Cards'); await wait(80)
+      clickText(card('maintenance'), 'Clear all saved data'); await wait(80)
       check(document.querySelector('[role=dialog]') && window.maintenanceCalls.length === 0, 'Destructive action bypassed confirmation')
       clickText(document.querySelector('[role=dialog]'), 'Cancel'); await wait(80)
       check(!document.querySelector('[role=dialog]') && window.maintenanceCalls.length === 0, 'Cancel performed an action')
@@ -253,7 +253,10 @@ try {
       clickText(sync, 'Cancel sign-in'); await wait(80)
       check(sync.querySelector('button[type=submit]') && !sync.querySelector('input[type=url]'), 'Cancelled sign-in must restore the Google button without a URL field')
       clickText(sync, 'Sign in with Google'); await wait(80)
-      window.fixtureSync = { ...window.fixtureSync, state: 'synced', signedIn: true, signInPending: false, cloudUpdatedAt: Date.now(), localUpdatedAt: Date.now(), revision: 3 }
+      window.fixtureSync = { ...window.fixtureSync, state: 'idle', signedIn: true, signInPending: false, pending: true }
+      await wait(2100)
+      check(sync.textContent.includes('Waiting to sync') && !sync.textContent.includes('Local changes pending'), 'Idle sync must say Waiting to sync without duplicating Local changes pending')
+      window.fixtureSync = { ...window.fixtureSync, state: 'synced', signedIn: true, signInPending: false, pending: false, cloudUpdatedAt: Date.now(), localUpdatedAt: Date.now(), revision: 3 }
       await wait(2100)
       check(!sync.querySelector('input[type=url]'), 'Browser sign-in must update Settings without reloading')
       check(sync.textContent.includes('Cloud data updated') && sync.textContent.includes('Revision 3') && sync.textContent.includes('Local data updated'), 'Data timestamps and server revision must be visible in Settings')

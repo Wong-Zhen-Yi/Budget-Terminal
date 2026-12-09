@@ -11,21 +11,21 @@ import { timestampLabel } from '@/lib/format'
 const CONFIRMATIONS: Partial<Record<MaintenanceAction, { title: string; body: string; verb: string }>> =
   {
     importUserData: {
-      title: 'Import User Data',
+      title: 'Import saved data',
       body:
-        'Importing replaces the saved holdings, options tracker, personal finance book, Charts watchlists and Cards data with the contents of the backup file. A rollback copy of the current holdings store is written beside it first.',
+        'Importing replaces the saved holdings, options tracker, personal finance book, Charts watchlists, Cards and articles with the contents of the backup file. A rollback copy of the current holdings store is written beside it first.',
       verb: 'Choose Backup File',
     },
     clearUserData: {
-      title: 'Clear All User Data',
+      title: 'Clear all saved data',
       body:
-        'This removes every saved portfolio, holding, options position, personal finance row, Charts watchlist and custom Card. Settings — navigation order, privacy and the clock — are kept, and a rollback copy of the holdings store is written first.',
+        'This removes every saved portfolio, holding, options position, personal finance row, Charts watchlist, custom Card and article. Settings — navigation order, privacy and the clock — are kept, and a rollback copy of the holdings store is written first.',
       verb: 'Clear Everything',
     },
     resetCache: {
       title: 'Reset Cache',
       body:
-        'This drops the cached quotes, charts and options data only. Saved user data is not changed; fresh market data is fetched again on the next refresh.',
+        'This drops the cached quotes, charts and options data only. Saved data is not changed; fresh market data is fetched again on the next refresh.',
       verb: 'Reset Cache',
     },
   }
@@ -62,12 +62,12 @@ export function UserDataPanel({
       <div className="flex flex-col gap-2 p-2">
         <SectionHeader
           title={mode === 'maintenance' ? 'Recover safely' : 'Protect your saved work'}
-          hint={mode === 'maintenance' ? 'Review the scope before resetting or removing data. Both actions require confirmation.' : 'Export or restore one JSON file holding portfolios, personal finance, Charts watchlists, Cards and these settings.'}
+          hint={mode === 'maintenance' ? 'Review the scope before resetting or removing data. Both actions require confirmation.' : 'Export or restore one JSON file holding portfolios, personal finance, Charts watchlists, Cards, articles and these settings.'}
         />
         {mode !== 'maintenance' && <>
         {automaticBackup ? (
           <div className="text-2xs text-text-muted">
-            <p>Automatic backup updates the same file after every saved change.</p>
+            <p>Automatic backup rewrites one JSON file after every saved change, including articles.</p>
             <details className="settings-path"><summary>Show backup location</summary><p className="break-all select-text">{automaticBackup.path}</p></details>
             {automaticBackup.error ? (
               <p role="alert" className="text-warn">Automatic backup failed: {automaticBackup.error}</p>
@@ -88,7 +88,7 @@ export function UserDataPanel({
             disabled={busy !== null}
             onClick={() => start('exportUserData')}
           >
-            {busy === 'exportUserData' ? 'Exporting...' : 'Export User Data and Cards'}
+            {busy === 'exportUserData' ? 'Exporting...' : 'Export saved data'}
           </Button>
           <Button
             variant="accent"
@@ -96,19 +96,19 @@ export function UserDataPanel({
             disabled={busy !== null}
             onClick={() => start('importUserData')}
           >
-            {busy === 'importUserData' ? 'Importing...' : 'Import User Data and Cards'}
+            {busy === 'importUserData' ? 'Importing...' : 'Import saved data'}
           </Button>
           </>}
           {mode !== 'backups' && <>
           <Button variant="danger" disabled={busy !== null} onClick={() => start('clearUserData')}>
-            {busy === 'clearUserData' ? 'Clearing...' : 'Clear All User Data and Cards'}
+            {busy === 'clearUserData' ? 'Clearing...' : 'Clear all saved data'}
           </Button>
           <Button variant="danger" disabled={busy !== null} onClick={() => start('resetCache')}>
             {busy === 'resetCache' ? 'Resetting...' : 'Reset Cache'}
           </Button>
           </>}
         </div>
-        {mode !== 'backups' && <p className="text-2xs text-text-muted">Reset Cache keeps saved work. Clear User Data keeps settings and creates a rollback copy first.</p>}
+        {mode !== 'backups' && <p className="text-2xs text-text-muted">Reset Cache keeps saved work. Clear all saved data keeps settings and creates a rollback copy first.</p>}
         {mode !== 'maintenance' && <details className="settings-path"><summary>Show saved data location</summary>
           <p className="break-all select-text">{sourcePath || 'Not resolved'}</p>
         </details>}

@@ -477,7 +477,7 @@ try {
             assert.equal(demoData.articles.articles.length, 2)
             assert.equal(demoData.settings.mainPage, 'portfolio')
             assert.equal(result.sync.data.demo, true)
-            assert.match(demoData.syncCommand.meta.failureReason, /Cloud sync is disabled/)
+            assert.match(demoData.syncCommand.meta.failureReason, /Cloud sync is off in demo/)
             assert.equal(app.getPath('sessionData'), join(process.env.BUDGET_TERMINAL_DATA_DIR, 'electron-profile'))
             assert.equal(JSON.parse(result.mcp.setup.configuration).mcpServers['budget-terminal'].env.BUDGET_TERMINAL_DATA_DIR, process.env.BUDGET_TERMINAL_DATA_DIR)
             const edit = await window.webContents.executeJavaScript('window.api.mutatePortfolio({ type: "setCash", portfolioId: "portfolio_1", cashBalance: 765 })')

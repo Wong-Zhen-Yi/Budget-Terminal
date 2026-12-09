@@ -149,7 +149,7 @@ export function WorkspaceHeader({ tabs, activeTab, onSelectTab, favorite, onTogg
       <span aria-hidden="true">← </span>Focus Dashboard
     </button>
   ) : null
-  const pageLinks = (mobile ? pages.length > 1 : pages.length > 0) && !hasFocusDashboard ? (
+  const pageLinks = pages.length > 1 && !hasFocusDashboard ? (
     <nav aria-label="Workspace pages" className="workspace-pages mt-2 flex flex-wrap gap-1">
       {pages.map((tab) => <button key={tab.id} type="button" disabled={!tab.implemented}
         ref={mobile && tab.id === activeTab ? activePageButton : undefined}
@@ -164,7 +164,9 @@ export function WorkspaceHeader({ tabs, activeTab, onSelectTab, favorite, onTogg
     <header className={`workspace-header shrink-0 border-b border-border bg-surface px-4 pt-3 pb-2 ${isMac ? 'px-5 pt-4 pb-3' : ''}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="workspace-heading flex min-w-0 items-baseline gap-3">
-          {focusBack ?? (!focusLanding ? <span className="text-2xs text-text-muted">{workspace?.label ?? 'Preferences'} /</span> : null)}
+          {focusBack ?? (!focusLanding && workspace?.label && workspace.label !== page?.label
+            ? <span className="text-2xs text-text-muted">{workspace.label} /</span>
+            : null)}
           <h1 className={`font-semibold text-text ${focusLanding ? 'text-2xl tracking-tight' : 'text-sm'}`}>{page?.label}</h1>
         </div>
         {workspace ? <button type="button" onClick={onToggleFavorite} disabled={saving}

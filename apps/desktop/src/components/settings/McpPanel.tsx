@@ -167,6 +167,6 @@ export function McpPanel() {
       })}
     </div>
     </details>
-    <p className="mt-2 text-2xs text-text-muted">Edits update local records and automatic backups. Broker orders, bulk backup import/export, clearing all user data and cache reset stay outside MCP.</p>
+    <p className="mt-2 text-2xs text-text-muted">Edits update local records and automatic backups. Broker orders, bulk backup import/export, clearing all saved data and cache reset stay outside MCP.</p>
   </Panel>
 }

@@ -1,4 +1,14 @@
 @echo off
+rem The shared build says Showing N cards without the awkward card(s) label.
+rem The shared build titles file dialogs Export saved data, Import saved data and Export all articles.
+rem The shared build hides a one-item workspace tab strip under Articles, Agents and Notifications.
+rem The shared build says Reset Cache leaves saved data unchanged, matching the Clear all saved data wording.
+rem The shared build uses sentence case for Export all articles next to New article.
+rem The shared build drops a duplicate workspace name above single-page titles such as Articles.
+rem The shared build explains that demo profiles keep local saves when cloud sync is off.
+rem The shared build matches MCP scope copy to Clear all saved data.
+rem The shared build labels cloud sync idle as Waiting to sync instead of a duplicate Changes pending.
+rem The shared build names backup export, import and clear as saved data so articles are included in the copy.
 rem The shared build explains cached update checks and clearer ahead or unsupported status.
 rem The shared build keeps Check for updates on every Settings tab.
 rem The shared build finds update settings via packaged install and build search.

@@ -148,7 +148,7 @@ export function CardsPage({
     ? `Moving ${draggingModel.name} — drop at the blue marker.`
     : notice || (pageLoading
       ? 'Loading cards...'
-      : `Showing ${models.length} card(s).`)
+      : `Showing ${models.length} ${models.length === 1 ? 'card' : 'cards'}.`)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">

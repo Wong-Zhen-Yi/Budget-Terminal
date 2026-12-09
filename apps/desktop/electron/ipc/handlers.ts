@@ -164,7 +164,7 @@ export function registerIpcHandlers(
 
       if (action === 'exportUserData') {
         const options = {
-          title: 'Export User Data',
+          title: 'Export saved data',
           defaultPath: join(app.getPath('downloads'), AUTOMATIC_BACKUP_FILENAME),
           filters: [{ name: 'JSON files', extensions: ['json'] }],
         }
@@ -177,7 +177,7 @@ export function registerIpcHandlers(
 
       if (action === 'importUserData') {
         const options = {
-          title: 'Import User Data',
+          title: 'Import saved data',
           properties: ['openFile' as const],
           filters: [{ name: 'JSON files', extensions: ['json'] }],
         }
@@ -222,7 +222,7 @@ export function registerIpcHandlers(
     const window = BrowserWindow.fromWebContents(event.sender)
     let destination: string | undefined
     if (request.all) {
-      const options = { title: 'Export all Articles as individual PDFs', properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
+      const options = { title: 'Export all articles as individual PDFs', properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
       const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
       if (!result.canceled) destination = result.filePaths[0]
     } else {

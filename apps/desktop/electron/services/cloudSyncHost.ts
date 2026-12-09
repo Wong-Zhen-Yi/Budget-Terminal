@@ -333,7 +333,7 @@ async function attach(value: Session) {
   schedule()
 }
 
-const DEMO_SYNC_MESSAGE = 'Cloud sync is disabled while using demo data.'
+const DEMO_SYNC_MESSAGE = 'Cloud sync is off in demo profiles. Local saves and backups still work on this device.'
 
 export function cloudSyncStatus(): CloudSyncStatus {
   if (process.env.BUDGET_TERMINAL_DEMO_DIR) {

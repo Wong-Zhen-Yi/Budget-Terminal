@@ -126,7 +126,7 @@ export function ArticlesPage({ onStatusChange }: { onStatusChange: (panels: Pane
       <header className="articles-header">
         <div><span className="articles-eyebrow">RESEARCH & IDEAS</span><h1>Articles</h1></div>
         <p>Your library. Your thinking.</p>
-        <button className="articles-button" disabled={busy || !!exporting || unavailable || !articles.length} title={mobile ? 'Download the saved articles as a ZIP of PDFs' : 'Choose a folder for one PDF per saved article, including drafts and articles hidden by filters'} onClick={() => void exportArticles(true)}>{exporting === 'all' ? 'Exporting all…' : 'Export all Articles'}</button>
+        <button className="articles-button" disabled={busy || !!exporting || unavailable || !articles.length} title={mobile ? 'Download the saved articles as a ZIP of PDFs' : 'Choose a folder for one PDF per saved article, including drafts and articles hidden by filters'} onClick={() => void exportArticles(true)}>{exporting === 'all' ? 'Exporting all…' : 'Export all articles'}</button>
         <button className="articles-button articles-primary" disabled={busy || unavailable} onClick={() => choose(null)}>New article</button>
       </header>
       {unavailable && <div role="alert" className="articles-notice">{query.isPending ? 'Loading articles…' : query.data?.meta.failureReason ?? query.error?.message ?? 'Could not load articles.'}{!query.isPending && <button className="articles-button" onClick={() => void query.refetch()}>Retry</button>}</div>}
