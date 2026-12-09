@@ -4,6 +4,7 @@
   "private": true,
   "description": "Budget Terminal desktop application",
   "author": "Budget Terminal contributors",
+  "desktopName": "BudgetTerminal",
   "type": "module",
   "main": "./out/main/main.js",
   "engines": {

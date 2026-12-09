@@ -1,4 +1,5 @@
 @echo off
+rem The shared build fixes electron-builder Linux config so v0.1.0 packages can build in CI.
 rem The shared build packages Windows NSIS and Linux AppImage installers for GitHub Releases.
 rem The shared build adds an MIT license, a shorter README with install details in docs/, and absolute social preview URLs for the Pages site.
 rem The shared build fixes elongated phone headings on the GitHub Pages landing page.

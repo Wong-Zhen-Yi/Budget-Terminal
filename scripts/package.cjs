@@ -86,8 +86,10 @@ function main() {
     fail('electron-builder is not installed. Run npm install from the repository root.')
   }
 
-  console.log(`[package] electron-builder ${target.args.join(' ')}`)
-  run(process.execPath, [electronBuilder, ...target.args, '--config', 'electron-builder.yml'], {
+  // Always pass --publish never so a git tag in CI does not trigger electron-builder's
+  // implicit GitHub publish (the workflow uploads artifacts itself).
+  console.log(`[package] electron-builder ${target.args.join(' ')} --publish never`)
+  run(process.execPath, [electronBuilder, ...target.args, '--config', 'electron-builder.yml', '--publish', 'never'], {
     cwd: desktop,
     env,
   })

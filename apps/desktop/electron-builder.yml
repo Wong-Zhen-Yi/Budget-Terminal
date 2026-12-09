@@ -42,7 +42,6 @@ linux:
   icon: resources/budget-terminal-icon.png
   category: Office
   executableName: BudgetTerminal
-  desktopName: BudgetTerminal
   syncDesktopName: true
   synopsis: Budget Terminal
   description: Personal market terminal with portfolio, charts, and research tools.
