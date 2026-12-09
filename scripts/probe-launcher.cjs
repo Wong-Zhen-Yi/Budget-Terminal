@@ -228,6 +228,22 @@ assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: tr
   assert.match(readFileSync(resolve(__dirname, '../.gitignore'), 'utf8'), /^\/Budget Terminal\.exe$/m, 'The compiled exe must stay out of Git')
 }
 
+{
+  // Packaged one-enter installs stay 1:1: release-hosted scripts download the Setup.exe / AppImage and open them.
+  const linuxInstall = readFileSync(join(__dirname, 'install-linux-appimage.sh'), 'utf8')
+  const windowsInstall = readFileSync(join(__dirname, 'install-windows-setup.ps1'), 'utf8')
+  assert.match(linuxInstall, /releases\/latest\/download\/Budget-Terminal\.AppImage/, 'Linux one-enter installs the packaged AppImage')
+  assert.match(linuxInstall, /appimage-root/, 'Linux one-enter extracts when FUSE 2 is missing')
+  assert.match(linuxInstall, /releases\/latest\/download\/install-linux-appimage\.sh/, 'Linux one-enter documents the release-hosted curl | bash URL')
+  assert.match(windowsInstall, /releases\/latest\/download\/Budget-Terminal-Setup\.exe/, 'Windows one-enter installs the packaged setup exe')
+  assert.match(windowsInstall, /Start-Process -FilePath \$dest/, 'Windows one-enter opens the downloaded setup')
+  assert.match(windowsInstall, /releases\/latest\/download\/install-windows-setup\.ps1/, 'Windows one-enter documents the release-hosted irm | iex URL')
+  const workflow = readFileSync(resolve(__dirname, '../.github/workflows/package-release.yml'), 'utf8')
+  assert.match(workflow, /install-linux-appimage\.sh/, 'Package release publishes the Linux one-enter script')
+  assert.match(workflow, /install-windows-setup\.ps1/, 'Package release publishes the Windows one-enter script')
+  console.log('PASS: packaged one-enter Windows and Linux install scripts stay paired on Releases.')
+}
+
 for (const [file, command] of [
   ['Launch Budget Terminal.cmd', /powershell\.exe[^\r\n]*launch-windows\.ps1" -Attached\n/],
 ]) {

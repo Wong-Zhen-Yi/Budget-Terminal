@@ -19,7 +19,8 @@
 
 <p align="center">
   <a href="https://wong-zhen-yi.github.io/Budget-Terminal/">Website</a> ·
-  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest">Download</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Windows</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage">Linux</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">⭐ Star</a> ·
@@ -90,26 +91,30 @@ See [capture details](docs/assets/screenshots/README.md).
 
 ## Quick start
 
-### 1. Get Budget Terminal
+### Packaged install (no Node.js or Git)
 
-- **Installer (v0.1.0):** download the Windows setup exe or Linux AppImage from
-  [Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest).
-- **From source:**
+- **Windows (one click):** download
+  [Budget-Terminal-Setup.exe](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe)
+  and open it. If SmartScreen appears, choose **More info**, then **Run anyway**.
+  Or in PowerShell: `irm https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-windows-setup.ps1 | iex`
+- **Linux (one enter):** paste this in a terminal:
+
+```bash
+curl -fsSL https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh | bash
+```
+
+### From source
 
 ```bash
 git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
 cd Budget-Terminal
 ```
 
-### 2. Open the app
-
 - **Windows:** double-click [Launch Budget Terminal.cmd](launchers/windows/Launch%20Budget%20Terminal.cmd)
   (or run `btd` after the first setup).
 - **Linux:** double-click [Launch Budget Terminal.sh](launchers/linux/Launch%20Budget%20Terminal.sh),
   or run `npm run setup:linux` once for desktop shortcuts and `btd`.
 - **macOS:** `sh scripts/launch-posix.sh` from the checkout.
-
-### 3. Explore
 
 The app loads every implemented page at launch. Startup progress stays in Settings.
 Try the [demo profile](docs/install.md#demo-data) (`btd -Demo`) for sample portfolios
@@ -183,6 +188,7 @@ MIT — see [LICENSE](LICENSE).
   <strong>Budget Terminal</strong><br>
   Markets, research, and personal finance in one desktop workspace.<br>
   <a href="https://wong-zhen-yi.github.io/Budget-Terminal/">Website</a> ·
-  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest">Download</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Windows</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage">Linux</a> ·
   <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Star on GitHub</a>
 </p>

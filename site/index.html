@@ -52,7 +52,8 @@
         finance records on your computer — with optional phone access and local agent tools.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest">Download</a>
+        <a class="btn btn-primary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Download for Windows</a>
+        <a class="btn btn-primary" href="#start-linux">Install on Linux</a>
         <a class="btn btn-secondary" href="#start">Install steps</a>
         <a class="btn btn-secondary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Star on GitHub</a>
       </div>
@@ -86,7 +87,7 @@
         >
         <figcaption>
           App in action (demo data) — Portfolio, Dashboard, Charts, Focus, and Personal Finance.
-          Download a release build, or clone the repo and use the double-click launcher.
+          Download the Windows setup or Linux AppImage above, or clone the repo and use the double-click launcher.
         </figcaption>
       </figure>
     </section>
@@ -182,27 +183,37 @@
       <div class="section-head">
         <h2 id="start-title">Get started</h2>
         <p>
-          Prefer a packaged build from
-          <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest">Releases</a>
-          when available. Or clone the repo and use the double-click launcher —
-          each source launch builds the current checkout.
+          One click on Windows, or one paste in a Linux terminal. No Node.js or Git required for the packaged build.
         </p>
-      </div>
-      <div class="cta-row" style="margin-bottom: 1.5rem">
-        <a class="btn btn-primary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest">Download release</a>
-        <a class="btn btn-secondary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Open repository</a>
       </div>
       <div class="start">
         <div class="start-block">
-          <h3>From source</h3>
-          <p>Requires a supported Node.js runtime. The launchers install or repair one when needed.</p>
-          <pre><code>git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
-cd Budget-Terminal</code></pre>
+          <h3>Windows</h3>
+          <p>Click the button, open the downloaded setup, and finish the installer. If SmartScreen appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+          <p><a class="btn btn-primary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Download for Windows</a></p>
+          <p>Or paste this in PowerShell and press Enter:</p>
+          <div class="copy-command">
+            <pre><code>irm https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-windows-setup.ps1 | iex</code></pre>
+            <button type="button" class="btn btn-secondary copy-btn" data-copy>Copy</button>
+          </div>
         </div>
+        <div class="start-block" id="start-linux">
+          <h3>Linux</h3>
+          <p>Paste this in a terminal and press Enter. It downloads the AppImage, installs it under your home folder, and opens the app.</p>
+          <div class="copy-command">
+            <pre><code>curl -fsSL https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh | bash</code></pre>
+            <button type="button" class="btn btn-secondary copy-btn" data-copy>Copy</button>
+          </div>
+          <p>Advanced: <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage">download the AppImage</a> only if you already have FUSE 2, or use the one-enter command above (it extracts when FUSE is missing).</p>
+        </div>
+      </div>
+      <div class="start" style="margin-top: 1.25rem">
         <div class="start-block">
-          <h3>Open the app</h3>
-          <p>Windows: double-click <code>launchers/windows/Launch Budget Terminal.cmd</code>. Linux: use the Linux launcher. Or run <code>btd</code> after setup.</p>
-          <pre><code>npm run setup
+          <h3>From source</h3>
+          <p>For development. The launchers install or repair a supported Node.js runtime when needed.</p>
+          <pre><code>git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
+cd Budget-Terminal
+npm run setup
 btd</code></pre>
         </div>
       </div>
@@ -216,7 +227,8 @@ btd</code></pre>
     </p>
     <p>Local records stay on your computer unless you opt into cloud sync.</p>
     <div class="footer-links">
-      <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest">Download</a>
+      <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Windows</a>
+      <a href="#start-linux">Linux</a>
       <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Source</a>
       <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Star the repo</a>
       <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/README.md">README</a>
@@ -224,5 +236,22 @@ btd</code></pre>
       <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/user-guide.md">User guide</a>
     </div>
   </footer>
+  <script>
+    document.querySelectorAll('[data-copy]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const code = button.parentElement.querySelector('code')
+        if (!code) return
+        const text = code.textContent.trim()
+        try {
+          await navigator.clipboard.writeText(text)
+          button.textContent = 'Copied'
+          setTimeout(() => { button.textContent = 'Copy' }, 1600)
+        } catch {
+          button.textContent = 'Select the command'
+          setTimeout(() => { button.textContent = 'Copy' }, 2000)
+        }
+      })
+    })
+  </script>
 </body>
 </html>

@@ -129,21 +129,32 @@ jobs:
           set -euo pipefail
           notes="Budget Terminal ${TAG} packaged build (${COMMIT}).
 
-          - Windows: \`Budget-Terminal-Setup.exe\` (NSIS; silent update uses \`/S --updated --force-run\`)
-          - Linux: \`Budget-Terminal.AppImage\`
+          ## One-step install
+          - **Windows (one click):** download [Budget-Terminal-Setup.exe](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe) and open it. If SmartScreen appears, choose **More info**, then **Run anyway**. Or in PowerShell: \`irm https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-windows-setup.ps1 | iex\`
+          - **Linux (one enter):** \`curl -fsSL https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh | bash\`
 
-          Packaged auto-update continues to track the rolling \`latest-build\` release. See docs/updates.md and docs/packaging.md."
+          ## Downloads
+          - Windows: [Budget-Terminal-Setup.exe](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe) · [install-windows-setup.ps1](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-windows-setup.ps1)
+          - Linux: [Budget-Terminal.AppImage](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage) · [install-linux-appimage.sh](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh)
+
+          Packaged auto-update tracks the rolling \`latest-build\` release. See [docs/install.md](https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/install.md)."
+          cp scripts/install-linux-appimage.sh scripts/install-windows-setup.ps1 dist-packages/
           if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes "$notes"
             gh release upload "$TAG" \
               dist-packages/Budget-Terminal-Setup.exe \
               dist-packages/Budget-Terminal.AppImage \
               dist-packages/budget-terminal-update.json \
+              dist-packages/install-linux-appimage.sh \
+              dist-packages/install-windows-setup.ps1 \
               --clobber
           else
             gh release create "$TAG" \
               dist-packages/Budget-Terminal-Setup.exe \
               dist-packages/Budget-Terminal.AppImage \
               dist-packages/budget-terminal-update.json \
+              dist-packages/install-linux-appimage.sh \
+              dist-packages/install-windows-setup.ps1 \
               --title "Budget Terminal ${TAG}" \
               --notes "$notes"
           fi

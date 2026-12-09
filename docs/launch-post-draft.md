@@ -11,14 +11,15 @@ Budget Terminal is open source — a desktop workspace for market research,
 portfolios, and personal finance.
 
 Local records, public market data, charts, agents, and phone access.
-Windows installer + Linux AppImage: https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest
+Windows (one click): https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe
+Linux (one enter): curl -fsSL https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh | bash
 Site: https://wong-zhen-yi.github.io/Budget-Terminal/
 
 MIT · star if it helps your research
 
 ## Pin checklist
 
-1. Confirm `v0.1.0` (or the first public tag) has `Budget-Terminal-Setup.exe` and `Budget-Terminal.AppImage`.
+1. Done — `v0.1.0` has `Budget-Terminal-Setup.exe`, `Budget-Terminal.AppImage`, and the one-enter install scripts.
 2. Post with the demo video attached.
 3. Pin the post; leave the previous pin unpinned only after this one is live.
-4. Update the site Download buttons already point at `/releases/latest`.
+4. Done — site leads with one-click Windows and one-enter Linux (FUSE handled by the install script).

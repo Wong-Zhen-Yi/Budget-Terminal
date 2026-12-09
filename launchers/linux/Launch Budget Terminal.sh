@@ -1,4 +1,24 @@
 #!/bin/sh
+# The shared build steers Linux site visitors to the one-enter install instead of the raw AppImage.
+# The shared build adds Copy buttons beside the one-enter Windows and Linux install commands.
+# The shared build checks that one-enter Windows and Linux install scripts stay published together.
+# The shared build sends the site Linux button to the one-enter install command.
+# The shared build puts one-click and one-enter install steps on the GitHub Release page.
+# The shared build leads the README Quick start with one-click Windows and one-enter Linux install.
+# The shared build publishes one-enter install scripts on GitHub Releases so curl and irm work.
+# The shared build puts one-click Windows and one-enter Linux install first in the install guide.
+# The shared build leads Get started with one-click Windows and one-enter Linux install.
+# The shared build adds a one-enter Windows setup script that downloads and opens the installer.
+# The shared build clarifies Settings update states: held and demo labels, status text, accent styling, and a confirm dialog before restart.
+# The shared build adds a one-enter Linux AppImage install script for non-technical users.
+# The shared build refreshes the site hero caption and marks the launch-post checklist current for v0.1.0.
+# The shared build prompts when a background update check finds an installable update, once per published commit.
+# The shared build puts Windows and Linux install steps on the GitHub Release notes.
+# The shared build makes Settings update actions match: Retry after a failed check, Install update when restart is unavailable, and Restart to update in the dialog.
+# The shared build documents the AppImage FUSE 2 requirement and the extract-and-run fallback.
+# The shared build links README Download entries straight to the Windows setup and Linux AppImage.
+# The shared build documents direct Windows and Linux installer links and how to run the AppImage.
+# The shared build points the GitHub Pages Download buttons straight at the Windows setup exe and Linux AppImage.
 # The shared build publishes v0.1.0 install wording, a branded social preview, and gallery screenshots without Ask Agent or Obscure chrome.
 # The shared build fixes electron-builder Linux config so v0.1.0 packages can build in CI.
 # The shared build packages Windows NSIS and Linux AppImage installers for GitHub Releases.

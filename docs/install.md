@@ -4,7 +4,38 @@ Budget Terminal runs on Windows and Linux with the same commands and options.
 macOS uses the shared POSIX launcher from a Git checkout.
 
 For a short overview, see the [README Quick start](../README.md#quick-start).
-This page covers launchers, updates, demo mode, and platform notes.
+This page covers packaged installs, launchers, updates, demo mode, and platform notes.
+
+## Packaged install (no Node.js or Git)
+
+Packaged builds for **v0.1.0** are on
+[GitHub Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest).
+
+### Windows — one click
+
+1. Download [Budget-Terminal-Setup.exe](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe).
+2. Open the file and finish the installer.
+3. If SmartScreen warns that the app is unrecognized, choose **More info**, then **Run anyway** (the installer is not code-signed yet).
+
+Or paste this in PowerShell and press Enter:
+
+```powershell
+irm https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-windows-setup.ps1 | iex
+```
+
+### Linux — one enter
+
+Paste this in a terminal and press Enter. It downloads the AppImage into
+`~/.local/share/budget-terminal/`, extracts it when FUSE 2 is missing, and opens
+the app:
+
+```bash
+curl -fsSL https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh | bash
+```
+
+You can also download [Budget-Terminal.AppImage](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage)
+and run `bash scripts/install-linux-appimage.sh` from a checkout, or mark the
+file executable yourself (`chmod +x Budget-Terminal.AppImage`).
 
 ## Get the source
 
@@ -13,12 +44,7 @@ git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
 cd Budget-Terminal
 ```
 
-Packaged installers for **v0.1.0** (Windows setup `.exe` and Linux AppImage) are on
-[GitHub Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest).
-You can also launch from this checkout with the double-click launchers below.
-
-Windows SmartScreen may warn that the setup exe is unrecognized because the
-installer is not code-signed yet. Choose **More info**, then **Run anyway**.
+You can launch from this checkout with the double-click launchers below.
 
 ## Double-click launchers
 
