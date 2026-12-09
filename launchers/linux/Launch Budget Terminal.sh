@@ -1,4 +1,5 @@
 #!/bin/sh
+# The shared build fixes elongated phone headings on the GitHub Pages landing page.
 # The shared build refreshes the GitHub Pages hero with a short demo tour video and clearer Download CTAs.
 # The shared build tightens the GitHub Pages landing page for phone widths and normal section titles.
 # The shared build adds a GitHub Pages landing site assembled from site/ and the demo screenshot gallery.
