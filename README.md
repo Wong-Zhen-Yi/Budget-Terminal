@@ -54,7 +54,7 @@ research pages.
 
 ## Screenshots
 
-Captured from the **rendered desktop app** on 24 November 2026 using the checked-in
+Captured from the **rendered desktop app** on 9 December 2026 using the checked-in
 [demo portfolio](fixtures/demo-user-data.json), with the full application shell and
 current dark theme. Holdings and financial records are fictional. Market panels
 use the usual public providers and may contain delayed, cached, or unavailable data.

@@ -1,13 +1,13 @@
 # GitHub screenshot gallery
 
-Captured on 24 November 2026 from the current production Electron build at
+Captured on 9 December 2026 from the current production Electron build at
 1600 × 1000 CSS pixels, using the repository's disposable demo session.
 All six desktop images include the actual desktop navigation and the **Demo data** label.
 
 | Image | Rendered page |
 | :--- | :--- |
 | [Portfolio](portfolio.png) | Demo Core Portfolio positions, cost basis, values, and gains |
-| [Dashboard 2.0](dashboard-2.png) | Demo portfolio, allocation, heatmap, and disconnected Agent workspace |
+| [Dashboard 2.0](dashboard-2.png) | Demo portfolio, allocation, heatmap, and Agent workspace |
 | [Personal Finance](personal-finance.png) | Fictional cash, debts, recurring bills, and reserve goal |
 | [Charts](charts.png) | Provider price history, technical tools, and demo watchlists |
 | [Focus Dashboard](focus-dashboard.png) | Current company, sector, digital-asset, and macro topics |
