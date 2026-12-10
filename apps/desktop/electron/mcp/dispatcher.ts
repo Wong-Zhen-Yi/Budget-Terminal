@@ -189,8 +189,8 @@ export class McpDispatcher {
           : call.operation === 'operationStatus' ? this.operationStatus(call.request as OperationStatusRequest)
             : await this.options.routes.get(call.operation)!(call.request)
         if (snapshot === 'new') {
-          const id = this.snapshots.create(snapshotKey, value)
-          return { ...(value as object), snapshotId: id, snapshotExpiresAt: Date.now() + 300_000 }
+          // Answer with the stored copy, so later pages of this snapshot match it exactly.
+          return this.snapshots.read(this.snapshots.create(snapshotKey, value), snapshotKey)
         }
         return value
       })

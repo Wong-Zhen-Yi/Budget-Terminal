@@ -1,4 +1,4 @@
-import { PrivateNumber } from '@/components/ui/NumberPrivacy'
+import { PrivateNumber, useNumberPrivacy } from '@/components/ui/NumberPrivacy'
 
 const SIZE = 200
 const RADIUS = 84
@@ -27,6 +27,8 @@ export function GoalRing({
   animationProgress = 1,
   available = true,
 }: GoalRingProps) {
+  // The tooltip is text too: hiding numbers must hide the amount there as well.
+  const maskNumbers = useNumberPrivacy()
   const circumference = 2 * Math.PI * RADIUS
   const filled = Math.max(0, Math.min(1, progress)) * Math.max(0, Math.min(1, animationProgress))
   const color = available ? 'var(--color-accent)' : 'var(--color-text-dim)'
@@ -68,7 +70,7 @@ export function GoalRing({
         </g>
       </svg>
       <div className="finance-goal-value">
-        <div className="num max-w-full truncate text-2xs font-semibold text-text" title={centerText}><PrivateNumber>{centerText}</PrivateNumber></div>
+        <div className="num max-w-full truncate text-2xs font-semibold text-text" title={maskNumbers ? undefined : centerText}><PrivateNumber>{centerText}</PrivateNumber></div>
         <div className="max-w-full truncate text-2xs text-text-muted" title={subtext}>{subtext}</div>
       </div>
     </div>
