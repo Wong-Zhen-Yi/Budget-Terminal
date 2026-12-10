@@ -74,8 +74,8 @@ export function agentFailureReason(error: unknown): string {
     const code = text.match(/process exited \(code (-?\d+)/i)?.[1]
     return code ? `The agent runtime disconnected (exit code ${code}).` : 'The connection was interrupted.'
   }
-  if (/\b50[0234]\b|temporar|unavailable|overloaded/i.test(text)) return 'Claude Code, Codex or Ollama is temporarily unavailable.'
-  return 'The request failed. Continue research or check the Claude Code, Codex or Ollama connection.'
+  if (/\b50[0234]\b|temporar|unavailable|overloaded/i.test(text)) return 'Claude Code, Codex, Grok or Ollama is temporarily unavailable.'
+  return 'The request failed. Continue research or check the Claude Code, Codex, Grok or Ollama connection.'
 }
 
 export function transientResearchFailure(error: unknown): boolean {

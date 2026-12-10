@@ -17,6 +17,7 @@ import { CliAgentClient } from './cliAgentClient.js'
 import { CodexAccount, CodexAgent } from './codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient } from './claudeCodeClient.js'
 import { OllamaAccount, OllamaClient } from './ollamaClient.js'
+import { GrokAccount, GrokClient } from './grokClient.js'
 import { AgentWorkspace } from './agentWorkspace.js'
 import { AgentImageStore } from './agentImageStore.js'
 import type { AgentTracker } from '../shared/agentWorkspace.js'
@@ -48,10 +49,11 @@ const label = () => agentRuntimeLabel(service?.snapshot().model)
 const codexAccount = new CodexAccount()
 const claudeAccount = new ClaudeCodeAccount()
 const ollamaAccount = new OllamaAccount()
+const grokAccount = new GrokAccount()
 let cliState: CliAgentsState = {}
 async function refreshCli(refresh = false) {
-  const [codex, claudeCode, ollama] = await Promise.all([codexAccount.status(refresh), claudeAccount.status(refresh), ollamaAccount.status(refresh)])
-  cliState = { codex, claudeCode, ollama }
+  const [codex, claudeCode, grok, ollama] = await Promise.all([codexAccount.status(refresh), claudeAccount.status(refresh), grokAccount.status(refresh), ollamaAccount.status(refresh)])
+  cliState = { codex, claudeCode, grok, ollama }
   return cliState
 }
 /** Every Agents worker (chat, trackers, Telegram) uses whichever runtime is ready. */
@@ -61,6 +63,7 @@ function transport(receive: (packet: AgentPacket) => void, disconnected: (error:
   return new CliAgentClient({
     codex: (forward, lost) => new CodexAgent(codexAccount, cwd, forward, lost),
     'claude-code': (forward, lost) => new ClaudeCodeClient(claudeAccount, join(cwd, 'claude-code'), forward, lost),
+    grok: (forward, lost) => new GrokClient(grokAccount, join(cwd, 'grok'), forward, lost),
     ollama: (forward, lost) => new OllamaClient(ollamaAccount, forward, lost),
   }, receive, disconnected)
 }
@@ -231,7 +234,7 @@ async function executeAgentsCommand(command: AgentsCommand) {
       if (!state.connected && !state.busy) await agent().command({ type: 'connect' }).catch(() => {})
       const current = snapshot()
       return current.error ? failed(current, current.error, `${label()} agent`) : ok(current, `${label()} agent`)
-    } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'Could not re-check Claude Code, Codex or Ollama. Sign in or start Ollama, then try Check again.', `${label()} agent`) }
+    } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'Could not re-check Claude Code, Codex, Grok or Ollama. Sign in or start Ollama, then try Check again.', `${label()} agent`) }
   }
   // Connect re-reads each CLI's sign-in, so a sign-in made while the app runs is picked up.
   if (command?.type === 'connect' && !agent().snapshot().connected && !agent().snapshot().busy) await refreshCli(true).catch(() => {})

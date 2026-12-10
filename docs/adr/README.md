@@ -7,7 +7,7 @@ that enforces the old decision.
 
 | # | Decision | Status |
 | --- | --- | --- |
-| [0001](0001-agents-run-on-signed-in-clis.md) | Agents run on the user's signed-in Claude Code and Codex CLIs | Accepted |
+| [0001](0001-agents-run-on-signed-in-clis.md) | Agents run on the user's signed-in Claude Code, Codex and Grok CLIs | Accepted |
 | [0002](0002-no-in-page-diagnostics-or-refresh-buttons.md) | No diagnostics, status words or Refresh buttons inside pages | Accepted |
 | [0003](0003-stock-quote-routing.md) | Stock quotes: Finnhub only for the current session, then Hyperliquid perps, then Yahoo | Accepted |
 | [0004](0004-cloud-sync-is-automatic.md) | Cloud sync starts automatically after Google sign-in | Accepted |

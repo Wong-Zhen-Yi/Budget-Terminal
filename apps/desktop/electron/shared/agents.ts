@@ -8,23 +8,23 @@ export interface AgentImage { name: string; dataUrl: string }
 
 /**
  * Agents chat, trackers, monitoring and Telegram research run on the user's own runtimes:
- * Claude Code, Codex, and a local Ollama model. Model ids carry the runtime as a prefix,
- * such as `codex/gpt-6-luna` or `ollama/qwen3:8b`.
+ * Claude Code, Codex, Grok Build, and a local Ollama model. Model ids carry the runtime as a prefix,
+ * such as `codex/gpt-6-luna`, `grok/grok-4-1-fast` or `ollama/qwen3:8b`.
  */
-export type AgentRuntime = 'codex' | 'claude-code' | 'ollama'
-export const agentRuntimeLabels: Record<AgentRuntime, string> = { codex: 'Codex', 'claude-code': 'Claude Code', ollama: 'Ollama' }
+export type AgentRuntime = 'codex' | 'claude-code' | 'grok' | 'ollama'
+export const agentRuntimeLabels: Record<AgentRuntime, string> = { codex: 'Codex', 'claude-code': 'Claude Code', grok: 'Grok Build', ollama: 'Ollama' }
 export const agentRuntimeOf = (model?: string | null): AgentRuntime | null => {
   const prefix = model?.split('/')[0]
-  return prefix === 'codex' || prefix === 'claude-code' || prefix === 'ollama' ? prefix : null
+  return prefix === 'codex' || prefix === 'claude-code' || prefix === 'grok' || prefix === 'ollama' ? prefix : null
 }
 /** The runtime behind a model, or every name before a model is known. */
 export const agentRuntimeLabel = (model?: string | null) => {
   const runtime = agentRuntimeOf(model)
-  return runtime ? agentRuntimeLabels[runtime] : 'Claude Code, Codex or Ollama'
+  return runtime ? agentRuntimeLabels[runtime] : 'Claude Code, Codex, Grok or Ollama'
 }
 /** Install and sign-in state of one runtime. Only a plan or sign-in method is kept; never the account email. `local` is a model running on this computer, with no account. */
 export interface CliStatus { installed: boolean; signedIn: boolean; local?: boolean; plan?: string; error?: string }
-export interface CliAgentsState { codex?: CliStatus; claudeCode?: CliStatus; ollama?: CliStatus }
+export interface CliAgentsState { codex?: CliStatus; claudeCode?: CliStatus; grok?: CliStatus; ollama?: CliStatus }
 
 export interface AgentMessage {
   run?: AgentRun
