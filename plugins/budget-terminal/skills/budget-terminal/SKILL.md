@@ -69,7 +69,7 @@ exchange-traded share price. Do not infer a supported market from a similar symb
 candles and identify whole-series Yahoo stock-history fallbacks for longer ranges
 or unsupported symbols. Keep candle and mark sources distinct; never splice stock
 and perp candles. Fundamental statements, adjusted returns/backtests and
-`chartsRelationship` retain stock data. Use the compact quote tool for current
+`chartsRelationship` retain stock data. `algos` runs SMA 20/50, EMA 8/21, MACD 12/26/9 and Bollinger 20/2 on one symbol's daily closes from that history. A sell is a short of the next session, not cash. The screenshot page ID is `algos`. Use the compact quote tool for current
 prices separately from cached company research. Field selection, summaries and
 size-limited responses retain instrument labels in `response.provenance`; preserve
 its omission warnings and disclose stale data, outages and fallbacks.

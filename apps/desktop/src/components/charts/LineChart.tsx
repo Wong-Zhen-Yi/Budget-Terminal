@@ -33,6 +33,8 @@ interface LineChartProps {
   axisLabels?: boolean
   /** Maximum number of x labels; fewer are drawn when space is limited. */
   ticks?: number
+  /** Buy and sell marks, in the same index space as `series`. */
+  markers?: Array<{ index: number; value: number; side: 'buy' | 'sell' }>
 }
 
 const WIDTH = 1000
@@ -58,6 +60,7 @@ export function LineChart({
   viewBox,
   axisLabels = true,
   ticks = 8,
+  markers = [],
 }: LineChartProps) {
   const maskNumbers = useNumberPrivacy()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -212,6 +215,25 @@ export function LineChart({
             vectorEffect="non-scaling-stroke"
           />
         ))}
+
+        {markers.map((marker) => {
+          if (!Number.isFinite(marker.value) || marker.index < 0) return null
+          const x = plot.x(marker.index)
+          const y = plot.y(marker.value)
+          const buy = marker.side === 'buy'
+          const color = buy ? 'var(--color-up)' : 'var(--color-down)'
+          const tip = buy ? y + 3 : y - 3
+          const base = buy ? tip + 7 : tip - 7
+          return (
+            <polygon
+              key={`${marker.side}-${marker.index}`}
+              points={`${x},${tip} ${x - 4},${base} ${x + 4},${base}`}
+              fill={color}
+            >
+              <title>{buy ? 'Buy' : 'Sell'}</title>
+            </polygon>
+          )
+        })}
 
         {/* The first and last labels anchor inwards; centred, they hang off the frame. */}
         {axisLabels

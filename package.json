@@ -92,6 +92,8 @@
     "probe:up-down": "npm run --workspace budget-terminal-desktop probe:up-down --",
     "probe:valuation": "npm run --workspace budget-terminal-desktop probe:valuation --",
     "probe:backtest": "npm run --workspace budget-terminal-desktop probe:backtest --",
+    "probe:algos": "npm run --workspace budget-terminal-desktop probe:algos --",
+    "probe:algos-ui": "npm run --workspace budget-terminal-desktop probe:algos-ui --",
     "probe:quant": "npm run --workspace budget-terminal-desktop probe:quant --",
     "probe:quant-ui": "npm run --workspace budget-terminal-desktop probe:quant-ui --",
     "probe:technical-screen": "npm run --workspace budget-terminal-desktop probe:technical-screen --",

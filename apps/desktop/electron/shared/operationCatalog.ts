@@ -216,6 +216,7 @@ export const SERVICE_OPERATIONS = {
   optionsExpirations: managedRead(CHANNELS.optionsExpirations, { forceReload: true }),
   projections: managedRead(CHANNELS.projections, { forceReload: true, progressive: true }),
   backtest: managedRead(CHANNELS.backtest, { forceReload: true }),
+  algos: managedRead(CHANNELS.algos, { forceReload: true }),
   quantScan: managedRead(CHANNELS.quantScan, { ownScanInMcp: true }),
   quantPair: managedRead(CHANNELS.quantPair, { forceReload: true }),
   youtube: managedRead(CHANNELS.youtube, { forceReload: true }),

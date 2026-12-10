@@ -34317,6 +34317,275 @@
       }
     }
   },
+  "algos": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$ref": "#/definitions/Envelope%3CAlgosPayload%3E",
+    "definitions": {
+      "Envelope<AlgosPayload>": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/definitions/AlgosPayload"
+          },
+          "meta": {
+            "$ref": "#/definitions/EnvelopeMeta"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/EnvelopeError"
+            }
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
+      "AlgosPayload": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string"
+          },
+          "bars": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/AlgoBar"
+            }
+          },
+          "strategies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/AlgoStrategySeries"
+            }
+          },
+          "latest": {
+            "$ref": "#/definitions/Record%3CAlgoId%2CAlgoStance%3E"
+          }
+        },
+        "required": [
+          "symbol",
+          "bars",
+          "strategies",
+          "latest"
+        ],
+        "additionalProperties": false
+      },
+      "AlgoBar": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "number",
+            "description": "Seconds since the epoch, matching chart candles."
+          },
+          "close": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "time",
+          "close"
+        ],
+        "additionalProperties": false
+      },
+      "AlgoStrategySeries": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/definitions/AlgoId"
+          },
+          "label": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "1 long, -1 short, 0 flat. A short earns the inverse of the next session."
+          },
+          "overlays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/AlgoOverlay"
+            }
+          },
+          "markers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/AlgoMarker"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "signal",
+          "overlays",
+          "markers"
+        ],
+        "additionalProperties": false
+      },
+      "AlgoId": {
+        "type": "string",
+        "enum": [
+          "sma",
+          "ema",
+          "macd",
+          "bollinger"
+        ]
+      },
+      "AlgoOverlay": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "AlgoMarker": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "number"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "buy",
+              "sell"
+            ]
+          }
+        },
+        "required": [
+          "index",
+          "side"
+        ],
+        "additionalProperties": false
+      },
+      "Record<AlgoId,AlgoStance>": {
+        "type": "object",
+        "properties": {
+          "sma": {
+            "$ref": "#/definitions/AlgoStance"
+          },
+          "ema": {
+            "$ref": "#/definitions/AlgoStance"
+          },
+          "macd": {
+            "$ref": "#/definitions/AlgoStance"
+          },
+          "bollinger": {
+            "$ref": "#/definitions/AlgoStance"
+          }
+        },
+        "required": [
+          "sma",
+          "ema",
+          "macd",
+          "bollinger"
+        ],
+        "additionalProperties": false
+      },
+      "AlgoStance": {
+        "type": "string",
+        "enum": [
+          "buy",
+          "sell",
+          "flat"
+        ]
+      },
+      "EnvelopeMeta": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "MCP saved-domain revision for compare-and-swap edits; omitted on ordinary research."
+          },
+          "source": {
+            "type": "string"
+          },
+          "freshness": {
+            "$ref": "#/definitions/Freshness"
+          },
+          "fetchedAt": {
+            "type": "number"
+          },
+          "asOf": {
+            "type": "number",
+            "description": "Provider observation timestamp, distinct from successful retrieval time."
+          },
+          "expiresAt": {
+            "type": "number",
+            "description": "Earliest source cache expiry, including dependencies of a derived payload."
+          },
+          "cacheAgeSeconds": {
+            "type": "number"
+          },
+          "failureReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "freshness",
+          "fetchedAt"
+        ],
+        "additionalProperties": false
+      },
+      "Freshness": {
+        "type": "string",
+        "enum": [
+          "fresh",
+          "cached",
+          "stale",
+          "partial",
+          "failed"
+        ]
+      },
+      "EnvelopeError": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "The symbol the failure belongs to — or, on the pages whose panels share one envelope, the block label that panel looks itself up by (`warningOf` on Pre-Market and News)."
+          }
+        },
+        "required": [
+          "source",
+          "reason",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
   "quantScan": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "$ref": "#/definitions/Envelope%3C(QuantScanPayload%7Cnull)%3E",

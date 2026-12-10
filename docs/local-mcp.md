@@ -538,6 +538,10 @@ Use `budget_terminal_sp500` with `request.part = "incorporation"` for the direct
 
 `budget_terminal_institution_activity` returns one quarter of DATAROMA superinvestor 13F activity. `buyRows` and `sellRows` are the moves that shifted a manager's portfolio most, with approximate dollar flow from shares changed times the DATAROMA hold price. `symbolRows` ranks up to 60 stocks by how many distinct managers bought or sold them in the quarter, with new positions (a bare `Buy`), full exits (a bare `Sell`), summed change-to-portfolio weights and the managers on each side. `totals` counts managers, buys, sells, new positions, exits and stocks across the whole quarter, not only the ranked rows. `budget_terminal_institution_ticker_activity` returns every recorded manager move for one ticker across quarters. Both use market-research permission. The Institutions page preloads the latest quarter and the dossier stock at startup; use screenshot `request.page: "institutions"` for the page. Run `npm run build:mcp` and `npm run probe:mcp`, then reconnect MCP clients to load the updated description and output schema.
 
+## Algos
+
+`budget_terminal_algos` runs four daily rule bots for one symbol: SMA 20/50, EMA 8/21, MACD 12/26/9 and Bollinger bands (20 sessions, 2 sample standard deviations). Pass `{ "request": { "symbol": "AAPL" } }`. `latest` is the last bar: `buy` is long, `sell` is short (the book earns the inverse of the next session's move), and `flat` earns nothing. `bars` are daily closes. Each strategy's `signal` lines up with those bars: `1` long, `-1` short, `0` flat. Equity from $10,000 is the cumulative product of `1 + close-to-close return × previous signal`. The page preloads the saved symbol at startup. Use screenshot `request.page: "algos"`. Reconnect MCP clients after rebuilding.
+
 ## Memory Focus
 
 `budget_terminal_memory_prices` returns the **Memory** Focus page data in US dollars per gigabyte. It needs the existing market-research permission and accepts `{ "request": {} }` or `{ "request": { "force": true } }`.
