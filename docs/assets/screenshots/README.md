@@ -39,7 +39,7 @@ goal calculation. Some Focus tiles may lack provider metrics. These states are
 preserved in the captures.
 
 `APPDATA`, `LOCALAPPDATA`, application data, Downloads, browser storage, and
-the Codex and Claude Code configuration folders (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`) are isolated in a fresh temporary directory and removed after exit.
+the Codex, Claude Code and Grok configuration folders (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `GROK_HOME`) are isolated in a fresh temporary directory and removed after exit.
 The script dismisses sign-in and uses the real Stop and New chat commands so no
 signed-in agent or personal conversation is needed. It does not use personal
 portfolios, browser sessions, or saved credentials; demo cloud sync is disabled.

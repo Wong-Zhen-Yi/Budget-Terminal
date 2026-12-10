@@ -29,8 +29,9 @@ export function CliSettings({ agent, locked, perform }: { agent?: AgentsState; l
   return <div className="agents-cli-settings">
     <CliRow name="Claude Code" status={agent?.cli?.claudeCode} install="Install Claude Code, run claude in a terminal and sign in with /login." signIn="Run claude in a terminal and sign in with /login." />
     <CliRow name="Codex" status={agent?.cli?.codex} install="Install the Codex CLI, then run codex login in a terminal." signIn="Run codex login in a terminal." />
+    <CliRow name="Grok Build" status={agent?.cli?.grok} install="Install Grok Build, then run grok login in a terminal." signIn="Run grok login in a terminal." />
     <CliRow name="Ollama" local status={agent?.cli?.ollama} install="Open Settings → Labs → Local agent and select Install Ollama." signIn="Select Check again to start it, or Download model if it has no model yet." />
-    <div className="agents-cli-actions"><button type="button" disabled={locked} aria-label="Check Claude Code, Codex and Ollama again" onClick={() => void perform({ type: 'cliCheck' })}>Check again</button></div>
+    <div className="agents-cli-actions"><button type="button" disabled={locked} aria-label="Check Claude Code, Codex, Grok and Ollama again" onClick={() => void perform({ type: 'cliCheck' })}>Check again</button></div>
   </div>
 }
 

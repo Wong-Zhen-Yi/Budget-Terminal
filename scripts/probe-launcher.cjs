@@ -118,7 +118,7 @@ for (const platform of ['win32', 'darwin', 'linux']) {
 }
 const demoFixture = require('../fixtures/demo-user-data.json')
 const personalEnvironment = { APPDATA: 'personal-roaming', LOCALAPPDATA: 'personal-local',
-  BUDGET_TERMINAL_DATA_DIR: 'personal-mcp', CODEX_HOME: 'personal-codex', CLAUDE_CONFIG_DIR: 'personal-claude', openai_api_key: 'test-placeholder', ANTHROPIC_API_KEY: 'test-placeholder' }
+  BUDGET_TERMINAL_DATA_DIR: 'personal-mcp', CODEX_HOME: 'personal-codex', CLAUDE_CONFIG_DIR: 'personal-claude', GROK_HOME: 'personal-grok', openai_api_key: 'test-placeholder', ANTHROPIC_API_KEY: 'test-placeholder', XAI_API_KEY: 'test-placeholder' }
 const demoDirectories = []
 for (const exitCode of [0, 7]) {
   assert.equal(launch({ demo: true, detach: true, platform: 'win32', nodeVersion: '24.22.1', log,
@@ -135,8 +135,10 @@ for (const exitCode of [0, 7]) {
       assert.equal(env.LOCALAPPDATA, join(directory, 'local'))
       assert.equal(env.CODEX_HOME, join(directory, 'codex'), 'Demo Codex is signed out')
       assert.equal(env.CLAUDE_CONFIG_DIR, join(directory, 'claude'), 'Demo Claude Code is signed out')
+      assert.equal(env.GROK_HOME, join(directory, 'grok'), 'Demo Grok is signed out')
       assert.equal(env.openai_api_key, undefined)
       assert.equal(env.ANTHROPIC_API_KEY, undefined, 'Demo never inherits model provider keys')
+      assert.equal(env.XAI_API_KEY, undefined, 'Demo never inherits a Grok API key')
       const store = join(env.APPDATA, 'BudgetTerminalElectron')
       assert.equal(env.BUDGET_TERMINAL_DATA_DIR, store)
       for (const [name, field] of [['portfolio', 'userData'], ['strategies', 'cards'], ['settings', 'settings'], ['articles', 'articles']]) {
