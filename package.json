@@ -45,6 +45,7 @@
     "package": "node scripts/package.cjs",
     "package:win": "node scripts/package.cjs --win",
     "package:linux": "node scripts/package.cjs --linux",
+    "package:mac": "node scripts/package.cjs --mac",
     "write-update-manifest": "node scripts/write-update-manifest.cjs",
     "typecheck": "npm run typecheck --workspace budget-terminal-desktop",
     "probe": "npm run probe --workspace budget-terminal-desktop",

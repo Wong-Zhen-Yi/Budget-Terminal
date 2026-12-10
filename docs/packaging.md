@@ -7,6 +7,7 @@ contract in [updates.md](updates.md):
 | --- | --- | --- |
 | Windows x64 | `Budget-Terminal-Setup.exe` | electron-builder NSIS (accepts `/S --updated --force-run`) |
 | Linux x64 | `Budget-Terminal.AppImage` | AppImage |
+| macOS arm64 (local) | `Budget-Terminal.dmg` | electron-builder DMG — build on a Mac with `npm run package:mac`; not published by CI yet |
 
 Packaged builds embed `BUDGET_TERMINAL_BUILD_COMMIT` (or `git rev-parse HEAD`) as
 `__BUILD_COMMIT__` via `apps/desktop/electron.vite.config.ts`. The rolling
@@ -15,19 +16,21 @@ Packaged builds embed `BUDGET_TERMINAL_BUILD_COMMIT` (or `git rev-parse HEAD`) a
 Windows and Linux stay 1:1: the same `npm run package` entry point, the same
 artifact names, and the same CI matrix job for both platforms. Additional arches
 or OSes land as extra matrix jobs plus `--asset` entries on the manifest writer;
-clients skip unknown package kinds until they learn them.
+clients skip unknown package kinds until they learn them. macOS DMG packaging uses
+the same entry point but must run on a Mac host.
 
 ## Local package
 
 From the repository root (after `npm install`):
 
 ```bash
-# Current OS only (Linux → AppImage, Windows → NSIS)
+# Current OS only (Linux → AppImage, Windows → NSIS, macOS → DMG)
 npm run package
 
 # Explicit target
 npm run package:linux
 npm run package:win
+npm run package:mac   # requires macOS
 ```
 
 `npm run package` always runs `npm run build` first with
@@ -125,3 +128,6 @@ can stay short (“rolling build of `<sha>`”).
   `apps/desktop/release/Budget-Terminal.AppImage` exists
 - Windows NSIS is produced in CI (`windows-latest`); local Windows hosts can run
   `npm run package:win`
+- On macOS: `npm run package:mac` and confirm
+  `apps/desktop/release/Budget-Terminal.dmg` exists (unsigned; Gatekeeper may
+  require right-click → Open until notarization is added)
