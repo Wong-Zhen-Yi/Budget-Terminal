@@ -1,4 +1,5 @@
 @echo off
+rem The shared build clears transitive npm audit findings with root dependency overrides and refreshes Focus maintenance coverage notes.
 rem The shared build keeps the cloud sign-in popup off at startup unless you opt in.
 rem The shared build adds public maintainer readiness docs, security reporting, and issue templates.
 rem The shared build asks before a cleared library replaces cloud data and keeps recovery copies of damaged stores.
