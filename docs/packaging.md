@@ -89,7 +89,9 @@ runs on:
 - every `v*` tag (versioned release + `latest-build`),
 - manual **Actions → Package release → Run workflow**.
 
-Each run builds on `windows-latest` and `ubuntu-latest`, uploads artifacts, then:
+Each run first calls [Verify](../.github/workflows/verify.yml) (typecheck, every offline
+probe and a build); a failure there stops the run before anything is packaged or
+published. It then builds on `windows-latest` and `ubuntu-latest`, uploads artifacts, and:
 
 - for a version tag: creates/updates that GitHub Release with both packages, the
   install scripts, and a **stable**-channel manifest copy;

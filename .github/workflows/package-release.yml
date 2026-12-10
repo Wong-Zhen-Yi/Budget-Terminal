@@ -30,7 +30,14 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # Nothing is packaged or published unless the typecheck, offline probes and build pass.
+  verify:
+    uses: ./.github/workflows/verify.yml
+    permissions:
+      contents: read
+
   package:
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
