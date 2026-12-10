@@ -1,53 +1,21 @@
-import { fetchRetainedQuery, retainedLoader } from './snapshotResult'
 import { useCallback } from 'react'
-import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
 
-import type {
-  CardsMutation,
-  CardsPayload,
-  CardsPerformanceRequest,
-  CardsPerformancePayload,
-  Envelope,
-} from '@shared/contract'
+import type { CardsMutation, CardsPayload, CardsPerformanceRequest, Envelope } from '@shared/contract'
 import { api, queryKeys } from './client'
-import { forcing } from './queries'
-import { queryFreshness } from './queryPersistence'
+import { reads } from './reads'
+import { retainedReadOptions, useRead } from './useRead'
 
-export function useCards(): UseQueryResult<Envelope<CardsPayload>> {
-  return useQuery({
-    queryKey: queryKeys.cards,
-    queryFn: () => api.cards(),
-    staleTime: Infinity,
-  })
+export function useCards() {
+  return useRead(reads.cards())
 }
 
-function requestSignature(request: CardsPerformanceRequest): string {
-  return JSON.stringify({
-    interval: request.interval,
-    cards: request.cards.map((card) => ({
-      ...card,
-      symbols: [...card.symbols].sort(),
-      weights: Object.entries(card.weights).sort(([left], [right]) => left.localeCompare(right)),
-      shares: Object.entries(card.shares).sort(([left], [right]) => left.localeCompare(right)),
-    })),
-  })
-}
-
-export function cardsPerformanceKey(request: CardsPerformanceRequest) {
-  return queryKeys.cardsPerformance(requestSignature(request))
-}
-
-export function useCardsPerformance(
-  requests: CardsPerformanceRequest[],
-): Array<UseQueryResult<Envelope<CardsPerformancePayload>>> {
+export function useCardsPerformance(requests: CardsPerformanceRequest[]) {
   const client = useQueryClient()
   return useQueries({
     queries: requests.map((request) => ({
-      queryKey: cardsPerformanceKey(request),
-      queryFn: retainedLoader(client, cardsPerformanceKey(request), () => api.cardsPerformance({ ...request, force: forcing() })),
+      ...retainedReadOptions(client, reads.cardsPerformance(request)),
       enabled: request.cards.length > 0,
-      staleTime: queryFreshness(cardsPerformanceKey(request)),
     })),
   })
 }
@@ -61,16 +29,5 @@ export function useCardsMutation(): (
     queryClient.setQueryData(queryKeys.cards, result)
     void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
     return result
-  }, [queryClient])
-}
-
-export function useRefreshCards(): (
-  requests: CardsPerformanceRequest[],
-) => Promise<void> {
-  const queryClient = useQueryClient()
-  return useCallback(async (requests) => {
-    await Promise.all(requests.map(async (request) => {
-      await fetchRetainedQuery(queryClient, cardsPerformanceKey(request), () => api.cardsPerformance({ ...request, force: true }))
-    }))
   }, [queryClient])
 }

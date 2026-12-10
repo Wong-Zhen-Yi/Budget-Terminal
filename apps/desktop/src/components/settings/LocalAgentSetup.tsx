@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { LocalAgentAction, LocalAgentSetupStatus } from '@shared/contract'
 import { api, queryKeys } from '@/api/client'
+import { reads } from '@/api/reads'
+import { readOptions } from '@/api/useRead'
 
-export const localAgentQueryKey = ['localAgentSetup'] as const
+const localAgentQueryKey = reads.localAgent().queryKey
 export const LOCAL_AGENT_LABEL = 'Local agent'
 export const LOCAL_AGENT_DESCRIPTION = 'Run Agents on this computer with Ollama. No account and no API key. It needs a discrete GPU. Install Ollama and download Qwen3 8B with the buttons here.'
 export const LOCAL_AGENT_TERMS = `${LOCAL_AGENT_LABEL} ${LOCAL_AGENT_DESCRIPTION} ollama local model gpu install download qwen`
@@ -13,8 +15,7 @@ export const LOCAL_AGENT_TERMS = `${LOCAL_AGENT_LABEL} ${LOCAL_AGENT_DESCRIPTION
 export function LocalAgentSetup({ onResult }: { onResult: (text: string, ok: boolean) => void }) {
   const client = useQueryClient()
   const status = useQuery({
-    queryKey: localAgentQueryKey,
-    queryFn: () => api.localAgentStatus(),
+    ...readOptions(reads.localAgent()),
     staleTime: 15_000,
     refetchInterval: query => query.state.data?.phase && query.state.data.phase !== 'idle' ? 1000 : false,
   })

@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
+import { useQueryClient } from '@tanstack/react-query'
 
 import type {
   AppSettings,
@@ -11,14 +10,12 @@ import type {
 } from '@shared/contract'
 import { api, queryKeys } from './client'
 import { isRemoteQueryKey, removeRendererCache } from './queryPersistence'
+import { reads } from './reads'
+import { useRead } from './useRead'
 import { flushChartsWatchlists } from '@/stores/charts'
 
-export function useSettings(): UseQueryResult<Envelope<AppSettings>> {
-  return useQuery({
-    queryKey: queryKeys.settings,
-    queryFn: () => api.settings(),
-    staleTime: Infinity,
-  })
+export function useSettings() {
+  return useRead(reads.settings())
 }
 
 /**

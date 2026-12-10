@@ -1,14 +1,14 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
-import { api, queryKeys } from './client'
-import { warmStartupQuery, type StartupSnapshotObserver } from './warmQueue'
+import { reads } from './reads'
+import { readOptions, useRead } from './useRead'
+import { warmRead, type StartupSnapshotObserver } from './warmQueue'
 import { POLYMARKET_TTL, type Json, type PolymarketRequest } from '@shared/polymarket'
 
 export const marketRequest: PolymarketRequest = { endpoint: 'gamma:/markets', params: { closed: 'false', limit: '25', offset: '0', order: 'volume24hr', ascending: 'false' } }
 export const boardRequest: PolymarketRequest = { endpoint: 'data:/v2/leaderboard', params: { limit: '25', time_period: 'day' } }
-export const polyKey = (request: PolymarketRequest) => ['polymarket', request.endpoint, request.params ?? {}] as const
 export function usePolymarket(request: PolymarketRequest, enabled = true, live = false) {
-  return useQuery({ queryKey: polyKey(request), queryFn: () => api.polymarket({ ...request, force: true }), enabled, staleTime: POLYMARKET_TTL, refetchInterval: live ? POLYMARKET_TTL : false, retry: false })
+  const read = reads.polymarket(request)
+  return useRead(read, { queryFn: () => read.load({ force: true }), enabled, refetchInterval: live ? POLYMARKET_TTL : false, retry: false })
 }
 export function object(value: Json | undefined): Record<string, Json> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
@@ -45,18 +45,14 @@ export function marketDetails(market: Record<string, Json>): PolymarketRequest[]
 
 /** Warm the actual opening workspace, including its first market's detail panels. */
 export async function warmPolymarket(client: QueryClient, onSnapshot?: StartupSnapshotObserver, backgroundOrder?: number) {
-  const load = async (request: PolymarketRequest) => {
-    const key = polyKey(request)
-    const result = await warmStartupQuery(client, { queryKey: key, queryFn: () => api.polymarket({ ...request, background: true, backgroundOrder }), staleTime: POLYMARKET_TTL }, onSnapshot)
-    return result
-  }
+  const load = (request: PolymarketRequest) => warmRead(client, reads.polymarket(request), backgroundOrder, onSnapshot)
   const [markets] = await Promise.all([load(marketRequest), load(boardRequest)])
   const first = rows(markets.data.value)[0]
   const images = [...new Set(rows(markets.data.value).map(marketImageUrl).filter(Boolean))]
   // Optional imagery uses the existing bounded main-process thumbnail proxy and CSP.
   const prepareImages = async () => {
     for (let offset = 0; offset < images.length; offset += 4) await Promise.allSettled(images.slice(offset, offset + 4).map(url =>
-      client.prefetchQuery({ queryKey: queryKeys.newsThumbnail(url), queryFn: () => api.newsThumbnail({ url }), staleTime: Infinity }),
+      client.prefetchQuery(readOptions(reads.newsThumbnail(url))),
     ))
   }
   await Promise.all([first ? Promise.all(marketDetails(first).map(load)) : Promise.resolve(), prepareImages()])

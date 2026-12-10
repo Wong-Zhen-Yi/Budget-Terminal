@@ -23,7 +23,8 @@ try {
       import { vstFixture } from './scripts/fixtures/vst'
       import { emptyVstPayload } from './electron/shared/vst'
       import { buildTasks } from './src/api/prefetch'
-      import { useRefreshVst } from './src/api/vstQueries'
+      import { reads } from './src/api/reads'
+      import { useRefreshRead } from './src/api/useRead'
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, refetchOnWindowFocus: false, gcTime: Infinity } } })
       const check = (value, message) => { if (!value) throw Error(message) }
       const settle = () => new Promise(resolve => setTimeout(resolve, 200))
@@ -70,7 +71,8 @@ try {
       window.api.openExternal = async url => { opened = url }
       window.api.writeClipboard = async contents => { copied = contents }
       function Page() {
-        const reload = useRefreshVst()
+        const refreshRead = useRefreshRead()
+        const reload = () => refreshRead(reads.vst())
         window.reloadVst = reload
         return <VstPage onStatusChange={() => {}} onNavigate={(tab, symbol) => { navigation = [tab, symbol] }} />
       }

@@ -47,7 +47,8 @@ try {
       import { SofiPage } from './src/pages/SofiPage'
       import { PageCache } from './src/components/chrome/PageCache'
       import { buildTasks } from './src/api/prefetch'
-      import { useRefreshSofi } from './src/api/sofiQueries'
+      import { reads } from './src/api/reads'
+      import { useRefreshRead } from './src/api/useRead'
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
       const check = (ok, message) => { if (!ok) throw Error(message) }
       const settle = () => new Promise(resolve => setTimeout(resolve, 150))
@@ -58,7 +59,8 @@ try {
       const renderPage = id => id === 'sofi' ? <SofiPage onStatusChange={report} /> : <div>Overview fixture</div>
       function Shell() {
         const [active, setActive] = useState('sofi'); select = setActive
-        window.reloadAll = useRefreshSofi()
+        const refreshRead = useRefreshRead()
+        window.reloadAll = () => refreshRead(reads.sofi())
         return <div style={{display:'flex',flexDirection:'column',height:'100vh',width:'100%'}}>
           <nav><button onClick={() => setActive('overview')}>Overview</button> <button onClick={() => setActive('sofi')}>SOFI</button></nav>
           <PageCache activeTab={active} visibleIds={['overview','sofi']} renderPage={renderPage} />

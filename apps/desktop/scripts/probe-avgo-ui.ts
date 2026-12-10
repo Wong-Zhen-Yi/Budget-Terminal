@@ -23,7 +23,8 @@ try {
       import { avgoFixture } from './scripts/fixtures/avgo'
       import { emptyAvgoPayload } from './electron/shared/avgo'
       import { buildTasks } from './src/api/prefetch'
-      import { useRefreshAvgo } from './src/api/avgoQueries'
+      import { reads } from './src/api/reads'
+      import { useRefreshRead } from './src/api/useRead'
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, refetchOnWindowFocus: false, gcTime: Infinity } } })
       const check = (value, message) => { if (!value) throw Error(message) }
       const settle = () => new Promise(resolve => setTimeout(resolve, 200))
@@ -47,7 +48,8 @@ try {
       window.api.openExternal = async url => { opened = url }
       window.api.writeClipboard = async contents => { copied = contents }
       function Page() {
-        const reload = useRefreshAvgo()
+        const refreshRead = useRefreshRead()
+        const reload = () => refreshRead(reads.avgo())
         window.reloadAvgo = reload
         return <AvgoPage onStatusChange={() => {}} onNavigate={(tab, symbol) => { navigation = [tab, symbol] }} />
       }

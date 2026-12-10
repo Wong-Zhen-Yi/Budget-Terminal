@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
 import type { ArticlesMutation } from '@shared/articles'
 import { api, queryKeys } from './client'
+import { reads } from './reads'
+import { useRead } from './useRead'
 
 export function useArticles() {
-  return useQuery({ queryKey: queryKeys.articles, queryFn: () => api.articles(), staleTime: Infinity })
+  return useRead(reads.articles())
 }
 
 export function useArticlesMutation() {

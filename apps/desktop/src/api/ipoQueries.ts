@@ -1,10 +1,5 @@
-import type { UseQueryResult } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
-
-import type { Envelope, IpoCompletedPayload, IpoUpcomingPayload } from '@shared/contract'
-import { api, queryKeys } from './client'
-import { queryFreshness } from './queryPersistence'
-import { forcing } from './queries'
+import { reads } from './reads'
+import { useRead } from './useRead'
 
 /**
  * The IPO page's two queries.
@@ -18,23 +13,11 @@ import { forcing } from './queries'
  */
 
 /** `_p21_restore_cached_ipo_calendar`, then `_p21_refresh_upcoming_ipo_calendar`. */
-export function useUpcomingIpos(): UseQueryResult<Envelope<IpoUpcomingPayload>> {
-  return useQuery({
-    queryKey: queryKeys.ipoUpcoming,
-    queryFn: () => api.ipoUpcoming({ force: forcing() }),
-    staleTime: queryFreshness(queryKeys.ipoUpcoming),
-    refetchInterval: false,
-    placeholderData: (previous) => previous,
-  })
+export function useUpcomingIpos() {
+  return useRead(reads.ipoUpcoming(), { refetchInterval: false, placeholderData: previous => previous })
 }
 
 /** `_p21_restore_cached_completed_ipos`, then `_p21_refresh_completed_ipos`. */
-export function useCompletedIpos(year: number): UseQueryResult<Envelope<IpoCompletedPayload>> {
-  return useQuery({
-    queryKey: queryKeys.ipoCompleted(year),
-    queryFn: () => api.ipoCompleted({ year, force: forcing() }),
-    staleTime: queryFreshness(queryKeys.ipoCompleted(year)),
-    refetchInterval: false,
-    placeholderData: (previous) => previous,
-  })
+export function useCompletedIpos(year: number) {
+  return useRead(reads.ipoCompleted(year), { refetchInterval: false, placeholderData: previous => previous })
 }

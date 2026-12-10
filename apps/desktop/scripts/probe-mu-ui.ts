@@ -23,7 +23,8 @@ try {
       import { muFixture } from './scripts/fixtures/mu'
       import { emptyMuPayload } from './electron/shared/mu'
       import { buildTasks } from './src/api/prefetch'
-      import { useRefreshMu } from './src/api/muQueries'
+      import { reads } from './src/api/reads'
+      import { useRefreshRead } from './src/api/useRead'
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, refetchOnWindowFocus: false, gcTime: Infinity } } })
       const check = (value, message) => { if (!value) throw Error(message) }
       const settle = () => new Promise(resolve => setTimeout(resolve, 200))
@@ -42,7 +43,8 @@ try {
       window.api.openExternal = async url => { opened = url }
       window.api.writeClipboard = async contents => { copied = contents }
       function Page() {
-        const reload = useRefreshMu()
+        const refreshRead = useRefreshRead()
+        const reload = () => refreshRead(reads.mu())
         window.reloadMu = reload
         return <MuPage onStatusChange={() => {}} onNavigate={(tab, symbol) => { navigation = [tab, symbol] }} />
       }

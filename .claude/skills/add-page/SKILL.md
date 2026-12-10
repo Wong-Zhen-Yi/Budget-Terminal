@@ -20,10 +20,11 @@ Reference: the Memory page, commit `541ac208` (`git show 541ac208 --stat`), is a
 ## Data layer (skip what already exists)
 - Pure calculations in `electron/shared/<area>.ts` (no React or Electron imports), so an offline probe can test them.
 - Service in `electron/services/<area>.ts` returning `Envelope<T>`. New hosts: rate limits in `electron/services/apiUsage.ts` and `diversifiedHttp.ts`, and a row in `src/components/settings/apiCatalog.ts`.
-- New channel: follow the `add-service-channel` skill (contract, createApi, serviceHandlers, MCP).
-- Query hook in `src/api/<area>Queries.ts`: `queryFn` passes `force: forcing()`, `staleTime: queryFreshness(key)`, `placeholderData: previous => previous`. Add the key to `queryKeys` in `src/api/client.ts` and its freshness in `src/api/queryPersistence.ts` (and `electron/shared/freshness.ts` if it has a service TTL).
-- If the global reload should force it, add the method to `reloadReadMethods` in `src/api/client.ts`; if it streams partial results, to `progressiveMethods`.
-- **Startup warm task** in `buildTasks` (`src/api/prefetch.ts`) with the *same* key and `staleTime` as the hook, reading the same Zustand store selection (`src/stores/<area>.ts`) the page will use. Without it the page is reported ready and loads on first visit.
+- New channel: follow the `add-service-channel` skill (contract, operation catalog, dispatcher, MCP).
+- **Read** in `src/api/reads.ts`: the one definition of its key, request and freshness. Add the key to `queryKeys` in `src/api/client.ts` and its freshness in `src/api/queryPersistence.ts` (and `electron/shared/freshness.ts` if it has a service TTL).
+- Query hook in `src/api/<area>Queries.ts`: `useRead(reads.<area>(), { placeholderData: previous => previous })`. Options say when it runs, never what it loads.
+- If the global reload should force it, or it streams partial results, set `forceReload` or `progressive` on its entry in `electron/shared/operationCatalog.ts`.
+- **Startup warm task** in `buildTasks` (`src/api/prefetch.ts`): `warm('<id>', '<Label>', reads.<area>())`. If it depends on a saved page selection, add that selection to `src/api/startupInputs.ts`. Without a warm task the page is reported ready and loads on first visit.
 
 ## Page
 - `TABS` entry in `electron/shared/contract.ts`; place it in a workspace in `electron/shared/navigation.ts`.

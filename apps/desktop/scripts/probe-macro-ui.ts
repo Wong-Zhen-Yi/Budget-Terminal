@@ -22,7 +22,8 @@ try {
     import { addDays, calendarToday } from './electron/shared/calendar'
     import { buildTasks } from './src/api/prefetch'
     import { macroCalendarRequest } from './src/api/calendarQueries'
-    import { useRefreshEconomic } from './src/api/economicQueries'
+    import { reads } from './src/api/reads'
+    import { useRefreshRead } from './src/api/useRead'
     import { useEconomicPage } from './src/stores/economic'
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, refetchOnWindowFocus: false, gcTime: Infinity } } })
     const check = (value, message) => { if (!value) throw Error(message) }
@@ -43,7 +44,7 @@ try {
     ] }, meta: { source: 'fixture', freshness: 'fresh', fetchedAt: Date.now() } }
     window.api.calendarMonth = async request => { scheduleCalls++; lastScheduleRequest = request; return schedule }
     const host = createRoot(document.getElementById('root'))
-    function Page() { window.refreshMacro = useRefreshEconomic().refresh; return <MacroPage onStatusChange={panels => { statuses = panels }} onNavigate={page => { navigation = page }} /> }
+    function Page() { const refreshRead = useRefreshRead(); window.refreshMacro = () => refreshRead(reads.economic()); return <MacroPage onStatusChange={panels => { statuses = panels }} onNavigate={page => { navigation = page }} /> }
     const render = () => host.render(<QueryClientProvider client={client}><Page /></QueryClientProvider>)
     window.runProbe = async () => {
       const tasks = buildTasks(undefined, { hiddenTabs: ['macro'], favoriteTabs: [] }, { stocks: 'AAPL', fundamentals: 'AAPL' }, { year: 2026, month: 11, earningsYear: 2026, ipoYear: 2026 })
@@ -101,9 +102,9 @@ try {
       check(document.body.innerText.includes('No directional signal'), 'Missing data fabricated a signal')
       check(!curve.querySelector('svg') && !document.querySelector('.macro-sparkline'), 'Missing indicators must leave both charts empty')
       check(!compassGrid.querySelector('[data-active="true"]'), 'Missing releases must leave the matrix unmarked')
-      await window.refreshMacro(true); await settle(); check(lastRequest.force, 'Force refresh not propagated')
-      failed = true; await window.refreshMacro(true).catch(() => {}); await settle(); check(!document.querySelector('.macro-driver').disabled, 'Indicator outage erased historical data'); check(document.querySelectorAll('.macro-release-list li').length === 5, 'Indicator outage erased release schedule'); check(String(client.getQueryState(['economic']).error).includes('HTTP 503'), 'Settings lost refresh failure')
-      failed = false; await window.refreshMacro(true); await settle(); check(!client.getQueryState(['economic']).error, 'Recovery retained error')
+      await window.refreshMacro(); await settle(); check(lastRequest.force, 'Force refresh not propagated')
+      failed = true; await window.refreshMacro().catch(() => {}); await settle(); check(!document.querySelector('.macro-driver').disabled, 'Indicator outage erased historical data'); check(document.querySelectorAll('.macro-release-list li').length === 5, 'Indicator outage erased release schedule'); check(String(client.getQueryState(['economic']).error).includes('HTTP 503'), 'Settings lost refresh failure')
+      failed = false; await window.refreshMacro(); await settle(); check(!client.getQueryState(['economic']).error, 'Recovery retained error')
       host.render(null); await settle(); const before = calls; render(); await settle(); check(calls === before && scheduleCalls === 1, 'Revisit repeated download')
       window.verifyLayout = fit => {
         const page = document.querySelector('[data-macro-page]')

@@ -1,13 +1,6 @@
-import { useQuery } from './progressiveQuery'
-import { api, queryKeys } from './client'
-import { forcing } from './queries'
-import { queryFreshness } from './queryPersistence'
+import { reads } from './reads'
+import { useRead } from './useRead'
 
 export function useNvda() {
-  return useQuery({
-    queryKey: queryKeys.nvda,
-    queryFn: () => api.nvda({ force: forcing() }),
-    staleTime: queryFreshness(queryKeys.nvda),
-    refetchInterval: false,
-  })
+  return useRead(reads.nvda(), { refetchInterval: false })
 }

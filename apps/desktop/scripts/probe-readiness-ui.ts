@@ -59,7 +59,7 @@ try {
     import { App } from './src/App'
     import { buildTasks } from './src/api/prefetch'
     import { applyEquityMarketUpdate } from './src/api/equityStream'
-    import { backtestQuotesKey } from './src/api/backtestQueries'
+    import { reads } from './src/api/reads'
     import { useDataHealth } from './src/stores/dataHealth'
     import { useAuthPrompt } from './src/stores/authPrompt'
     import { CloudSyncPanel } from './src/components/settings/CloudSyncPanel'
@@ -560,7 +560,7 @@ try {
           const page = visiblePage('backtest')
           check(page && !document.body.innerText.includes('This page could not render'), 'Prepared Backtest must render')
           check(!intervals.includes(60000), 'Opening Backtest must not install a quote polling timer')
-          const key = backtestQuotesKey(book.tickers)
+          const key = reads.backtestQuotes(book.tickers).queryKey
           const snapshot = client.getQueryData(key)
           check(snapshot, 'Backtest must have an independent quote snapshot before first visit')
           applyEquityMarketUpdate(client, { candles: [], quotes: [{ symbol: 'AAPL', price: 999, change: 2, absChange: 2 }] })

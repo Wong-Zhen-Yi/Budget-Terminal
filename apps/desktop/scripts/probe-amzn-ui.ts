@@ -23,7 +23,8 @@ try {
       import { amznFixture } from './scripts/fixtures/amzn'
       import { emptyAmznPayload } from './electron/shared/amzn'
       import { buildTasks } from './src/api/prefetch'
-      import { useRefreshAmzn } from './src/api/amznQueries'
+      import { reads } from './src/api/reads'
+      import { useRefreshRead } from './src/api/useRead'
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, refetchOnWindowFocus: false, gcTime: Infinity } } })
       const check = (value, message) => { if (!value) throw Error(message) }
       const settle = () => new Promise(resolve => setTimeout(resolve, 200))
@@ -41,7 +42,8 @@ try {
       }
       window.api.openExternal = async url => { opened = url }
       function Page() {
-        const reload = useRefreshAmzn()
+        const refreshRead = useRefreshRead()
+        const reload = () => refreshRead(reads.amzn())
         window.reloadAmzn = reload
         return <AmznPage onStatusChange={() => {}} onNavigate={(tab, symbol) => { navigation = [tab, symbol] }} />
       }

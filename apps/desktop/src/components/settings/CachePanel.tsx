@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { dehydrate, useQueryClient } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
+import { reads } from '@/api/reads'
+import { useRead } from '@/api/useRead'
 import { CACHE_SETTING_BOUNDS, DEFAULT_CACHE_SETTINGS, MIB, validCacheSettings, type CacheSettings } from '@shared/cachePolicy'
 import { QUERY_MEMORY_BUDGET } from '@shared/memoryPolicy'
 import { api } from '@/api/client'
@@ -25,7 +26,7 @@ function Usage({ label, bytes, limit, detail }: { label: string; bytes: number; 
 
 export function CachePanel() {
   const client = useQueryClient()
-  const status = useQuery({ queryKey: ['cacheStatus'], queryFn: () => api.cacheStatus(),
+  const status = useRead(reads.cacheStatus(), {
     refetchInterval: 5_000, refetchIntervalInBackground: false, staleTime: 1_000 })
   const settings = status.data?.data.settings
   const service = status.data?.data.service

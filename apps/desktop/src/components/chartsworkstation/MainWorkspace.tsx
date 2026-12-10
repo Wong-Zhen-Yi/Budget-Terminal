@@ -4,9 +4,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { Candle, ChartsHistoryPayload, ChartsInterval, Envelope, EnvelopeMeta } from '@shared/contract'
 import { CHARTS_INTERVALS } from '@shared/contract'
 import { calculateFibonacci, calculateSupportResistance, CHARTS_RANGE_OPTIONS } from '@shared/charts'
-import { api, queryKeys } from '@/api/client'
 import { useChartsHistory } from '@/api/chartsQueries'
 import { usePortfolio } from '@/api/queries'
+import { reads } from '@/api/reads'
 import { BarReadout, type BarReadoutHandle } from '@/components/chartsworkstation/BarReadout'
 import { MainChart } from '@/components/chartsworkstation/MainChart'
 import { Button } from '@/components/ui/Button'
@@ -96,10 +96,11 @@ export function MainWorkspace({ onStatus }: { onStatus: (meta: EnvelopeMeta | un
     if (symbol === store.symbol) void refresh()
   }
   const refresh = async () => {
+    const read = reads.chartsHistory(store)
     try {
       await queryClient.fetchQuery({
-        queryKey: queryKeys.chartsHistory(store.symbol, store.interval, store.range),
-        queryFn: () => api.chartsHistory({ symbol: store.symbol, interval: store.interval, range: store.range, force: true }),
+        queryKey: read.queryKey,
+        queryFn: () => read.load({ force: true }),
         staleTime: 0,
       })
     } catch {

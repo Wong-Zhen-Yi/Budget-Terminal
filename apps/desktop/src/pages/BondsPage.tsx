@@ -8,7 +8,7 @@ import {
   missingSummary,
   rowTooltip,
 } from '@shared/economic'
-import { useEconomic, useRefreshEconomic } from '@/api/economicQueries'
+import { useEconomic } from '@/api/economicQueries'
 import { BondCalculator } from '@/components/bonds/BondCalculator'
 import { LineChart } from '@/components/charts/LineChart'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
@@ -358,11 +358,10 @@ export function BondsPage({
   onStatusChange: (panels: PanelStatus[], sourcePath: string) => void
 }) {
   const query = useEconomic(true)
-  const { refreshing } = useRefreshEconomic()
   const [selectedId, setSelectedId] = useState<string>('DGS10')
   const [lookback, setLookback] = useState('5')
   const payload = query.data?.data
-  const busy = query.isFetching || refreshing
+  const busy = query.isFetching
   const rowsById = useMemo(
     () => new Map((payload?.rows ?? []).map((row) => [row.seriesId, row])),
     [payload],

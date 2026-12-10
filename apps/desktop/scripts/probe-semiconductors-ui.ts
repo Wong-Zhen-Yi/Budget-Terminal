@@ -22,7 +22,8 @@ try {
       import { semiconductorFixture } from './scripts/fixtures/semiconductors'
       import { SEMICONDUCTOR_CATALOG } from './electron/shared/semiconductorCatalog'
       import { buildTasks } from './src/api/prefetch'
-      import { useRefreshSemiconductors } from './src/api/semiconductorsQueries'
+      import { reads } from './src/api/reads'
+      import { useRefreshRead } from './src/api/useRead'
       import { queryKeys } from './src/api/client'
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, refetchOnWindowFocus: false, gcTime: Infinity } } })
       const check = (value, message) => { if (!value) throw Error(message) }
@@ -43,7 +44,8 @@ try {
       }
       window.api.openExternal = async url => { opened = url }
       function Page() {
-        window.reloadSemiconductors = useRefreshSemiconductors()
+        const refreshRead = useRefreshRead()
+        window.reloadSemiconductors = () => refreshRead(reads.semiconductors())
         return <SemiconductorsPage onStatusChange={() => {}} onNavigate={(tab, symbol) => { navigation = [tab, symbol] }} />
       }
       const host = createRoot(document.getElementById('root'))

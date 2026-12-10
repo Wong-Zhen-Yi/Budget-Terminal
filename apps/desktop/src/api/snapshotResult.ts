@@ -1,4 +1,4 @@
-import type { FetchQueryOptions, QueryClient, QueryKey } from '@tanstack/react-query'
+import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import type { Envelope, HeatmapPayload, QuotesPayload } from '@shared/contract'
 import { heatmapReplayDates } from '@shared/heatmap'
 import { trackPageQuery } from './pageProgress'
@@ -61,11 +61,4 @@ export function retainedLoader<T>(client: QueryClient, key: QueryKey, load: () =
     const incoming = await trackPageQuery(key, load)
     return retainUsableSnapshot(client.getQueryData(key), incoming, key)
   }
-}
-
-export function retainedQueryOptions<T>(client: QueryClient, options: FetchQueryOptions<T>): FetchQueryOptions<T> {
-  const load = options.queryFn
-  return { ...options, ...(typeof load === 'function' ? {
-    queryFn: context => retainedLoader(client, options.queryKey, () => load(context))(),
-  } : {}) }
 }

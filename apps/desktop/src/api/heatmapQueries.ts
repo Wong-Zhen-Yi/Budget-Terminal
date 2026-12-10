@@ -1,13 +1,13 @@
-import { fetchRetainedQuery, snapshotNeedsHeatmapReplay } from './snapshotResult'
-import { useCallback, useEffect, useState } from 'react'
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
+import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 
-import type { Envelope, HeatmapEtfKey, HeatmapPayload } from '@shared/contract'
+import type { HeatmapEtfKey, HeatmapPayload } from '@shared/contract'
 import { HEATMAP_REPLAY_RETRY_MS } from '@shared/heatmap'
-import { api, queryKeys } from './client'
-import { queryFreshness } from './queryPersistence'
-import { forcing } from './queries'
+import { api } from './client'
+import { currentPageForced } from './pageProgress'
+import { reads } from './reads'
+import { snapshotNeedsHeatmapReplay } from './snapshotResult'
+import { useRead } from './useRead'
 
 /**
  * One query per index, so the three buttons hold three independent payloads the way
@@ -18,17 +18,16 @@ import { forcing } from './queries'
  * unranked background reads behind every startup preload. Replay recovery and retries
  * after a failure use the background lane and stop once history is playable.
  */
-export function useHeatmap(etf: HeatmapEtfKey): UseQueryResult<Envelope<HeatmapPayload>> {
+export function useHeatmap(etf: HeatmapEtfKey) {
   const queryClient = useQueryClient()
-  return useQuery({
-    queryKey: queryKeys.heatmap(etf),
+  const read = reads.heatmap(etf)
+  return useRead(read, {
     queryFn: () => {
-      const force = forcing()
-      const state = queryClient.getQueryState(queryKeys.heatmap(etf))
+      const force = currentPageForced()
+      const state = queryClient.getQueryState(read.queryKey)
       const retry = Boolean(state?.data || state?.errorUpdatedAt)
-      return api.heatmap({ etf, force, background: !force && retry })
+      return read.load({ force, background: !force && retry })
     },
-    staleTime: queryFreshness(queryKeys.heatmap(etf)),
     refetchOnMount: query => snapshotNeedsHeatmapReplay(query.queryKey, query.state.data)
       && !query.state.errorUpdatedAt ? 'always' : false,
     refetchInterval: query => query.state.fetchStatus === 'idle'
@@ -63,14 +62,4 @@ export function useHeatmapProgress(etf: HeatmapEtfKey, loading: boolean): Heatma
     }
   }, [etf, loading])
   return loading && preview?.etf === etf ? preview : null
-}
-
-export function useRefreshHeatmap(): (etf: HeatmapEtfKey) => Promise<void> {
-  const queryClient = useQueryClient()
-  return useCallback(
-    async (etf: HeatmapEtfKey) => {
-      await fetchRetainedQuery(queryClient, queryKeys.heatmap(etf), () => api.heatmap({ etf, force: true }))
-    },
-    [queryClient],
-  )
 }

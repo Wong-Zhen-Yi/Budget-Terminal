@@ -18,7 +18,8 @@ try {
         import { createRoot } from 'react-dom/client'
         import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
         import { HeatmapPage } from './src/pages/HeatmapPage'
-        import { useRefreshHeatmap } from './src/api/heatmapQueries'
+        import { reads } from './src/api/reads'
+        import { useRefreshRead } from './src/api/useRead'
         import { queryKeys } from './src/api/client'
         import { buildIntervalSummaries } from './electron/shared/heatmap'
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -62,7 +63,8 @@ try {
         const click = async (text) => { [...document.querySelectorAll('button')].find(button => button.textContent === text).click(); await settle() }
         let refreshHeatmap
         function Probe() {
-          refreshHeatmap = useRefreshHeatmap()
+          const refreshRead = useRefreshRead()
+          refreshHeatmap = etf => refreshRead(reads.heatmap(etf))
           return <HeatmapPage onStatusChange={(panels) => { status = panels[0] }} onNavigate={(tab, symbol) => { navigated = tab + ':' + symbol }} />
         }
         const refresh = async () => { void refreshHeatmap('SPY').catch(() => {}); await settle() }
