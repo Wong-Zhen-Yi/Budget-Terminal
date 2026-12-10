@@ -11,13 +11,13 @@ npm run probe:maintenance-live
 
 Use `--only=<name>` after `--` to rerun a single check. Add `-- --full-scans` to the live command when checking the full Quant and Technical Indicators scans. Investigate stale or partial data, rate limits and provider failures. When a value looks wrong, check its source, observation date, currency, units and reporting period. For equity fallback or streaming changes, run `npm run probe:finnhub` and use the provider-specific live probe as needed. [Public data routing](../public-data-routing.md), [Finnhub checks](../finnhub-streaming.md)
 
-The `npm run probe:maintenance-live -- --focus` coverage check currently stops before fetching data. Macro, Ethereum and Homebuilders lack page-level tasks in that runner. Use the representative live run above for registered checks and supplement it with these commands while coverage is incomplete.
+`npm run probe:maintenance-live -- --focus` fetches every Focus topic page (including Macro, Ethereum and Homebuilders) and fails if any topic lacks a live task. Prefer that full Focus pass for weekly review. The table below lists narrower source and UI probes when you need to isolate one page.
 
 | Focus page | Checks |
 | --- | --- |
-| Macro | `npm run probe:maintenance-live -- --only=economic,calendarMonth,treasurySource` checks related source data. After building, `npm run probe:macro-ui` checks the page. |
-| Ethereum | `npm run probe:public-providers -- --eth-live` checks network activity, market history, staking and fee burn. After building, `npm run probe:eth-ui --workspace budget-terminal-desktop` checks the page. |
-| Homebuilders | `npm run probe:homebuilders -- --live` checks quotes and adjusted history for representative builders and benchmark ETFs, plus builder profiles. After building, `npm run probe:homebuilders-ui` checks the page. |
+| Macro | `npm run probe:maintenance-live -- --only=economic,macroCalendar` checks indicators and the US release calendar. After building, `npm run probe:macro-ui` checks the page. |
+| Ethereum | `npm run probe:maintenance-live -- --only=eth` or `npm run probe:public-providers -- --eth-live` checks network activity, market history, staking and fee burn. After building, `npm run probe:eth-ui --workspace budget-terminal-desktop` checks the page. |
+| Homebuilders | `npm run probe:maintenance-live -- --only=homebuilders` or `npm run probe:homebuilders -- --live` checks quotes and adjusted history for representative builders and benchmark ETFs, plus builder profiles. After building, `npm run probe:homebuilders-ui` checks the page. |
 
 Review issuer research weekly and after relevant earnings or filings. Check filing formats, segment definitions and curated figures against primary disclosures. For Anthropic, inspect **Updates & sources** for new SEC filings and official announcements, including IPO and listing disclosures. The app refreshes headlines and filings while running. Curated figures, reporting periods and review dates require a source review. [Focus probes](../focus-maintenance.md), [Anthropic review workflow](../anthropic-focus.md)
 

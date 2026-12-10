@@ -64,10 +64,11 @@ Application bundles are written to `apps/desktop/out/`. Settings and the termina
 | Published privacy / retention / support policy | Done — [database.md](database.md#privacy-retention-and-support), linked from the [user guide](user-guide.md#cloud-sync-privacy-and-retention) |
 | Application snapshot / store contract | Done — [database.md](database.md) |
 | Shipped sync quotas, validation and OAuth budgets | Done — exercised by offline/live policy probes in [convex-sync.md](convex-sync.md#verification) |
-| Controlled **production** Google sign-in (real browser) | Open — operator must complete against the production OAuth client |
-| Two accounts / two devices on **production** | Open — use `probe:auth-acceptance` against production after Google is configured. Offline runner passed 2026-12-10 (`npm run probe:auth-acceptance -- --offline`); live production still required |
-| Representative load / cost measurement and Convex budget alerts | Open — operator / platform |
-| Platform backups of the production deployment on a schedule | Open — operator; `convex:deploy` already requires a private export before deploy |
-| Per-record sync, E2E encryption, network edge gateway | Deferred designs — see [database.md](database.md#public-rollout-and-deferred-designs) |
+| Controlled **production** Google sign-in (real browser) | Open — operator must complete against the production OAuth client ([#17](https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues/17)) |
+| Two accounts / two devices on **production** | Open — use `probe:auth-acceptance` against production after Google is configured. Offline runner passed 2026-12-10 (`npm run probe:auth-acceptance -- --offline`); live production still required ([#18](https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues/18)) |
+| Representative load / cost measurement and Convex budget alerts | Open — operator / platform ([#19](https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues/19)) |
+| Platform backups of the production deployment on a schedule | Open — operator; `convex:deploy` already requires a private export before deploy ([#20](https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues/20)) |
+| Windows Authenticode signing for NSIS installers | Open — CI signs when `WIN_CSC_*` secrets exist; cert purchase still required ([#21](https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues/21)) |
+| Per-record sync, E2E encryption, network edge gateway, in-app delete-account | Deferred designs — see [database.md](database.md#public-rollout-and-deferred-designs) ([#22](https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues/22)) |
 
 Keep [database.md](database.md) current while the open production items above remain.

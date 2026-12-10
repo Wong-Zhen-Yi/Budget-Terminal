@@ -1,24 +1,37 @@
-# Dependency maintenance — 13 November 2026
+# Dependency maintenance — 10 December 2026
 
-Updated 14 direct dependencies within their existing major versions and refreshed the npm lockfile. Electron is now 45.3.1; Vite is 8.3.8. All three double-click entry points reference this maintenance record and continue to install dependencies and rebuild through the shared launcher.
+Regenerated the npm lockfile with root `overrides` so transitive Dependabot and
+`npm audit` findings resolve to patched releases without `npm audit fix --force`
+(which would downgrade electron-builder). Electron remains on the `^45.3.1`
+range and resolved to 45.7.0. Double-click launchers still install dependencies
+and rebuild through the shared launcher.
 
 ## Security fixes
 
-The initial npm audit reported five moderate package findings, with no high or critical findings. The final audit reports zero known vulnerabilities across production and development dependencies.
+`npm audit` reports zero known vulnerabilities after this pass.
 
-- MCP SDK transitive dependencies now resolve to hono 4.13.18 and @hono/node-server 2.1.8.
-- ts-json-schema-generator 2.9.0 still requests glob 13. Root overrides narrowly replace its glob dependency with ^14.0.6, resolving minimatch 11.0.8. This addresses [glob cancellation](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) and [minimatch resource amplification](https://github.com/advisories/GHSA-g3hv-75wg-m249). Remove the override when the generator adopts a patched glob release. Its globSync API, generated schemas, production build and complete MCP probes were verified.
+Root `package.json` overrides (remove when upstream dependents adopt patched
+releases):
 
-Kept @convex-dev/auth 0.0.96: version 2 requires an authentication migration and adds Next.js/Resend peers. Preserved the existing exact @tanstack/react-virtual 3.13.12 pin. Neither has an npm audit finding. These are the only remaining entries from npm outdated.
+- `cross-spawn`: `^7.1.2` (MCP SDK and electron-builder trees)
+- `ws@8`: `^8.23.1` (convex WebSocket client)
+- `minimatch` / `minimatch@11`: `^11.0.12` (electron-builder and glob trees)
+- `tar`: `^8.1.6` (app-builder-lib / node-gyp; packaging-only)
+- `glob`: `^14.0.9` (including `ts-json-schema-generator`, previously pinned at
+  `^14.0.6`)
 
-## Bug found
-
-The Charts UI probe imported the removed useReloadAll hook, preventing it from running. It now exercises targeted forced refresh through trackPageQuery and verifies that refreshing MSFT leaves unrelated holdings alone. The complete chart UI probe passes.
+Earlier November 2026 notes still apply for MCP SDK hono pins and keeping
+`@convex-dev/auth` / `@tanstack/react-virtual` on their current ranges until a
+planned migration.
 
 ## Validation
 
-Used the managed Node 24.22.1 runtime because the default shell Node 24.13.0 does not satisfy the repository security floor.
+Used the managed Node runtime that satisfies the repository security floor.
 
-Passed: typecheck; production build; Electron runtime verification; offline charts; live AAPL stock service (no provider failures); cloud sync; cache; loading; MCP; security; Browser; certificates; launchers; desktop startup; Charts UI. Security checks include loopback-only development serving, CSP enforcement, isolated sandboxed preload, trusted IPC, Browser profile isolation, content approval and screenshot privacy. Startup checks retain preloading for every implemented page. Persistence probes use temporary profiles.
+Passed targets for this change: `npm audit` (0), `npm run typecheck`,
+`npm run build`, `npm run probe:mcp`, `npm run probe:launcher`. Packaging and
+live provider probes are unchanged in intent; re-run `npm run package:linux`
+after a tar major override if packaging fails in CI.
 
-No application security claim extends beyond the audit database and checks listed above. Electron emits a safeStorage synchronous API deprecation notice during startup; migration to its asynchronous API remains future maintenance.
+No application security claim extends beyond the audit database and checks
+listed above.
