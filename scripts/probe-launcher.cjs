@@ -222,7 +222,11 @@ assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: tr
   assert.match(app, /pause >nul/, 'Budget Terminal.exe keeps launch failures visible')
   const installer = readFileSync(join(__dirname, 'install-windows-app.ps1'), 'utf8')
   assert.match(installer, /windows-app\.cs/)
-  assert.match(installer, /install-bt\.ps1/, 'setup:windows installs btd, like setup:linux')
+  assert.match(installer, /app-checkout\.cjs/, 'setup:windows asks for the daily checkout before compiling the exe')
+  assert.match(installer, /\$exe = Join-Path \$appRoot 'Budget Terminal\.exe'/, 'The exe is compiled into the daily checkout')
+  assert.doesNotMatch(installer, /\$exe = Join-Path \$root 'Budget Terminal\.exe'/, 'setup:windows must not plant the daily exe in the setup checkout')
+  assert.match(installer, /\$shortcut\.WorkingDirectory = \$appRoot/)
+  assert.match(installer, /install-bt\.ps1/, 'setup:windows installs btd from the setup checkout')
   assert.match(readFileSync(resolve(__dirname, '../apps/desktop/electron/services/notificationsHost.ts'), 'utf8'), /launchesCheckout \? checkoutExe/,
     'The app and setup:windows share the Start Menu shortcut, so both must target the checkout exe')
   assert.match(require('../package.json').scripts['setup:windows'], /install-windows-app\.ps1/)
