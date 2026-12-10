@@ -1,63 +1,23 @@
-import { retainedQueryOptions } from './snapshotResult'
-import { useCallback } from 'react'
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
-
-import type {
-  Envelope,
-  NewsArticle,
-  NewsPagePayload,
-  NewsPreviewPayload,
-  NewsThumbnailPayload,
-  NewsTickerSearchPayload,
-} from '@shared/contract'
-import { api, queryKeys } from './client'
-import { forcing } from './queries'
-import { queryFreshness } from './queryPersistence'
+import type { NewsArticle } from '@shared/contract'
 import { FRESHNESS } from '@shared/freshness'
+import { reads } from './reads'
+import { useRead } from './useRead'
 
 /** Refresh the mounted News page on the same five-minute cadence as its source caches. */
-export function useNewsPage(tickers: string[], enabled = tickers.length > 0): UseQueryResult<Envelope<NewsPagePayload>> {
-  return useQuery({
-    queryKey: queryKeys.newsPage(tickers),
-    queryFn: () => api.newsPage({ tickers, force: forcing() }),
+export function useNewsPage(tickers: string[], enabled = tickers.length > 0) {
+  return useRead(reads.newsPage(tickers), {
     enabled,
     refetchInterval: FRESHNESS.newsPage,
     refetchIntervalInBackground: false,
-    staleTime: queryFreshness(queryKeys.newsPage(tickers)),
   })
-}
-
-/**
- * The page's own Refresh, which passes `force` outright rather than relying on the Reload
- * window — without it the main process would answer from its own five-minute TTL cache and
- * the button would look dead.
- */
-export function useRefreshNewsPage(tickers: string[]): () => Promise<void> {
-  const queryClient = useQueryClient()
-  return useCallback(async () => {
-    await queryClient.fetchQuery(retainedQueryOptions(queryClient, {
-      queryKey: queryKeys.newsPage(tickers),
-      queryFn: () => api.newsPage({ tickers, force: true }),
-      staleTime: 0,
-    }))
-  }, [queryClient, tickers])
 }
 
 /**
  * Outside-portfolio ticker news. Its own query, so running a search does not invalidate
  * the page payload and send all three lanes back to the network.
  */
-export function useNewsTickerSearch(
-  tickers: string[],
-): UseQueryResult<Envelope<NewsTickerSearchPayload>> {
-  return useQuery({
-    queryKey: queryKeys.newsTickerSearch(tickers),
-    queryFn: () => api.newsTickerSearch({ tickers }),
-    enabled: tickers.length > 0,
-    refetchInterval: false,
-    staleTime: queryFreshness(queryKeys.newsTickerSearch(tickers)),
-  })
+export function useNewsTickerSearch(tickers: string[]) {
+  return useRead(reads.newsTickerSearch(tickers), { enabled: tickers.length > 0, refetchInterval: false })
 }
 
 /**
@@ -67,19 +27,9 @@ export function useNewsTickerSearch(
  * a selection that has since changed. Nothing like that is needed here: the query key is
  * the article's url, so a late response lands in a cache entry nobody is reading.
  */
-export function useNewsPreview(
-  article: NewsArticle | null,
-): UseQueryResult<Envelope<NewsPreviewPayload>> {
-  const url = article?.url ?? ''
-  return useQuery({
-    queryKey: queryKeys.newsPreview(url),
-    queryFn: () =>
-      api.newsArticle({ url, title: article?.title ?? '', summary: article?.summary ?? '' }),
-    enabled: Boolean(url),
-    refetchInterval: false,
-    staleTime: Infinity,
-    retry: false,
-  })
+export function useNewsPreview(article: NewsArticle | null) {
+  const { url = '', title = '', summary = '' } = article ?? {}
+  return useRead(reads.newsPreview({ url, title, summary }), { enabled: Boolean(url), refetchInterval: false, retry: false })
 }
 
 /**
@@ -89,16 +39,6 @@ export function useNewsPreview(
  * `enabled` is the card's own visibility gate. React Query dedupes by key, so twenty cards
  * sharing a publisher image cost one round trip between them.
  */
-export function useNewsThumbnail(
-  url: string,
-  enabled: boolean,
-): UseQueryResult<Envelope<NewsThumbnailPayload>> {
-  return useQuery({
-    queryKey: queryKeys.newsThumbnail(url),
-    queryFn: () => api.newsThumbnail({ url }),
-    enabled: enabled && Boolean(url),
-    refetchInterval: false,
-    staleTime: Infinity,
-    retry: false,
-  })
+export function useNewsThumbnail(url: string, enabled: boolean) {
+  return useRead(reads.newsThumbnail(url), { enabled: enabled && Boolean(url), refetchInterval: false, retry: false })
 }

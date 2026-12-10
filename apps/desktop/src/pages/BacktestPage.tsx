@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
+import { reads } from '@/api/reads'
+import { useRead } from '@/api/useRead'
 
 import {
   BACKTEST_INTERVALS,
@@ -15,8 +16,7 @@ import {
   DEFAULT_BACKTEST_PAGE_SETTINGS,
   normalizeBacktestPageSettings,
 } from '@shared/backtest'
-import { backtestKey, useBacktest, useBacktestQuotes } from '@/api/backtestQueries'
-import { api } from '@/api/client'
+import { useBacktest, useBacktestQuotes } from '@/api/backtestQueries'
 import { usePortfolio } from '@/api/queries'
 import { useSettings, useSettingsMutation } from '@/api/settingsQueries'
 import { LineChart, type LineSeries } from '@/components/charts/LineChart'
@@ -57,11 +57,7 @@ export function BacktestPage({
   const queryClient = useQueryClient()
   const settingsQuery = useSettings()
   const savedBacktest = normalizeBacktestPageSettings(settingsQuery.data?.data.backtestPage)
-  const startupBacktest = useQuery({
-    queryKey: backtestKey(savedBacktest),
-    queryFn: () => api.backtest(savedBacktest),
-    enabled: false,
-  })
+  const startupBacktest = useRead(reads.backtest(savedBacktest), { enabled: false })
   const saveSettings = useSettingsMutation()
   const portfolioQuery = usePortfolio()
   const mainPortfolio = useMemo(() => {
@@ -248,7 +244,7 @@ export function BacktestPage({
       range,
     }
     const result = await backtest.mutateAsync(request)
-    queryClient.setQueryData(backtestKey(request), result)
+    queryClient.setQueryData(reads.backtest(request).queryKey, result)
     if (result.meta.freshness !== 'failed') setPayload(result.data)
   }, [backtest, compareSymbol, interval, persist, queryClient, range, storedRows])
 

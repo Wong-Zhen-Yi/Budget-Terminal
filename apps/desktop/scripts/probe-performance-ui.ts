@@ -154,7 +154,7 @@ try {
     app.setPath('userData', join(__dirname, 'profile'))
     app.whenReady().then(async () => {
       const window = new BrowserWindow({ show: false, width: 1100, height: 800, webPreferences: {
-        backgroundThrottling: false, sandbox: true, preload: ${JSON.stringify(join(root, 'out/preload/preload.cjs'))},
+        backgroundThrottling: false, offscreen: true, sandbox: true, preload: ${JSON.stringify(join(root, 'out/preload/preload.cjs'))},
       } })
       try {
         await window.loadFile(join(__dirname, 'index.html'))

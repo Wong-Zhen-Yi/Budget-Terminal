@@ -22,9 +22,10 @@ try {
       contents: `
         import { createRoot } from 'react-dom/client'
         import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-        import { useRefreshBitcoin } from './src/api/bitcoinQueries'
+        import { reads } from './src/api/reads'
+        import { useRefreshRead } from './src/api/useRead'
         import { BitcoinPage } from './src/pages/BitcoinPage'
-        function Page() { window.reloadBitcoin = useRefreshBitcoin(); return <BitcoinPage onStatusChange={panels => { window.panels = panels }} /> }
+        function Page() { const refreshRead = useRefreshRead(); window.reloadBitcoin = () => refreshRead(reads.bitcoin()); return <BitcoinPage onStatusChange={panels => { window.panels = panels }} /> }
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
         const check = (ok, message) => { if (!ok) throw Error(message) }
         const settle = () => new Promise(resolve => setTimeout(resolve, 150))

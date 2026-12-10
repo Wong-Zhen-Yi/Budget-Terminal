@@ -91,12 +91,13 @@ try {
   // The Charts store reads window.localStorage (pop-out windows get a read-only view).
   const previousWindow = (globalThis as { window?: object }).window
   Object.assign(globalThis, { window: { ...previousWindow, localStorage: globalThis.localStorage, location: { hash: '' } } })
-  const { buildTasks, subscribeStartupRequestInputs } = await import('../src/api/prefetch.js')
+  const { buildTasks } = await import('../src/api/prefetch.js')
+  const { subscribeStartupInputs } = await import('../src/api/startupInputs.js')
   const { useChartsStore } = await import('../src/stores/charts.js')
   useChartsStore.persist.setOptions({ storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } })
   let plans = 0
   const plan = () => { plans++; buildTasks(undefined, undefined, { stocks: '', fundamentals: '' }, { year: 2026, month: 1, earningsYear: 2026, ipoYear: 2026 }) }
-  const stops = baseline ? [useChartsStore.subscribe(plan)] : subscribeStartupRequestInputs(plan)
+  const stops = baseline ? [useChartsStore.subscribe(plan)] : subscribeStartupInputs(plan)
   for (let index = 0; index < 5; index++) {
     useChartsStore.getState().setSplitterRatio(0.5 + index * 0.05)
     await wait(125) // Distinct edits outside the production 100 ms reconciliation window.

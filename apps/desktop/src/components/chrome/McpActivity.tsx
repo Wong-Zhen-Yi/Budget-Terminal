@@ -1,10 +1,9 @@
-import { useQuery } from '@/api/progressiveQuery'
 import { api } from '@/api/client'
+import { reads } from '@/api/reads'
+import { useRead } from '@/api/useRead'
 
 export function McpActivity() {
-  const { data, error } = useQuery({
-    queryKey: ['mcpStatus'],
-    queryFn: () => api.mcpStatus(),
+  const { data, error } = useRead(reads.mcpStatus(), {
     refetchInterval: api.onLiveStatusChanged ? 30_000 : 500,
     staleTime: 0,
     retry: false,

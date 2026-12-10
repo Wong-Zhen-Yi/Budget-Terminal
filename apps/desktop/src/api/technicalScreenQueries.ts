@@ -1,18 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
 
 import type { Envelope, TechnicalScanPayload } from '@shared/contract'
 import { api, queryKeys } from './client'
-import { queryFreshness } from './queryPersistence'
+import { reads } from './reads'
+import { useRead } from './useRead'
 
 /** Disabled queries still read the persisted renderer snapshot without starting a scan. */
 export function useTechnicalSnapshot() {
-  return useQuery({
-    queryKey: queryKeys.technicalScreen,
-    queryFn: () => api.technicalScan(),
-    enabled: false,
-    staleTime: queryFreshness(queryKeys.technicalScreen),
-  })
+  return useRead(reads.technicalScan(), { enabled: false })
 }
 
 export function useTechnicalScan() {

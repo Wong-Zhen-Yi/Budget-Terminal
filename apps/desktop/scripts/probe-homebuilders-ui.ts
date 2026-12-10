@@ -22,7 +22,8 @@ try {
       import { HomebuildersPage } from './src/pages/HomebuildersPage'
       import { homebuilderFixture } from './scripts/fixtures/homebuilders'
       import { buildTasks } from './src/api/prefetch'
-      import { useRefreshHomebuilders } from './src/api/homebuildersQueries'
+      import { reads } from './src/api/reads'
+      import { useRefreshRead } from './src/api/useRead'
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, refetchOnWindowFocus: false } } })
       const check = (value, message) => { if (!value) throw Error(message) }
       const settle = () => new Promise(resolve => setTimeout(resolve, 180))
@@ -43,7 +44,8 @@ try {
       }
       window.api.openExternal = async url => { opened = url }
       function Page() {
-        window.reloadHomebuilders = useRefreshHomebuilders()
+        const refreshRead = useRefreshRead()
+        window.reloadHomebuilders = () => refreshRead(reads.homebuilders())
         return <HomebuildersPage onStatusChange={() => {}} onNavigate={(tab, symbol) => { navigation = [tab, symbol] }} />
       }
       const host = createRoot(document.getElementById('root'))

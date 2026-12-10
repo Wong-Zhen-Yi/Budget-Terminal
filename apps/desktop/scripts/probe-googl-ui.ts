@@ -21,7 +21,8 @@ try {
     import { googlFixture } from './scripts/fixtures/googl'
     import { emptyGooglPayload } from './electron/shared/googl'
     import { buildTasks } from './src/api/prefetch'
-    import { useRefreshGoogl } from './src/api/googlQueries'
+    import { reads } from './src/api/reads'
+    import { useRefreshRead } from './src/api/useRead'
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, refetchOnWindowFocus: false, gcTime: Infinity } } })
     const check = (value, message) => { if (!value) throw Error(message) }
     const settle = () => new Promise(resolve => setTimeout(resolve, 180))
@@ -37,7 +38,8 @@ try {
     }
     window.api.openExternal = async url => { opened = url }
     function Page() {
-      window.reloadGoogl = useRefreshGoogl()
+      const refreshRead = useRefreshRead()
+      window.reloadGoogl = () => refreshRead(reads.googl())
       return <GooglPage onStatusChange={panels => { window.statuses = panels }} onNavigate={(tab, symbol) => { navigation = [tab, symbol] }} />
     }
     const host = createRoot(document.getElementById('root'))

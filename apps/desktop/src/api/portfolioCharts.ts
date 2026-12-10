@@ -1,7 +1,7 @@
 import { hashKey, type QueryKey } from '@tanstack/react-query'
 import type { ChartsInterval, ChartsRange, Envelope, PortfolioPayload, TimeframeLabel } from '@shared/contract'
-import { api, queryKeys } from './client'
 import { queryFreshness } from './queryPersistence'
+import { reads, type Read } from './reads'
 import { registerSnapshot } from './snapshotHealth'
 import { StartupLoadError } from './warmQueue'
 
@@ -38,22 +38,15 @@ export function portfolioChartTargets(payload: PortfolioPayload | undefined, vie
   const symbols = [...new Set((payload?.portfolios ?? []).flatMap(book => book.tickers)
     .map(symbol => symbol.trim().toUpperCase()).filter(Boolean))].sort()
   const targets: PortfolioChartTarget[] = []
+  const add = (tab: PortfolioChartTarget['tab'], label: string, read: Read<Envelope<unknown>>) => targets.push({
+    tab, label, queryKey: read.queryKey,
+    load: (backgroundOrder, force) => read.load({ background: true, backgroundOrder, force }),
+  })
   for (const symbol of symbols) {
-    targets.push({
-      tab: 'dashboard', label: `Portfolio ${symbol} · Dashboard ${views.timeframe}`,
-      queryKey: queryKeys.chart(symbol, views.timeframe),
-      load: (backgroundOrder, force) => api.chart({ symbol, timeframe: views.timeframe, background: true, backgroundOrder, force }),
-    }, {
-      tab: 'stocks', label: `Portfolio ${symbol} · Stocks`,
-      queryKey: queryKeys.stocks(symbol),
-      load: (backgroundOrder, force) => api.stocks({ symbol, background: true, backgroundOrder, force }),
-    })
+    add('dashboard', `Portfolio ${symbol} · Dashboard ${views.timeframe}`, reads.chart(symbol, views.timeframe))
+    add('stocks', `Portfolio ${symbol} · Stocks`, reads.stocks(symbol))
     for (const request of [{ interval: views.interval, range: views.range }, MULTI_CHART_REQUESTS[views.multiInterval]]) {
-      targets.push({
-        tab: 'charts', label: `Portfolio ${symbol} · ${request.interval} ${request.range}`,
-        queryKey: queryKeys.chartsHistory(symbol, request.interval, request.range),
-        load: (backgroundOrder, force) => api.chartsHistory({ symbol, ...request, background: true, backgroundOrder, force }),
-      })
+      add('charts', `Portfolio ${symbol} · ${request.interval} ${request.range}`, reads.chartsHistory({ symbol, ...request }))
     }
   }
   return [...new Map(targets.map(target => [hashKey(target.queryKey), target])).values()]

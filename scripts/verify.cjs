@@ -5,6 +5,7 @@
  *   npm run verify                 typecheck + the page registry + offline probes for the files you changed
  *   npm run verify -- --ui         also build and run the matching Electron *-ui probes
  *   npm run verify -- --base main  compare against a ref instead of the working tree vs HEAD
+ *   npm run verify -- --all        every offline probe and a build, whatever changed (what CI runs)
  *   npm run verify -- --list       print the plan without running it
  *   npm run verify -- ipo charts   add probes by name (probe-<name>.ts)
  *
@@ -26,6 +27,7 @@ const args = process.argv.slice(2)
 const has = name => args.includes(`--${name}`)
 const valueOf = name => { const index = args.indexOf(`--${name}`); return index >= 0 ? args[index + 1] : undefined }
 const ui = has('ui')
+const all = has('all')
 const listOnly = has('list')
 const base = valueOf('base')
 const named = args.filter((value, index) => !value.startsWith('--') && args[index - 1] !== '--base')
@@ -38,6 +40,11 @@ const isUi = name => {
   if (!needsBuild.has(name)) needsBuild.set(name, /out\/(main|renderer|mcp)\b|'out', '(main|renderer)'/.test(readFileSync(join(probeDir, `probe-${name}.ts`), 'utf8')))
   return needsBuild.get(name)
 }
+/** Reads the built app in out/ but never opens Electron, so it also runs where there is no display. (probe:mcp covers mcp.) */
+const isHeadlessBuild = name => name === 'mobile'
+/** Offline probes that open Electron. A CI runner has no display, so `--all` leaves these to a desktop machine. */
+const startsElectron = name => ['auth-acceptance', 'browser', 'cloud-session', 'controller', 'hood-electron', 'notifications-native', 'renderer-startup'].includes(name)
+const hasDisplay = process.platform !== 'linux' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)
 /** Never picked automatically: live-only probes, the maintenance runners and long benchmarks. */
 const manualOnly = name => name.endsWith('-live') || name.startsWith('maintenance') || name === 'cpu-idle'
 
@@ -46,7 +53,8 @@ const RULES = [
   [/^launchers\/|^scripts\/(launch|install|ensure-electron|runtime|linux-sandbox|update|bootstrap|dev\.cjs|demo-session|verify-desktop-build)|^package(-lock)?\.json$/, ['npm:probe:launcher']],
   [/^apps\/desktop\/(mcp\/|electron\/mcp\/)|^plugins\/|electron\/shared\/(contract|operationCatalog|createApi)\.ts$|electron\/(ipc\/serviceHandlers|services\/dispatcher|services\/mobileRoutes)\.ts$|src\/api\/client\.ts$/, ['operations', 'npm:build:mcp', 'npm:probe:mcp']],
   [/agents|^scripts\/check-private-agent-data|\.githooks\//i, ['npm:probe:agent-privacy']],
-  [/src\/api\/(prefetch|startupScheduler|queryPersistence|queries|progressiveQuery|snapshotResult)\.ts$|src\/App\.tsx$|electron\/shared\/navigation\.ts$|src\/stores\/dataHealth/, ['loading', 'readiness-ui', 'navigation']],
+  [/src\/api\//, ['reads']],
+  [/src\/api\/(prefetch|reads|useRead|startupInputs|warmQueue|startupScheduler|queryPersistence|queries|progressiveQuery|snapshotResult)\.ts$|src\/App\.tsx$|electron\/shared\/navigation\.ts$|src\/stores\/dataHealth/, ['loading', 'readiness-ui', 'navigation']],
   [/src\/components\/chrome\//, ['navigation']],
   [/electron\/services\/(appUpdates|packagedUpdates)|electron\/shared\/appUpdate|electron\/buildInfo|electron\.vite\.config|^scripts\/update/, ['app-updates']],
   [/src\/components\/settings\/|src\/pages\/SettingsPage/, ['settings', 'settings-ui']],
@@ -70,6 +78,23 @@ function git(...gitArgs) {
   if (result.status !== 0) throw new Error(`git ${gitArgs.join(' ')} failed: ${result.stderr}`)
   return result.stdout.split('\n').map(line => line.trim()).filter(Boolean)
 }
+/**
+ * Files that must never be tracked, whatever .gitignore says: installed dependencies, and
+ * links to a path that exists on one computer only. One committed node_modules link broke
+ * every fresh worktree and source update.
+ */
+function trackedFileProblems() {
+  const problems = []
+  for (const entry of git('ls-files', '--stage')) {
+    const [details, file] = entry.split('\t')
+    if (file.split('/').includes('node_modules')) problems.push(`${file} is installed dependencies; run: git rm -r --cached ${file}`)
+    else if (details.startsWith('120000 ') && /^([/\\~]|[A-Za-z]:)/.test(git('cat-file', 'blob', details.split(' ')[1]).join(''))) {
+      problems.push(`${file} links to an absolute path on one computer`)
+    }
+  }
+  return problems
+}
+
 const changed = [...new Set([
   ...git('diff', '--name-only', base ?? 'HEAD'),
   ...(base ? [] : git('ls-files', '--others', '--exclude-standard')),
@@ -90,10 +115,11 @@ function tokensFor(file) {
 const selected = new Set(['page-registry'])
 const scripts = new Set()
 const reasons = new Map()
+const skipped = []
 const add = (name, why) => {
   if (name.startsWith('npm:')) { scripts.add(name.slice(4)); if (!reasons.has(name)) reasons.set(name, why); return }
   if (!probes.has(name) || manualOnly(name)) return
-  if (isUi(name) && !ui) return
+  if (isUi(name) && !ui && !(all && isHeadlessBuild(name))) return
   selected.add(name)
   if (!reasons.has(name)) reasons.set(name, why)
 }
@@ -107,6 +133,13 @@ for (const file of changed) {
     }
   }
 }
+if (all) {
+  for (const name of probes) {
+    if (!isUi(name) && !hasDisplay && startsElectron(name)) skipped.push(name)
+    else add(name, 'all')
+  }
+  for (const name of ['probe:launcher', 'probe:agent-privacy', 'probe:mcp']) add(`npm:${name}`, 'all')
+}
 for (const name of named) {
   if (!probes.has(name)) { console.error(`No probe named "${name}" (apps/desktop/scripts/probe-${name}.ts).`); process.exit(2) }
   selected.add(name); reasons.set(name, 'requested')
@@ -114,13 +147,16 @@ for (const name of named) {
 
 const offline = [...selected].filter(name => !isUi(name)).sort()
 const electron = [...selected].filter(isUi).sort()
+const build = all || electron.length > 0
 console.log(`Changed files: ${changed.length}${base ? ` (vs ${base})` : ' (working tree vs HEAD, plus untracked)'}`)
 console.log('Plan:')
+console.log('  tracked files')
 console.log('  typecheck')
 for (const script of scripts) console.log(`  npm run ${script}   ← ${reasons.get(`npm:${script}`)}`)
 for (const name of offline) console.log(`  probe-${name} --offline   ← ${reasons.get(name) ?? 'always'}`)
-if (electron.length) console.log(`  build, then: ${electron.map(name => `probe-${name}`).join(', ')}`)
-if (!ui) console.log('  (add --ui to also build and run the Electron UI probes for these areas)')
+if (build) console.log(`  build${electron.length ? `, then: ${electron.map(name => `probe-${name}`).join(', ')}` : ''}`)
+if (skipped.length) console.log(`  (no display, so not run: ${skipped.map(name => `probe-${name}`).join(', ')})`)
+if (!ui && !all) console.log('  (add --ui to also build and run the Electron UI probes for these areas)')
 if (listOnly) process.exit(0)
 
 const scratch = mkdtempSync(join(tmpdir(), 'budget-verify-'))
@@ -171,7 +207,15 @@ const tsxRun = (file, ...rest) => [process.execPath, [tsxCli, file, ...rest]]
 
 ;(async () => {
   try {
+    const problems = trackedFileProblems()
+    results.push({ label: 'tracked files', ok: !problems.length, seconds: 0, output: problems.join('\n') })
+    console.log(`${problems.length ? 'FAIL' : 'PASS'}  tracked files`)
+    for (const problem of problems) console.log(`      ${problem}`)
     await run('typecheck', ...npmRun('typecheck'))
+    // The build regenerates the MCP schemas, so check the committed ones first.
+    if (scripts.has('probe:mcp')) await run('MCP schemas are current', ...tsxRun(join(desktop, 'mcp/generate-schemas.ts'), '--check'), { cwd: desktop })
+    const built = build ? await run('build', ...npmRun('build'), { timeout: 300_000 }) : false
+    if (!build && scripts.has('probe:mcp')) await run('build:mcp', ...npmRun('build:mcp'))
     for (const script of scripts) await run(`npm run ${script}`, ...npmRun(script), { timeout: 300_000 })
     // Offline probes are independent; run a few at a time.
     const queue = [...offline]
@@ -181,10 +225,8 @@ const tsxRun = (file, ...rest) => [process.execPath, [tsxCli, file, ...rest]]
         await run(`probe-${name}`, ...tsxRun(join(probeDir, `probe-${name}.ts`), '--offline'), { cwd: desktop, env: isolated(name) })
       }
     }))
-    if (electron.length) {
-      if (await run('build', ...npmRun('build'), { timeout: 300_000 })) {
-        for (const name of electron) await run(`probe-${name}`, ...tsxRun(join(probeDir, `probe-${name}.ts`), '--offline'), { cwd: desktop, env: isolated(name), timeout: 300_000 })
-      }
+    if (built) {
+      for (const name of electron) await run(`probe-${name}`, ...tsxRun(join(probeDir, `probe-${name}.ts`), '--offline'), { cwd: desktop, env: isolated(name), timeout: 300_000 })
     }
   } finally {
     rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })

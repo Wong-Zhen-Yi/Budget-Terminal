@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
+import { reads } from '@/api/reads'
+import { useRead } from '@/api/useRead'
 import type { McpPolicy } from '../../../electron/shared/mcpAccess'
 import { api } from '@/api/client'
 import { Panel } from '@/components/ui/Panel'
@@ -46,7 +47,7 @@ export function McpPanel() {
   const [copyMessage, setCopyMessage] = useState('')
   const [mcpClient, setMcpClient] = useState<string>('claude-code')
   const [clientCopy, setClientCopy] = useState('')
-  const { data, error } = useQuery({ queryKey: ['mcpStatus'], queryFn: () => api.mcpStatus(), refetchInterval: api.onLiveStatusChanged ? 30_000 : 5_000 })
+  const { data, error } = useRead(reads.mcpStatus(), { staleTime: 0, refetchInterval: api.onLiveStatusChanged ? 30_000 : 5_000 })
   const permissions = useMutation({
     mutationFn: (policy: McpPolicy) => api.configureMcp(policy),
     onSuccess: status => { client.setQueryData(['mcpStatus'], status) },

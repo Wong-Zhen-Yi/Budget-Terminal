@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { MoneySeries } from '@shared/money'
 import { MONEY_SERIES, moneyGrowth, moneyValue, moneyWindow } from '@shared/money'
-import { useMoney, useRefreshMoney } from '@/api/moneyQueries'
+import { useMoney } from '@/api/moneyQueries'
 import { LineChart } from '@/components/charts/LineChart'
 import { Panel } from '@/components/ui/Panel'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
@@ -33,11 +33,10 @@ function Chart({ row, years, growth, loading }: {
 
 export function MoneyPage({ onStatusChange }: { onStatusChange: (panels: PanelStatus[], sourcePath: string) => void }) {
   const query = useMoney(true)
-  const { refreshing } = useRefreshMoney()
   const [years, setYears] = useState(5)
   const [growth, setGrowth] = useState<1 | 12>(12)
   const [selected, setSelected] = useState('M1SL')
-  const busy = query.isFetching || refreshing
+  const busy = query.isFetching
   const rows: MoneySeries[] = MONEY_SERIES.map((definition) => query.data?.data.rows.find((row) => row.seriesId === definition.seriesId) ?? { ...definition, history: [], fetchedAt: null, status: 'unavailable', error: null })
   const byId = (id: string) => rows.find((row) => row.seriesId === id)!
   const m2 = byId('M2SL')

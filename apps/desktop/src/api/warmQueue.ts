@@ -3,6 +3,7 @@ import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { pinStartupQuery, QUERY_IDLE_MS } from './queryMemory'
 import { queryFreshness, recordCacheDecision } from './queryPersistence'
 import type { Envelope } from '@shared/contract'
+import type { Read } from './reads'
 import { effectiveFreshness, registerSnapshot } from './snapshotHealth'
 import { retainUsableSnapshot, snapshotNeedsHeatmapReplay, StartupLoadError } from './snapshotResult'
 export { StartupLoadError } from './snapshotResult'
@@ -66,6 +67,20 @@ export async function warmStartupQuery<T>(client: QueryClient, options: Paramete
   const result = await warmStartupSnapshot(client, options, observe)
   assertStartupReady(result)
   return result
+}
+
+/** Prepare a page read at startup, in the background lane and under the key its page observes. */
+export function warmRead<T>(client: QueryClient, read: Read<T>, backgroundOrder?: number, observe?: StartupSnapshotObserver): Promise<T> {
+  return warmStartupQuery(client, warmOptions(read, backgroundOrder), observe)
+}
+
+/** The same, returning incomplete data so dependent reads can start before readiness is judged. */
+export function warmReadSnapshot<T>(client: QueryClient, read: Read<T>, backgroundOrder?: number, observe?: StartupSnapshotObserver): Promise<T> {
+  return warmStartupSnapshot(client, warmOptions(read, backgroundOrder), observe)
+}
+
+function warmOptions<T>(read: Read<T>, backgroundOrder?: number) {
+  return { queryKey: read.queryKey, queryFn: () => read.load({ background: true, backgroundOrder }), staleTime: read.staleTime }
 }
 
 /** Start every page without letting a slow or failed page block the others. */

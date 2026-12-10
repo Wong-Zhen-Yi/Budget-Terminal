@@ -43,7 +43,9 @@ The phone UI also comes from Vite in development. See `docs/mobile-access.md` fo
 
 `npm run verify` is the everyday check: typecheck, `probe:page-registry` and the offline probes for
 the files you changed (`--ui` builds and adds the matching Electron UI probes, `--list` prints the
-plan). `npm run render -- <page-id>` renders a page of the built app in a demo profile at several
+plan). `npm run verify -- --all` runs every offline probe and a build; GitHub runs it on each pull
+request and before publishing (`.github/workflows/verify.yml`). It leaves out the probes that open
+Electron when there is no display. `npm run render -- <page-id>` renders a page of the built app in a demo profile at several
 window sizes (`--mobile` for phone sizes) and reports layout overflow; screenshots go to
 `apps/desktop/out/renders/`.
 

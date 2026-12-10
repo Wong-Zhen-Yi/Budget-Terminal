@@ -1,19 +1,17 @@
 import { useCallback, useEffect } from 'react'
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
+import { useQueryClient } from '@tanstack/react-query'
 
 import type {
   Envelope,
-  FxPayload,
   PersonalFinanceMutation,
   PersonalFinancePayload,
 } from '@shared/contract'
 import { api, queryKeys } from './client'
-import { queryFreshness } from './queryPersistence'
+import { reads } from './reads'
 import { FX_REFRESH_MS } from './refreshRates'
-import { forcing } from './queries'
+import { useRead } from './useRead'
 
-export function usePersonalFinance(): UseQueryResult<Envelope<PersonalFinancePayload>> {
+export function usePersonalFinance() {
   const queryClient = useQueryClient()
 
   // The finance book shares `portfolio.json`, so the existing file watcher covers it.
@@ -25,11 +23,7 @@ export function usePersonalFinance(): UseQueryResult<Envelope<PersonalFinancePay
     [queryClient],
   )
 
-  return useQuery({
-    queryKey: queryKeys.personalFinance,
-    queryFn: () => api.personalFinance(),
-    staleTime: Infinity,
-  })
+  return useRead(reads.personalFinance())
 }
 
 /**
@@ -52,12 +46,6 @@ export function useFinanceMutation(): (
   )
 }
 
-export function useFxRate(): UseQueryResult<Envelope<FxPayload>> {
-  return useQuery({
-    queryKey: queryKeys.fx,
-    queryFn: () => api.fx({ force: forcing() }),
-    refetchInterval: FX_REFRESH_MS,
-    refetchIntervalInBackground: false,
-    staleTime: queryFreshness(queryKeys.fx),
-  })
+export function useFxRate() {
+  return useRead(reads.fx(), { refetchInterval: FX_REFRESH_MS, refetchIntervalInBackground: false })
 }

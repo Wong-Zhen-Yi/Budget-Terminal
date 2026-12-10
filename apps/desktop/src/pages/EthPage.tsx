@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, queryKeys } from '@/api/client'
-import { useQuery } from '@/api/progressiveQuery'
-import { forcing } from '@/api/queries'
-import { queryFreshness } from '@/api/queryPersistence'
+import { api } from '@/api/client'
+import { reads } from '@/api/reads'
+import { useRead } from '@/api/useRead'
 import { EthMarketView } from '@/components/eth/EthMarketView'
 import { useSnapshotClock } from '@/api/snapshotHealth'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
@@ -216,12 +215,7 @@ function ActivityHistory({ history, loading }: { history: EthActivityDay[]; load
 }
 
 export function EthPage({ onStatusChange }: { onStatusChange: (panels: PanelStatus[], sourcePath: string) => void }) {
-  const { data, error, isFetching, isPending } = useQuery({
-    queryKey: queryKeys.eth,
-    queryFn: () => api.eth({ force: forcing() }),
-    staleTime: queryFreshness(queryKeys.eth),
-    refetchOnMount: false,
-  })
+  const { data, error, isFetching, isPending } = useRead(reads.eth(), { refetchOnMount: false })
   const now = useSnapshotClock()
   const [linkError, setLinkError] = useState(false)
   const [view, setView] = useState<'network' | 'market'>('network')

@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
 
 import type {
   Envelope,
@@ -9,15 +8,11 @@ import type {
   QuantScanRequest,
 } from '@shared/contract'
 import { api, queryKeys } from './client'
-import { queryFreshness } from './queryPersistence'
+import { reads } from './reads'
+import { useRead } from './useRead'
 
-/** Opening Quant restores its latest 12-hour result but never starts the expensive scan. */
 export function useQuantLatest() {
-  return useQuery({
-    queryKey: queryKeys.quant,
-    queryFn: () => api.quantScan({ latestOnly: true }),
-    staleTime: queryFreshness(queryKeys.quant),
-  })
+  return useRead(reads.quantLatest())
 }
 
 export function useQuantScan() {

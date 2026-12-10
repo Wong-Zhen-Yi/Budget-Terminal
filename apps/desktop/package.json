@@ -13,6 +13,7 @@
   },
   "scripts": {
     "probe:anthropic": "tsx scripts/probe-anthropic.ts",
+    "probe:reads": "tsx scripts/probe-reads.ts --offline",
     "probe:anthropic-ui": "tsx scripts/probe-anthropic-ui.ts",
     "probe:finnhub": "tsx scripts/probe-finnhub.ts",
     "probe:controller": "tsx scripts/probe-controller.ts",

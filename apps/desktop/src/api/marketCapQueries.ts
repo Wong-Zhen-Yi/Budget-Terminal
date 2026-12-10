@@ -1,48 +1,30 @@
 import type { MarketCapTier } from '@shared/contract'
 import { useRef } from 'react'
-import { useQuery } from '@/api/progressiveQuery'
-import { marketCapInTier } from '@shared/marketCap'
-import { api, queryKeys } from './client'
-import { queryFreshness } from './queryPersistence'
-import { forcing } from './queries'
+import { currentPageForced } from './pageProgress'
+import { reads, type Read } from './reads'
+import { useRead } from './useRead'
 
-export function useMarketCap(tier: MarketCapTier) {
+/** A read with its own refresh, which keeps the rows on screen while it runs. */
+function useRefreshableRead<T>(read: Read<T>, enabled = true) {
   const force = useRef(false)
-  const query = useQuery({
-    queryKey: queryKeys.marketCap(tier),
-    queryFn: async () => {
-      const result = await api.marketCap({ tier, force: force.current || forcing() })
-      if (result.data.rows.some((row) => !marketCapInTier(row.marketCap, tier))) {
-        throw new Error('The data service returned a different market-cap range. Restart Budget Terminal to load the updated service.')
-      }
-      return result
-    },
-    staleTime: queryFreshness(queryKeys.marketCap(tier)),
+  const query = useRead(read, {
+    queryFn: () => read.load({ force: force.current || currentPageForced() }),
+    enabled,
     refetchInterval: false,
     refetchOnWindowFocus: false,
   })
   const refresh = async () => {
+    if (!enabled) return
     force.current = true
     try { await query.refetch() } finally { force.current = false }
   }
   return { ...query, refresh }
 }
 
+export function useMarketCap(tier: MarketCapTier) {
+  return useRefreshableRead(reads.marketCap(tier))
+}
+
 export function useMarketCapSales(symbols: string[]) {
-  const force = useRef(false)
-  const key = ['marketCapSales', [...symbols].sort().join(',')] as const
-  const query = useQuery({
-    queryKey: key,
-    queryFn: () => api.marketCapSales({ symbols, force: force.current || forcing() }),
-    enabled: symbols.length > 0,
-    staleTime: queryFreshness(key),
-    refetchInterval: false,
-    refetchOnWindowFocus: false,
-  })
-  const refresh = async () => {
-    if (!symbols.length) return
-    force.current = true
-    try { await query.refetch() } finally { force.current = false }
-  }
-  return { ...query, refresh }
+  return useRefreshableRead(reads.marketCapSales(symbols), symbols.length > 0)
 }

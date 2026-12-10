@@ -52,7 +52,8 @@ try {
       import { useEffect } from 'react'
       import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
       import { HoodPage } from './src/pages/HoodPage'
-      import { useRefreshHood } from './src/api/hoodQueries'
+      import { reads } from './src/api/reads'
+      import { useRefreshRead } from './src/api/useRead'
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
       const check = (ok, message) => { if (!ok) throw Error(message) }
       const settle = () => new Promise(resolve => setTimeout(resolve, 150))
@@ -63,7 +64,8 @@ try {
         check(button, 'Missing button: ' + label); button.click()
       }
       function Page() {
-        const reload = useRefreshHood()
+        const refreshRead = useRefreshRead()
+        const reload = () => refreshRead(reads.hood())
         useEffect(() => { window.reloadAll = reload }, [reload])
         return <HoodPage onStatusChange={panels => { window.health = panels }} onNavigate={(id, symbol) => { window.navigation = [id, symbol] }} />
       }

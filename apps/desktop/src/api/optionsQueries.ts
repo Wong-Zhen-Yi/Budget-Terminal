@@ -1,12 +1,9 @@
-import { fetchRetainedQuery } from './snapshotResult'
 import { useCallback } from 'react'
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
+import { useQueryClient } from '@tanstack/react-query'
 
-import type { Envelope, OptionsChainPayload, OptionsExpirationsPayload } from '@shared/contract'
-import { api, queryKeys } from './client'
-import { queryFreshness } from './queryPersistence'
-import { forcing } from './queries'
+import type { Envelope, OptionsChainPayload } from '@shared/contract'
+import { reads } from './reads'
+import { refreshRead, useRead, useRefreshRead } from './useRead'
 
 /**
  * The Options page's two queries.
@@ -18,33 +15,12 @@ import { forcing } from './queries'
  * same rule as Trading Volumes, News and Crypto.
  */
 
-export function useOptionsChain(
-  symbol: string,
-  expiry: string,
-  enabled: boolean,
-): UseQueryResult<Envelope<OptionsChainPayload>> {
-  return useQuery({
-    queryKey: queryKeys.optionsChain(symbol, expiry),
-    queryFn: () => api.optionsChain({ symbol, expiry, force: forcing() }),
-    enabled: enabled && Boolean(symbol),
-    staleTime: queryFreshness(queryKeys.optionsChain(symbol, expiry)),
-    refetchInterval: false,
-    placeholderData: (previous) => previous,
-  })
+export function useOptionsChain(symbol: string, expiry: string, enabled: boolean) {
+  return useRead(reads.optionsChain(symbol, expiry), { enabled: enabled && Boolean(symbol), refetchInterval: false, placeholderData: previous => previous })
 }
 
-export function useOptionsExpirations(
-  symbol: string,
-  enabled: boolean,
-): UseQueryResult<Envelope<OptionsExpirationsPayload>> {
-  return useQuery({
-    queryKey: queryKeys.optionsExpirations(symbol),
-    queryFn: () => api.optionsExpirations({ symbol, force: forcing() }),
-    enabled: enabled && Boolean(symbol),
-    staleTime: queryFreshness(queryKeys.optionsExpirations(symbol)),
-    refetchInterval: false,
-    placeholderData: (previous) => previous,
-  })
+export function useOptionsExpirations(symbol: string, enabled: boolean) {
+  return useRead(reads.optionsExpirations(symbol), { enabled: enabled && Boolean(symbol), refetchInterval: false, placeholderData: previous => previous })
 }
 
 /** Load Chain: a forced refetch written straight into the cache the hook reads. */
@@ -52,11 +28,11 @@ export function useRefreshOptionsChain(): (symbol: string, expiry: string) => Pr
   const queryClient = useQueryClient()
   return useCallback(
     async (symbol: string, expiry: string) => {
-      const result = await fetchRetainedQuery(queryClient, queryKeys.optionsChain(symbol, expiry), () => api.optionsChain({ symbol, expiry, force: true }))
+      const result = await refreshRead(queryClient, reads.optionsChain(symbol, expiry))
       // The response resolves the expiry itself when the requested one is gone, so the
       // resolved key gets the same payload and the page does not fetch it twice.
       if (result.data.expiry && result.data.expiry !== expiry) {
-        queryClient.setQueryData(queryKeys.optionsChain(symbol, result.data.expiry), result)
+        queryClient.setQueryData(reads.optionsChain(symbol, result.data.expiry).queryKey, result)
       }
     },
     [queryClient],
@@ -79,18 +55,13 @@ export function useSeedOptionsChain(): (
   const queryClient = useQueryClient()
   return useCallback(
     (symbol, expiry, envelope) => {
-      queryClient.setQueryData(queryKeys.optionsChain(symbol, expiry), envelope)
+      queryClient.setQueryData(reads.optionsChain(symbol, expiry).queryKey, envelope)
     },
     [queryClient],
   )
 }
 
 export function useRefreshOptionsExpirations(): (symbol: string) => Promise<void> {
-  const queryClient = useQueryClient()
-  return useCallback(
-    async (symbol: string) => {
-      await fetchRetainedQuery(queryClient, queryKeys.optionsExpirations(symbol), () => api.optionsExpirations({ symbol, force: true }))
-    },
-    [queryClient],
-  )
+  const refresh = useRefreshRead()
+  return useCallback(async (symbol: string) => { await refresh(reads.optionsExpirations(symbol)) }, [refresh])
 }

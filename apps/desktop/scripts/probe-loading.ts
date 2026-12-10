@@ -455,18 +455,18 @@ for (const task of backtestTasks) assert.equal(policyCalls.get(task.id), 1, 'Bac
 policyScheduler.stop()
 assert.equal(policyTimers.size, 0)
 
-const { backtestQuotesKey } = await import('../src/api/backtestQueries.js')
+const { reads } = await import('../src/api/reads.js')
 const { applyEquityMarketUpdate } = await import('../src/api/equityStream.js')
 const backtestQuoteClient = new QueryClient()
 Object.assign(window.api, { quotes: async () => ok({ macro: {}, holdings: {
   AAPL: { symbol: 'AAPL', price: 100, change: 1, absChange: 1 },
 }, missing: [] }, 'fixture') })
 await backtestTasks.find(task => task.label === 'Backtest quotes')!.run(backtestQuoteClient)
-const savedQuote = backtestQuoteClient.getQueryData(backtestQuotesKey(['AAPL']))
+const savedQuote = backtestQuoteClient.getQueryData(reads.backtestQuotes(['AAPL']).queryKey)
 assert(savedQuote, 'Backtest quotes must be available before its page is visited')
 backtestQuoteClient.setQueryData(['quotes', 'AAPL'], savedQuote)
 applyEquityMarketUpdate(backtestQuoteClient, { candles: [], quotes: [{ symbol: 'AAPL', price: 200, change: 2, absChange: 2 }] })
-assert.equal(backtestQuoteClient.getQueryData(backtestQuotesKey(['AAPL'])), savedQuote, 'Live marks must not update Backtest quotes')
+assert.equal(backtestQuoteClient.getQueryData(reads.backtestQuotes(['AAPL']).queryKey), savedQuote, 'Live marks must not update Backtest quotes')
 assert.equal(backtestQuoteClient.getQueryData<import('../electron/shared/contract.js').Envelope<import('../electron/shared/contract.js').QuotesPayload>>(['quotes', 'AAPL'])?.data.holdings.AAPL.price, 200, 'Other pages must continue receiving live quote updates')
 backtestQuoteClient.clear()
 console.log('Refresh policy checks passed: hourly company/FX snapshots, 30-minute Heatmap, retained startup loads and Backtest quote/maintenance isolation.')
@@ -1010,8 +1010,6 @@ Object.defineProperty(globalThis, 'window', {
 })
 const metricsClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 try {
-  const { queryKeys } = await import('../src/api/client.js')
-  const { positionsSignature } = await import('../src/api/portfolioQueries.js')
   const { MetricsTab } = await import('../src/components/portfolio/MetricsTab.js')
   const positions = [{ ticker: 'AAPL', shares: 10 }]
   const history = ok<AnalyticsPayload>({
@@ -1020,7 +1018,7 @@ try {
     benchmarkSymbol: 'SPY', lookback: '1y', startDate: '2025-01-01', endDate: '2026-01-01',
     historyPoints: 252, includedTickers: ['AAPL'], excludedTickers: [], note: '', reason: '',
   })
-  const key = queryKeys.analytics(positionsSignature(positions, 0), 'SPY', '1y')
+  const key = reads.analytics(positions, 0, {}, 'SPY', '1y').queryKey
   metricsClient.setQueryData(key, history)
   const render = (currentValues: Record<string, number>, valuationComplete = true) => renderToStaticMarkup(
     createElement(QueryClientProvider, { client: metricsClient },

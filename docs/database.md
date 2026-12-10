@@ -124,8 +124,8 @@ Prefer extending an existing synced document when the data is clearly the same d
 
 1. Define a Zod schema in the store module. Local reads may repair with `.catch` / defaults; document which fields are required for a healthy file.
 2. Implement `read` / `mutate` (or `replace` for whole-document restore) with an exclusive write queue and atomic persist.
-3. Expose IPC through `contract.ts` → `createApi.ts` → `serviceHandlers.ts`. Return `Envelope<T>`.
-4. If MCP should edit it, classify the channel in `electron/mcp/routes.ts`, add catalog/permissions entries, call `checkRecordRevision` before mutate, and run `npm run build:mcp` / `probe:mcp`.
+3. Expose IPC through `contract.ts` → `operationCatalog.ts` → `dispatcher.ts`. Return `Envelope<T>`.
+4. If MCP should edit it, give the operation MCP transports in `operationCatalog.ts`, add catalog/permissions entries, call `checkRecordRevision` before mutate, and run `npm run build:mcp` / `probe:mcp`.
 5. Publish `savedDataChanged` (or the store's existing notify path) after a successful write so sync and UI stay coherent.
 6. Add an offline probe under `apps/desktop/scripts/probe-<area>.ts` that points `APPDATA` / `LOCALAPPDATA` / `BUDGET_TERMINAL_DATA_DIR` at temp dirs **before** imports.
 

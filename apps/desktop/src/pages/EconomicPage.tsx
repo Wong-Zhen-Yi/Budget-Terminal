@@ -8,7 +8,7 @@ import {
   rowsForGroup,
   searchRows,
 } from '@shared/economic'
-import { useEconomic, useRefreshEconomic } from '@/api/economicQueries'
+import { useEconomic } from '@/api/economicQueries'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
 import { EconomicGroupTable, EconomicOverviewTable } from '@/components/economic/EconomicTable'
 import { HeadlineStrip } from '@/components/economic/HeadlineStrip'
@@ -92,9 +92,8 @@ export function EconomicPage({
   const selectSeries = useEconomicPage((state) => state.selectSeries)
 
   const query = useEconomic(true)
-  const { refreshing } = useRefreshEconomic()
   const payload = query.data?.data
-  const busy = refreshing || query.isFetching
+  const busy = query.isFetching
 
   useEffect(() => {
     onStatusChange([{ label: 'Economic', envelope: query.data, error: query.error, enabled: query.isEnabled, loading: query.isFetching }], '')

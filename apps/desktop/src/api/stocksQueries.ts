@@ -1,22 +1,12 @@
-import { retainedQueryOptions } from './snapshotResult'
 import { useCallback } from 'react'
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { useQuery } from '@/api/progressiveQuery'
 
 import type { Envelope, StocksPayload } from '@shared/contract'
-import { api, queryKeys } from './client'
-import { forcing } from './queries'
-import { queryFreshness } from './queryPersistence'
+import { reads } from './reads'
+import { useRead, useRefreshRead } from './useRead'
 
-export function useStocks(
-  symbol: string,
-  snapshot: StocksPayload | null,
-): UseQueryResult<Envelope<StocksPayload>> {
-  return useQuery({
-    queryKey: queryKeys.stocks(symbol),
-    queryFn: () => api.stocks({ symbol, force: forcing() }),
+export function useStocks(symbol: string, snapshot: StocksPayload | null) {
+  return useRead(reads.stocks(symbol), {
     enabled: Boolean(symbol),
-    staleTime: queryFreshness(queryKeys.stocks(symbol)),
     placeholderData:
       snapshot?.symbol === symbol
         ? {
@@ -29,14 +19,6 @@ export function useStocks(
 }
 
 export function useRefreshStocks(): (symbol: string) => Promise<Envelope<StocksPayload>> {
-  const queryClient = useQueryClient()
-  return useCallback(
-    (symbol) =>
-      queryClient.fetchQuery(retainedQueryOptions(queryClient, {
-        queryKey: queryKeys.stocks(symbol),
-        queryFn: () => api.stocks({ symbol, force: true }),
-        staleTime: 0,
-      })),
-    [queryClient],
-  )
+  const refresh = useRefreshRead()
+  return useCallback((symbol) => refresh(reads.stocks(symbol)), [refresh])
 }

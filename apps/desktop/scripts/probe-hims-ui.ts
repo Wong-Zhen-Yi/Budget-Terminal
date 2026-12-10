@@ -52,7 +52,8 @@ try {
       import { useEffect } from 'react'
       import { QueryClient, QueryClientProvider, dehydrate, hydrate } from '@tanstack/react-query'
       import { HimsPage } from './src/pages/HimsPage'
-      import { useRefreshHims } from './src/api/himsQueries'
+      import { reads } from './src/api/reads'
+      import { useRefreshRead } from './src/api/useRead'
       import { buildTasks } from './src/api/prefetch'
       import { queryFreshness, rendererQueryPersister, shouldPersistRemoteQuery, RENDERER_CACHE_BUSTER } from './src/api/queryPersistence'
       let client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -65,7 +66,8 @@ try {
         check(button, 'Missing button: ' + label); button.click()
       }
       function Page() {
-        const reload = useRefreshHims()
+        const refreshRead = useRefreshRead()
+        const reload = () => refreshRead(reads.hims())
         useEffect(() => { window.reloadAll = reload }, [reload])
         return <HimsPage onStatusChange={panels => { window.health = panels }} onNavigate={(id, symbol) => { window.navigation = [id, symbol] }} />
       }

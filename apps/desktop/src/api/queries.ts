@@ -3,21 +3,16 @@ import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useQuery } from '@/api/progressiveQuery'
 
 import type {
-  ChartPayload,
   Envelope,
-  FundamentalsPayload,
-  NewsPayload,
   PortfolioMutation,
-  OptionsPayload,
   PortfolioPayload,
-  QuotesPayload,
-  TargetsPayload,
   TimeframeLabel,
 } from '@shared/contract'
 import { currentPageForced } from './pageProgress'
 import { api, queryKeys } from './client'
 import { NEWS_REFRESH_MS, QUOTE_REFRESH_MS } from './refreshRates'
-import { queryFreshness } from './queryPersistence'
+import { reads } from './reads'
+import { useRead } from './useRead'
 import { readPortfolioWithCharts } from '@/stores/charts'
 
 /** True only within the focused page query being explicitly reloaded. */
@@ -44,10 +39,8 @@ export function usePortfolio(): UseQueryResult<Envelope<PortfolioPayload>> {
   })
 }
 
-export function useQuotes(holdings: string[], includeMacro = false): UseQueryResult<Envelope<QuotesPayload>> {
-  return useQuery({
-    queryKey: queryKeys.quotes(holdings),
-    queryFn: () => api.quotes({ holdings, force: forcing() }),
+export function useQuotes(holdings: string[], includeMacro = false) {
+  return useRead(reads.quotes(holdings), {
     enabled: includeMacro || holdings.length > 0,
     refetchInterval: query => {
       const meta = query.state.data?.meta
@@ -59,59 +52,31 @@ export function useQuotes(holdings: string[], includeMacro = false): UseQueryRes
   })
 }
 
-export function useChart(
-  symbol: string,
-  timeframe: TimeframeLabel,
-): UseQueryResult<Envelope<ChartPayload>> {
-  return useQuery({
-    queryKey: queryKeys.chart(symbol, timeframe),
-    queryFn: () => api.chart({ symbol, timeframe, force: forcing() }),
-    enabled: Boolean(symbol),
-    staleTime: queryFreshness(queryKeys.chart(symbol, timeframe)),
-  })
+export function useChart(symbol: string, timeframe: TimeframeLabel) {
+  return useRead(reads.chart(symbol, timeframe), { enabled: Boolean(symbol) })
 }
 
-export function useOptions(symbol: string): UseQueryResult<Envelope<OptionsPayload>> {
-  return useQuery({
-    queryKey: queryKeys.options(symbol),
-    queryFn: () => api.options({ symbol, force: forcing() }),
-    enabled: Boolean(symbol),
-    staleTime: queryFreshness(queryKeys.options(symbol)),
-  })
+export function useOptions(symbol: string) {
+  return useRead(reads.options(symbol), { enabled: Boolean(symbol) })
 }
 
-export function useTargets(tickers: string[]): UseQueryResult<Envelope<TargetsPayload>> {
-  return useQuery({
-    queryKey: queryKeys.targets(tickers),
-    queryFn: () => api.targets({ tickers, force: forcing() }),
-    enabled: tickers.length > 0,
-    staleTime: queryFreshness(queryKeys.targets(tickers)),
-  })
+export function useTargets(tickers: string[]) {
+  return useRead(reads.targets(tickers), { enabled: tickers.length > 0 })
 }
 
-export function useNews(tickers: string[], live = false): UseQueryResult<Envelope<NewsPayload>> {
-  return useQuery({
-    queryKey: queryKeys.news(tickers),
+export function useNews(tickers: string[], live = false) {
+  const read = reads.news(tickers)
+  return useRead(read, {
     // Live polling and its Refresh button must bypass the service's longer TTL.
-    queryFn: () => api.news({ tickers, force: live || forcing() }),
+    queryFn: () => read.load({ force: live || forcing() }),
     enabled: tickers.length > 0,
     refetchInterval: live ? NEWS_REFRESH_MS : false,
     refetchIntervalInBackground: false,
-    staleTime: queryFreshness(queryKeys.news(tickers)),
   })
 }
 
-/**
- * Reload (F5): drop every cached answer and refetch what is on screen. `force` on the
- * main-process side bypasses its TTL cache too, so this really does go back to Yahoo.
- */
-export function useFundamentals(tickers: string[]): UseQueryResult<Envelope<FundamentalsPayload>> {
-  return useQuery({
-    queryKey: queryKeys.fundamentals(tickers),
-    queryFn: () => api.fundamentals({ tickers, force: forcing() }),
-    enabled: tickers.length > 0,
-    staleTime: queryFreshness(queryKeys.fundamentals(tickers)),
-  })
+export function useFundamentals(tickers: string[]) {
+  return useRead(reads.fundamentals(tickers), { enabled: tickers.length > 0 })
 }
 
 /**
