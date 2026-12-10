@@ -244,10 +244,11 @@ try {
       const sync = card('cloud-sync')
       check(visible(sync) && sync.textContent.includes('works normally without a cloud connection'), 'Local-first sync controls missing')
       const showAuth = [...sync.querySelectorAll('label')].find(label => label.textContent.includes('Show sign-in popup at startup')).querySelector('input')
-      check(showAuth.checked, 'Sign-in popup must be enabled by default')
+      check(!showAuth.checked, 'Sign-in popup must be off by default')
       showAuth.click(); await wait(40)
-      check(!showAuth.checked && JSON.parse(localStorage.getItem('budget-terminal:auth-prompt')).state.hidden, 'Popup preference must persist')
+      check(showAuth.checked && JSON.parse(localStorage.getItem('budget-terminal:auth-prompt-v2')).state.hidden === false, 'Popup preference must persist when enabled')
       showAuth.click(); await wait(40)
+      check(!showAuth.checked && JSON.parse(localStorage.getItem('budget-terminal:auth-prompt-v2')).state.hidden === true, 'Disabling the popup must persist')
       check(!sync.querySelector('input[type=url]'), 'Settings must use the shared endpoint without asking for a URL')
       window.googleNotConfigured = true
       clickText(sync, 'Sign in with Google'); await wait(80)
