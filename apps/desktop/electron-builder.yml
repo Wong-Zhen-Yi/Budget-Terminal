@@ -1,5 +1,6 @@
 # Packaged installers for the update contract in docs/updates.md.
 # Windows NSIS must accept `/S --updated --force-run`. Linux ships as an AppImage.
+# macOS ships as a DMG (local `npm run package:mac` on a Mac; not in the release matrix yet).
 appId: com.budgetterminal.app
 productName: Budget Terminal
 copyright: Copyright © Budget Terminal contributors
@@ -35,6 +36,21 @@ nsis:
   installerIcon: resources/budget-terminal-icon.ico
   uninstallerIcon: resources/budget-terminal-icon.ico
   deleteAppDataOnUninstall: false
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        # Add x64 / universal here and matching darwin-* manifest assets when Intel CI exists.
+  category: public.app-category.finance
+  icon: resources/budget-terminal-icon.png
+  # Unsigned local packages; Gatekeeper will require right-click → Open until notarized.
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  identity: null
+dmg:
+  artifactName: Budget-Terminal.${ext}
+  title: Budget Terminal
 linux:
   target:
     - target: AppImage
