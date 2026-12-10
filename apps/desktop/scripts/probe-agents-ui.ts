@@ -189,7 +189,7 @@ try {
         check(localModel.querySelector('button')?.textContent === 'Use local model', 'Use local model is on the page')
         await click('Controls')
         check(!document.getElementById('agent-controls').hidden, 'Controls can be expanded')
-        check(document.querySelector('.agents-cli-settings').textContent.includes('Ollama') && document.querySelector('[aria-label="Check Claude Code, Codex and Ollama again"]'), 'Ollama is listed with Claude Code and Codex')
+        check(document.querySelector('.agents-cli-settings').textContent.includes('Grok Build') && document.querySelector('.agents-cli-settings').textContent.includes('Ollama') && document.querySelector('[aria-label="Check Claude Code, Codex, Grok and Ollama again"]'), 'Grok and Ollama are listed with Claude Code and Codex')
         check(document.querySelector('[role=switch]').getAttribute('aria-checked') === 'false', 'Autonomy starts off')
         await select('agent-run-limit', '20')
         check(commands.at(-1).type === 'configureRun' && commands.at(-1).minutes === 20 && document.getElementById('agent-run-limit').value === '20', 'Manual research budget is configurable')

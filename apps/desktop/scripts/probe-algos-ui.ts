@@ -30,8 +30,10 @@ try {
       const bars = closes.map((close, index) => ({ time: Math.floor(Date.parse('2023-01-03T00:00:00Z') / 1000) + index * 86400, close }))
       const payload = { ...runAlgos(bars), symbol: 'AAPL' }
       let calls = 0
+      let hold
       window.api.algos = async request => {
         calls += 1
+        await hold
         return { data: { ...payload, symbol: String(request.symbol || 'AAPL').toUpperCase() }, errors: [], meta: { source: 'Algos fixture', fetchedAt: Date.now(), freshness: 'fresh' } }
       }
       window.checkLayout = () => {
@@ -60,7 +62,11 @@ try {
         check(text().includes('EMA 8'), 'EMA overlays missing')
         document.querySelector('[aria-label="Range"] button').click(); await settle()
         check(calls === 1, 'Range change fetched again')
-        useAlgosPage.getState().setSymbol('MSFT'); await settle(300)
+        let release; hold = new Promise(resolve => { release = resolve })
+        useAlgosPage.getState().setSymbol('MSFT'); await settle()
+        check([...document.querySelectorAll('.algos-stance')].every(stance => stance.textContent === '—'), 'The previous symbol\\'s stance is shown under the new symbol')
+        release(); await settle(300)
+        check([...document.querySelectorAll('.algos-stance')].every(stance => /Buy|Sell|Flat/.test(stance.textContent)), 'The new symbol\\'s stance did not load')
         check(calls === 2, 'Symbol change did not load the new book')
         check(document.querySelector('[aria-label="Symbol"]').value === 'MSFT', 'Symbol field did not follow the saved symbol')
         window.checkLayout()

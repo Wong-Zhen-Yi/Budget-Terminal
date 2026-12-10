@@ -8,6 +8,7 @@ import { CliAgentClient, cliAgentModels, compareModelVersions } from '../electro
 import { CodexAccount, CodexAgent, findCodex } from '../electron/services/codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient, claudeCodeArguments, claudeCodeEnvironment, claudeCodeModels, claudeCodeToolResult, findClaude } from '../electron/services/claudeCodeClient.js'
 import { OllamaAccount, OllamaClient, filterOllamaTools, findOllama, ollamaEndpoint, ollamaNoModel, ollamaServeEnvironment, suitableOllamaModel, type OllamaCandidate } from '../electron/services/ollamaClient.js'
+import { GrokAccount, GrokClient, findGrok, grokDisplayName, grokEnvironment, grokModelCatalog, grokPermissionAllowed } from '../electron/services/grokClient.js'
 import { agentFailureReason } from '../electron/shared/agentRuns.js'
 import { gpusFromPci, hasDiscreteGpu, parseWindowsDisplayDrivers, pciDeviceName, readLinuxGpus } from '../electron/services/discreteGpu.js'
 import { createServer, type Server, type ServerResponse } from 'node:http'
@@ -28,6 +29,7 @@ const row = (model: string) => ({ model, displayName: model, defaultReasoningEff
 
 const fakeClaude = join(directory, 'fake-claude.cjs')
 const fakeCodex = join(directory, 'fake-codex.cjs')
+const fakeGrok = join(directory, 'fake-grok.cjs')
 const log = join(directory, 'fake-cli.jsonl')
 await writeFile(fakeClaude, String.raw`const fs = require('fs'); const args = process.argv.slice(2)
 const record = value => fs.appendFileSync(process.env.FAKE_CLI_LOG, JSON.stringify({ cli: 'claude', pid: process.pid, ...value }) + '\n')
@@ -133,6 +135,61 @@ process.stdin.on('data', chunk => {
   }
 })
 `)
+await writeFile(fakeGrok, String.raw`const fs = require('fs'); const http = require('http'); const args = process.argv.slice(2)
+const record = value => fs.appendFileSync(process.env.FAKE_CLI_LOG, JSON.stringify({ cli: 'grok', ...value }) + '\n')
+if (args[0] === 'models') {
+  if (process.env.FAKE_GROK_SIGNED_OUT) { console.log('You are not authenticated. Run grok login.'); process.exit(1) }
+  console.log('Default model: grok-4.6\nAvailable models:\n- grok-4.6\n- grok-4-1-fast (fast)\n- grok-4-fast\n- grok-code-fast-1\n- grok-3-mini\nYou are logged in as person@example.com')
+  process.exit(0)
+}
+if (args[0] === 'sessions') { record({ type: 'delete', id: args[2] }); process.exit(0) }
+record({ type: 'start', args, apiKey: process.env.XAI_API_KEY ?? null, memory: process.env.GROK_MEMORY ?? null, updater: process.env.GROK_DISABLE_AUTOUPDATER ?? null, cursorMcps: process.env.GROK_CURSOR_MCPS_ENABLED ?? null, claudeMcps: process.env.GROK_CLAUDE_MCPS_ENABLED ?? null })
+const out = value => process.stdout.write(JSON.stringify(value) + '\n')
+let buffer = '', sessionId = 'grok-session-1', mcp = null
+const pending = new Map()
+let sequence = 1000
+const ask = (method, params) => new Promise(resolve => { const id = ++sequence; pending.set(id, resolve); out({ jsonrpc: '2.0', id, method, params }) })
+const post = (url, headers, body) => new Promise(resolve => {
+  const target = new URL(url)
+  const req = http.request({ hostname: target.hostname, port: target.port, path: target.pathname, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), ...headers } }, res => {
+    const chunks = []; res.on('data', chunk => chunks.push(chunk)); res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf8') }))
+  })
+  req.on('error', error => resolve({ status: 0, body: String(error) })); req.end(body)
+})
+const turn = async packet => {
+  record({ type: 'prompt', text: JSON.stringify(packet.params.prompt) })
+  const shell = await ask('session/request_permission', { sessionId, toolCall: { toolCallId: 'shell-1', title: 'run_terminal_cmd' }, options: [{ optionId: 'allow', kind: 'allow_once', name: 'Allow' }, { optionId: 'reject', kind: 'reject_once', name: 'Reject' }] })
+  const web = await ask('session/request_permission', { sessionId, toolCall: { toolCallId: 'web-1', title: 'web_search' }, options: [{ optionId: 'allow', kind: 'allow_once', name: 'Allow' }, { optionId: 'reject', kind: 'reject_once', name: 'Reject' }] })
+  record({ type: 'permission', shell: shell.outcome, web: web.outcome })
+  out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'Looking.' } } } })
+  out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'tool_call', toolCallId: 'web-1', title: 'web_search', status: 'completed' } } })
+  out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Checking the portfolio.' } } } })
+  const bad = await post(mcp.url, { Authorization: 'Bearer nope' }, JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }))
+  const evil = await post(mcp.url, { Authorization: 'Bearer ' + mcp.token, Origin: 'https://evil.example' }, JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }))
+  const called = await post(mcp.url, { Authorization: 'Bearer ' + mcp.token }, JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'budget_terminal_portfolio', arguments: { request: '{}' } } }))
+  record({ type: 'toolResult', bad: bad.status, evil: evil.status, result: called.body })
+  out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: ' Evidence ' + (/CLI_EVIDENCE/.test(called.body) ? 'CLI_EVIDENCE' : 'missing') + ' confirmed.' } } } })
+  out({ jsonrpc: '2.0', id: packet.id, result: { stopReason: 'end_turn' } })
+}
+process.stdin.on('data', chunk => {
+  buffer += chunk
+  let newline
+  while ((newline = buffer.indexOf('\n')) >= 0) {
+    const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
+    const packet = JSON.parse(line)
+    if (packet.method === undefined) { const resolve = pending.get(packet.id); pending.delete(packet.id); resolve?.(packet.result); continue }
+    record({ type: 'request', method: packet.method, params: packet.params })
+    if (packet.method === 'initialize') out({ jsonrpc: '2.0', id: packet.id, result: { protocolVersion: 1, capabilities: { mcpCapabilities: { http: true }, promptCapabilities: { image: true } } } })
+    else if (packet.method === 'session/new') {
+      const server = packet.params.mcpServers[0]
+      mcp = { url: server.url, token: server.headers.find(entry => entry.name === 'Authorization').value.replace(/^Bearer /, '') }
+      out({ jsonrpc: '2.0', id: packet.id, result: { sessionId } })
+    } else if (packet.method === 'session/set_config_option') out({ jsonrpc: '2.0', id: packet.id, result: {} })
+    else if (packet.method === 'session/prompt') void turn(packet)
+    else if (packet.id !== undefined) out({ jsonrpc: '2.0', id: packet.id, error: { message: 'Unsupported ' + packet.method } })
+  }
+})
+`)
 const records = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line) as Record<string, any>) : []
 const saved = { log: process.env.FAKE_CLI_LOG, key: process.env.ANTHROPIC_API_KEY }
 process.env.FAKE_CLI_LOG = log
@@ -144,6 +201,16 @@ try {
   assert.deepEqual(cliAgentModels('codex', [row('gpt-6.2-sol'), row('gpt-6.1-terra'), row('gpt-6-luna'), row('gpt-5.6-luna'), { ...row('gpt-7-luna'), hidden: true }]).map(model => model.model), ['gpt-6-luna'])
   assert.deepEqual(cliAgentModels('claude-code', [row('claude-opus-5-5'), row('claude-haiku-4-5-20251001'), row('claude-haiku-5-5'), row('claude-haiku-4-5')]).map(model => model.model), ['claude-haiku-5-5'])
   assert.deepEqual(cliAgentModels('codex', [row('gpt-6.1-terra')]), [], 'A CLI without a Luna offers nothing')
+  assert.deepEqual(cliAgentModels('grok', [row('grok-4.6'), row('grok-4-fast'), row('grok-4-1-fast'), row('grok-code-fast-1'), row('grok-3-mini')]).map(model => model.model), ['grok-4-1-fast'])
+  assert.deepEqual(grokModelCatalog('Default model: grok-4.6\nAvailable models:\n- grok-4-1-fast (fast)\nYou are logged in as person@example.com\n'), ['grok-4-1-fast'])
+  assert.equal(grokDisplayName('grok-4-1-fast'), 'Grok 4.1 Fast')
+  assert.equal(grokPermissionAllowed({ toolCall: { title: 'run_terminal_cmd' } }), false)
+  assert.equal(grokPermissionAllowed({ toolCall: { title: 'web_search' } }), true)
+  assert.equal(grokPermissionAllowed({ toolCall: { title: 'budget_terminal_portfolio' } }), true)
+  assert.equal(grokEnvironment({ XAI_API_KEY: 'secret', HOME: '/h' }).XAI_API_KEY, undefined)
+  assert.equal(grokEnvironment({ HOME: '/h' }).GROK_MEMORY, '0')
+  assert.equal(findGrok({ platform: 'linux', environment: { PATH: '', HOME: '/home/me' }, exists: file => file === '/home/me/.grok/bin/grok' }), '/home/me/.grok/bin/grok')
+  assert.equal(findGrok({ platform: 'win32', environment: { Path: '', USERPROFILE: 'C:\\Users\\me', BUDGET_TERMINAL_GROK_PATH: 'D:\\grok.exe' }, exists: file => file === 'D:\\grok.exe' }), 'D:\\grok.exe')
   const claudeRows = claudeCodeModels([{ value: 'default', resolvedModel: 'claude-opus-5-5', displayName: 'Default' }, { value: 'haiku', resolvedModel: 'claude-haiku-5-5', displayName: 'Haiku 5.5', supportedEffortLevels: ['low', 'medium', 'turbo'] }, { value: 'bad id!', displayName: 'X' }])
   assert.deepEqual(claudeRows.map(model => [model.model, model.displayName, model.defaultReasoningEffort, model.supportedReasoningEfforts.map(mode => mode.reasoningEffort).join('/')]), [['claude-haiku-5-5', 'Claude Haiku 5.5', 'medium', 'low/medium']])
   console.log('PASS: Agents offer only the newest Claude Haiku and Codex Luna, named by version')
@@ -173,27 +240,35 @@ try {
   assert.deepEqual(await new CodexAccount(codexCommand).status(), { installed: true, signedIn: false })
   delete process.env.FAKE_CODEX_SIGNED_OUT
   assert.deepEqual(await new CodexAccount(() => null).status(), { installed: false, signedIn: false })
+  const grokCommand = () => ({ file: process.execPath, args: [fakeGrok] })
+  assert.deepEqual(await new GrokAccount(grokCommand).status(), { installed: true, signedIn: true })
+  process.env.FAKE_GROK_SIGNED_OUT = '1'
+  assert.deepEqual(await new GrokAccount(grokCommand).status(), { installed: true, signedIn: false })
+  delete process.env.FAKE_GROK_SIGNED_OUT
+  assert.deepEqual(await new GrokAccount(() => null).status(), { installed: false, signedIn: false })
   console.log('PASS: CLI sign-in status without account details')
 
   // Both CLIs through the real Agents service.
   const evidence: unknown[] = []
   const routes = new Map<Operation, (request: unknown) => unknown>([['portfolio', request => { evidence.push(request); return ok({ portfolios: [], evidenceTail: 'CLI_EVIDENCE' }, 'fixture') }]])
   const offlineOllama = () => new OllamaAccount({ locate: () => null, fetch: async () => { throw new TypeError('fetch failed') } })
-  const accounts = { codex: new CodexAccount(codexCommand), claude: new ClaudeCodeAccount(claudeCommand) }
-  const factory = (codex = accounts.codex, claude = accounts.claude, ollama = offlineOllama()) => (receive: (packet: any) => void, disconnected: (error: string) => void) => new CliAgentClient({
+  const accounts = { codex: new CodexAccount(codexCommand), claude: new ClaudeCodeAccount(claudeCommand), grok: new GrokAccount(grokCommand) }
+  const factory = (codex = accounts.codex, claude = accounts.claude, ollama = offlineOllama(), grok = accounts.grok) => (receive: (packet: any) => void, disconnected: (error: string) => void) => new CliAgentClient({
     codex: (forward, lost) => new CodexAgent(codex, directory, forward, lost),
     'claude-code': (forward, lost) => new ClaudeCodeClient(claude, join(directory, 'claude-code'), forward, lost),
+    grok: (forward, lost) => new GrokClient(grok, join(directory, 'grok'), forward, lost),
     ollama: (forward, lost) => new OllamaClient(ollama, forward, lost),
   }, receive, disconnected)
   const service = new AgentsService({ cwd: directory, routes, clientFactory: factory() })
   await service.command({ type: 'connect' })
   assert(service.snapshot().connected, service.snapshot().error)
-  assert.deepEqual(service.snapshot().models.map(model => [model.id, model.name]), [['claude-code/claude-haiku-5-5', 'Claude Haiku 5.5 · Claude Code'], ['codex/gpt-6-luna', 'GPT-6-Luna · Codex']])
+  assert.deepEqual(service.snapshot().models.map(model => [model.id, model.name]), [['claude-code/claude-haiku-5-5', 'Claude Haiku 5.5 · Claude Code'], ['codex/gpt-6-luna', 'GPT-6-Luna · Codex'], ['grok/grok-4-1-fast', 'Grok 4.1 Fast · Grok Build']])
   assert.equal(service.snapshot().model, 'claude-code/claude-haiku-5-5', 'With no saved choice, Agents start on Claude Haiku')
   // Connecting only checks sign-in and lists models: no conversation process, no Budget Terminal MCP session, no prompt.
   assert.deepEqual(records().filter(entry => entry.cli === 'claude' && entry.type === 'start').map(entry => entry.args.includes('--mcp-config')), [false], 'Connecting runs only the model listing')
   assert(!records().some(entry => entry.type === 'tools' || entry.type === 'user'), 'Connecting loads no Budget Terminal tools and sends no prompt')
   assert(!records().some(entry => entry.cli === 'codex' && entry.method === 'thread/start'), 'Connecting starts no Codex conversation')
+  assert(!records().some(entry => entry.cli === 'grok' && entry.type === 'start'), 'Connecting lists Grok models and does not start a conversation')
   await service.command({ type: 'newChat' })
   assert(!records().some(entry => entry.type === 'tools'), 'New chat waits for the next prompt')
 
@@ -243,23 +318,59 @@ try {
   assert.equal(codexRequests.find(entry => entry.method === 'turn/start')?.params.model, 'gpt-6-luna', 'Codex receives its own model id')
   assert(records().some(entry => entry.cli === 'codex' && entry.type === 'toolResult' && JSON.stringify(entry.result).includes('CLI_EVIDENCE')), 'Tool replies return to Codex')
   console.log('PASS: switching to the Codex model starts a Codex conversation with saved context, its own thread settings and routed tool calls')
+
+  process.env.XAI_API_KEY = 'xai-probe-fixture-never-forwarded'
+  await service.command({ type: 'configure', model: 'grok/grok-4-1-fast', thinking: 'high' })
+  await service.command({ type: 'send', text: 'Ask Grok' })
+  await wait(() => !service.snapshot().busy && records().some(entry => entry.cli === 'grok' && entry.type === 'toolResult'), 'the Grok run')
+  assert.equal(service.snapshot().error, '', service.snapshot().error)
+  assert.equal(service.snapshot().messages.filter(message => message.role === 'assistant').at(-1)?.text, 'Checking the portfolio. Evidence CLI_EVIDENCE confirmed.')
+  const grokStart = records().find(entry => entry.cli === 'grok' && entry.type === 'start')
+  assert(grokStart, 'Grok agent process started')
+  assert.deepEqual(grokStart.args.slice(0, 4), ['agent', '--model', 'grok-4-1-fast', 'stdio'])
+  assert(!grokStart.args.includes('--always-approve') && !grokStart.args.includes('--tools'), 'Grok agent mode is not put in always-approve and is not given the headless tool allowlist')
+  assert.equal(grokStart.apiKey, null, 'An xAI API key in the environment is not handed to Grok')
+  assert.equal(grokStart.memory, '0')
+  assert.equal(grokStart.updater, '1')
+  assert.equal(grokStart.cursorMcps, '0')
+  assert.equal(grokStart.claudeMcps, '0')
+  const grokSession = records().find(entry => entry.cli === 'grok' && entry.method === 'session/new')
+  assert(grokSession, 'Grok session was created')
+  assert.equal(grokSession.params.mcpServers[0].type, 'http')
+  assert.match(grokSession.params.mcpServers[0].url, /^http:\/\/127\.0\.0\.1:\d+\/mcp$/)
+  assert.match(grokSession.params._meta.systemPromptOverride, /Ask Grok|signed-in Grok Build CLI|Review my portfolio/)
+  assert(grokSession.params._meta.systemPromptOverride.includes('signed-in Grok Build CLI'))
+  assert.equal(records().find(entry => entry.cli === 'grok' && entry.method === 'session/set_config_option')?.params.value.value, 'high', 'Thinking changes apply to the Grok session')
+  const permission = records().find(entry => entry.cli === 'grok' && entry.type === 'permission')
+  assert(permission, 'Grok asked for tool permission')
+  assert.equal(permission.shell.optionId, 'reject', 'Shell tools are refused')
+  assert.equal(permission.web.optionId, 'allow', 'Web search is allowed')
+  const grokTool = records().find(entry => entry.cli === 'grok' && entry.type === 'toolResult')
+  assert(grokTool, 'Grok called the loopback MCP server')
+  assert.equal(grokTool.bad, 403, 'A wrong MCP token is rejected')
+  assert.equal(grokTool.evil, 403, 'A cross-origin MCP request is rejected')
+  assert.match(grokTool.result, /CLI_EVIDENCE/)
+  assert.deepEqual(service.snapshot().messages.findLast(message => message.run)?.run?.tools.map(tool => [tool.name, tool.status]).sort(), [['budget_terminal_portfolio', 'succeeded'], ['web_search', 'succeeded']])
+  console.log('PASS: Grok runs over ACP, serves Budget Terminal tools on a private loopback MCP endpoint, and refuses shell tools')
+  delete process.env.XAI_API_KEY
   service.close()
+  await wait(() => records().some(entry => entry.cli === 'grok' && entry.type === 'delete' && entry.id === 'grok-session-1'), 'the Grok session to be deleted')
   const promptFiles = records().filter(entry => entry.cli === 'claude' && entry.type === 'start' && entry.args.includes('--system-prompt-file')).map(entry => entry.args[entry.args.indexOf('--system-prompt-file') + 1] as string)
   await wait(() => promptFiles.every(file => !existsSync(file)), 'temporary system prompt files to be removed')
 
   // One CLI is enough; with neither, the error says how to sign in.
   process.env.FAKE_CLAUDE_SIGNED_OUT = '1'
-  const codexOnly = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(codexCommand), new ClaudeCodeAccount(claudeCommand)) })
+  const codexOnly = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(codexCommand), new ClaudeCodeAccount(claudeCommand), offlineOllama(), new GrokAccount(() => null)) })
   await codexOnly.command({ type: 'connect' })
   assert(codexOnly.snapshot().connected, codexOnly.snapshot().error)
   assert.deepEqual(codexOnly.snapshot().models.map(model => model.id), ['codex/gpt-6-luna'])
   assert.equal(codexOnly.snapshot().model, 'codex/gpt-6-luna')
   codexOnly.close()
   delete process.env.FAKE_CLAUDE_SIGNED_OUT
-  const neither = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null)) })
+  const neither = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), offlineOllama(), new GrokAccount(() => null)) })
   await neither.command({ type: 'connect' })
   assert.equal(neither.snapshot().connected, false)
-  assert.match(neither.snapshot().error, /None of Claude Code, Codex or Ollama is ready\. Claude Code was not found.*Codex was not found.*Ollama was not found/)
+  assert.match(neither.snapshot().error, /None of Claude Code, Codex, Grok or Ollama is ready\. Claude Code was not found.*Codex was not found.*Grok was not found.*Ollama was not found/)
   neither.close()
   console.log('PASS: Agents connect with either CLI alone and explain how to sign in when none is ready')
 
@@ -444,7 +555,7 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
     assert.match(blocked.error ?? '', /needs a discrete GPU/)
     const unreadable = await new OllamaAccount({ locate: () => '/usr/bin/ollama', endpoint: () => new URL(`http://127.0.0.1:${port}/`), gpus: async () => ({ devices: [], failed: true }) }).status()
     assert.match(unreadable.error ?? '', /could not be read/)
-    const local = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), ollama) })
+    const local = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), ollama, new GrokAccount(() => null)) })
     await local.command({ type: 'connect' })
     assert.equal(local.snapshot().error, '')
     assert.deepEqual(local.snapshot().models.map(model => [model.id, model.name]), [['ollama/qwen3:8b', 'Qwen3 8.2B · Ollama']])
@@ -492,7 +603,7 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
     vision.close()
     stallChat = true
     holdUnloads = true
-    const stopped = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), ollama) })
+    const stopped = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), ollama, new GrokAccount(() => null)) })
     await stopped.command({ type: 'connect' })
     const chatsBefore = chats.length
     const unloadsBefore = unloads.length

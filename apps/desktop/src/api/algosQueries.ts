@@ -12,6 +12,5 @@ export function useAlgos(symbol: string): UseQueryResult<Envelope<AlgosPayload>>
     queryFn: () => api.algos({ symbol, force: forcing() }),
     enabled: Boolean(symbol),
     staleTime: queryFreshness(queryKeys.algos(symbol)),
-    placeholderData: (previous) => previous,
   })
 }

@@ -20,5 +20,8 @@ embedded Pi runtime only, then Pi with the Claude CLI as a model provider, then 
 directly. Do not reintroduce Pi or API-key providers without the user asking; Anthropic's terms
 also rule out reading Claude.ai tokens on the user's behalf.
 
+## Update (2026-12-10)
+The user asked for Grok. Grok Build is a fourth runtime: the signed-in `grok` CLI over ACP (`grok agent stdio`), with the newest fast or mini model. Budget Terminal does not read `~/.grok/auth.json` and strips `XAI_API_KEY`. Tools are served on a per-conversation loopback MCP endpoint. Shell and file tools are refused through ACP permission requests, because `grok agent` has no headless tool allowlist. Pi and API-key providers stay out.
+
 ## Update (2026-12-08)
 The user asked for a local agent. Ollama is a third runtime: one suitable tool-capable model (about 7B to 14B), talking only to the loopback Ollama API. It runs only when a discrete GPU is present. No API key, no bundled runtime, and no web search. Claude Haiku remains the default when Claude Code is ready. Pi and API-key providers stay out. Settings → Labs → Local agent downloads the official Ollama build into the user folder and pulls qwen3:8b when those buttons are selected, so setup does not require a separate terminal.

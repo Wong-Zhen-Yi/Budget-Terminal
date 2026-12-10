@@ -58,7 +58,8 @@ if (demoDirectory) {
   const roaming = join(demoDirectory, 'roaming')
   if (process.env.APPDATA !== roaming || process.env.LOCALAPPDATA !== join(demoDirectory, 'local') ||
       process.env.BUDGET_TERMINAL_DATA_DIR !== join(roaming, 'BudgetTerminalElectron') ||
-      process.env.CODEX_HOME !== join(demoDirectory, 'codex') || process.env.CLAUDE_CONFIG_DIR !== join(demoDirectory, 'claude')) {
+      process.env.CODEX_HOME !== join(demoDirectory, 'codex') || process.env.CLAUDE_CONFIG_DIR !== join(demoDirectory, 'claude') ||
+      process.env.GROK_HOME !== join(demoDirectory, 'grok')) {
     throw new Error('Demo profile is incomplete. Start it from the Budget Terminal demo launcher.')
   }
   assertPrivateBrowserStorage(demoDirectory, app.getAppPath())

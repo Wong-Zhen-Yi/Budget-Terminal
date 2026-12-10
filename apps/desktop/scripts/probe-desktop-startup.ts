@@ -535,7 +535,7 @@ try {
   `)
   const env: NodeJS.ProcessEnv = demo?.env ?? {
     ...process.env, APPDATA: join(directory, 'roaming'), LOCALAPPDATA: join(directory, 'local'),
-    BUDGET_TERMINAL_DATA_DIR: join(directory, 'data'), CODEX_HOME: join(directory, 'codex'), CLAUDE_CONFIG_DIR: join(directory, 'claude'),
+    BUDGET_TERMINAL_DATA_DIR: join(directory, 'data'), CODEX_HOME: join(directory, 'codex'), CLAUDE_CONFIG_DIR: join(directory, 'claude'), GROK_HOME: join(directory, 'grok'),
   }
   delete env.ELECTRON_RUN_AS_NODE
   delete env.ELECTRON_RENDERER_URL
