@@ -1,4 +1,5 @@
-node_modules/
+# No trailing slash: "node_modules/" ignores only a directory, so a symlink could be committed.
+node_modules
 dist/
 out/
 # electron-builder output (NSIS / AppImage); never commit packaged installers.
