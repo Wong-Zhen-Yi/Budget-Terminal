@@ -212,6 +212,10 @@ assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: tr
   const linux = readFileSync(resolve(__dirname, '../launchers/linux/Launch Budget Terminal.sh'), 'utf8')
   assert.match(linux, /scripts\/launch-posix\.sh/, 'Linux launcher must use the shared POSIX launch path')
   assert(!/--demo|--dev|--mobile-preview/.test(linux), 'Linux double-click launcher must open the production build')
+  const linuxSetup = readFileSync(join(__dirname, 'install-linux-launcher.cjs'), 'utf8')
+  assert.match(linuxSetup, /chooseDailyApp\(root\)/, 'setup:linux uses the same daily checkout as setup:windows')
+  assert.match(linuxSetup, /installBtdCommand\(\)/, 'btd stays bound to the setup checkout')
+  assert.match(linuxSetup, /path\.join\(daily\.directory, 'launchers', 'linux', 'Launch Budget Terminal\.sh'\)/)
 }
 
 {
