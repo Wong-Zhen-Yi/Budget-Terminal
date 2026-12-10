@@ -231,8 +231,10 @@ assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: tr
   assert.doesNotMatch(installer, /\$exe = Join-Path \$root 'Budget Terminal\.exe'/, 'setup:windows must not plant the daily exe in the setup checkout')
   assert.match(installer, /\$shortcut\.WorkingDirectory = \$appRoot/)
   assert.match(installer, /install-bt\.ps1/, 'setup:windows installs btd from the setup checkout')
-  assert.match(readFileSync(resolve(__dirname, '../apps/desktop/electron/services/notificationsHost.ts'), 'utf8'), /launchesCheckout \? checkoutExe/,
-    'The app and setup:windows share the Start Menu shortcut, so both must target the checkout exe')
+  assert.match(readFileSync(resolve(__dirname, '../apps/desktop/electron/services/notificationsHost.ts'), 'utf8'), /readAppHome\(\)/,
+    'The Start Menu shortcut follows the recorded daily checkout')
+  assert.doesNotMatch(readFileSync(resolve(__dirname, '../apps/desktop/electron/services/notificationsHost.ts'), 'utf8'), /launchesCheckout \? checkoutExe/,
+    'A dev launch must not retarget the shortcut to the development checkout')
   assert.match(require('../package.json').scripts['setup:windows'], /install-windows-app\.ps1/)
   assert.match(readFileSync(resolve(__dirname, '../.gitignore'), 'utf8'), /^\/Budget Terminal\.exe$/m, 'The compiled exe must stay out of Git')
 }
