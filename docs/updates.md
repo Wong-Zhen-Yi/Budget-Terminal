@@ -53,7 +53,10 @@ and **Check for updates** in Settings checks and offers **Restart to update**.
 ## Packaged channel
 
 A packaged build has no Git or Node.js, so it cannot build itself. It installs a package built by a release
-pipeline instead. How to cut a release and run that pipeline is in [packaging.md](packaging.md). This is the
+pipeline instead. How to cut a release and run that pipeline is in [packaging.md](packaging.md).
+Packaged auto-update follows the release manifest for the build’s channel.
+Tagged installs should stay on the stable manifest; rolling `latest-build`
+installs follow the latest-channel manifest. This is the
 contract the pipeline must meet:
 
 - Build every `main` commit with `BUDGET_TERMINAL_BUILD_COMMIT=<full sha>` (or from a checkout, where

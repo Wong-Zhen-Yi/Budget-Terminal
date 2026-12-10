@@ -96,6 +96,13 @@ Each run builds on `windows-latest` and `ubuntu-latest`, uploads artifacts, then
 
 Do not publish a manifest that names packages that failed their build.
 
+### User channel preference
+
+Point end users at **tagged** releases. Keep `latest-build` labeled as a
+prerelease in GitHub so it does not become the repository’s “Latest” release.
+Release notes for tags should say what changed for users; `latest-build` notes
+can stay short (“rolling build of `<sha>`”).
+
 ## Cut a version tag
 
 1. Confirm `apps/desktop/package.json` / root `package.json` version matches the tag.

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Install and launch guide
+    url: https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/install.md
+    about: Packaged install, launchers, updates, demo mode, platform notes
+  - name: User guide
+    url: https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/user-guide.md
+    about: Startup, backups, cloud sync privacy and retention
+  - name: Security vulnerability
+    url: https://github.com/Wong-Zhen-Yi/Budget-Terminal/security/advisories/new
+    about: Report a security issue privately (do not file a public issue)
