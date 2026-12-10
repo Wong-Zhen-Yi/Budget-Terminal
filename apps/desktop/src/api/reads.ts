@@ -139,6 +139,7 @@ export const reads = {
   cardsPerformance: (request: CardsPerformanceRequest) =>
     read(queryKeys.cardsPerformance(cardsSignature(request)), mode => api.cardsPerformance({ ...request, ...mode })),
   fx: () => read(queryKeys.fx, mode => api.fx(mode)),
+  algos: (symbol: string) => read(queryKeys.algos(symbol), mode => api.algos({ symbol, ...mode })),
   backtest: (request: BacktestRequest) =>
     read(['backtest', request.interval, request.range, request.compareSymbol, request.rows.map(row => `${row.symbol}:${row.weight}`).join(',')],
       mode => api.backtest({ ...request, ...mode })),

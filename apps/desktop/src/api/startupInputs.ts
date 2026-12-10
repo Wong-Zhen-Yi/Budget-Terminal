@@ -1,3 +1,4 @@
+import { useAlgosPage } from '@/stores/algos'
 import { useCalendarPage } from '@/stores/calendar'
 import { useChartsStore } from '@/stores/charts'
 import { useCryptoWorkspace } from '@/stores/crypto'
@@ -34,6 +35,7 @@ function input<S, T>(
  * navigation preferences stay out: they must not restart loading.
  */
 const INPUTS = {
+  algos: input(useAlgosPage, s => s.symbol),
   stocks: input(useStocksPage, s => s.symbol),
   fundamentals: input(useFundamentalsStore, s => s.symbol),
   calendar: input(useCalendarPage, ({ year, month, earningsYear }) => ({ year, month, earningsYear })),

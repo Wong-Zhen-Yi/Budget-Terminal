@@ -17,7 +17,7 @@ const labels: Record<string, string[]> = {
   etfAum: ['ETF directory'], etfHoldings: ['ETF holdings'],
   upDown: ['Up/Down', 'Price Targets'],
   ipoUpcoming: ['Upcoming IPOs'], ipoCompleted: ['Completed IPOs'],
-  quant: ['Quant scan'], technicalScreen: ['Technical Indicators'],
+  quant: ['Quant scan'], technicalScreen: ['Technical Indicators'], algos: ['Algos'],
   marketCap: ['Market Cap'], marketCapSales: ['P/S'],
   sofi: ['SOFI market', 'SOFI reported quarters'],
 }

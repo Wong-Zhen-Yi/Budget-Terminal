@@ -143,7 +143,7 @@ Platform notes (Steam Deck, AppArmor, updates, troubleshooting): [Install guide]
 
 ## Explore the workspaces
 
-**67 implemented pages**, including Settings and two optional Labs pages
+**70 implemented pages**, including Settings and two optional Labs pages
 (Dashboard Lite and News Lite).
 
 | Workspace | Pages |
@@ -152,7 +152,7 @@ Platform notes (Steam Deck, AppArmor, updates, troubleshooting): [Install guide]
 | **Markets** | Heatmap, Up/Down, Trading Volumes, Beta, Market Cap, Price, ETF, S&P500, Forex, Crypto, Polymarket |
 | **Research** | Browser, Stocks, Discovery, Fundamentals, Scorecard, DefeatBeta Terminal, Valuation, Institutions |
 | **Focus** | Focus Dashboard, Macro, BMNR, Bitcoin, Ethereum, PLTR, HOOD, HIMS, SOFI, MU, GOOGL, Anthropic, AMZN, AVGO, NVDA, Semiconductors, Homebuilders, VST, Gold, Oil, Memory |
-| **Trading** | Charts, Options, Technical Indicators, Quant, Backtest |
+| **Trading** | Charts, Options, Technical Indicators, Quant, Backtest, Algos |
 | **Macro & events** | Global, Economic, Bonds, Money, IPO, Politics |
 | **My money** | Portfolio, Personal Finance, Cards, Projections |
 | **Articles** | Articles |

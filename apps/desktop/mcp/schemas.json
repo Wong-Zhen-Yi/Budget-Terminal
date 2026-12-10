@@ -329,6 +329,7 @@
               "oil",
               "memory",
               "backtest",
+              "algos",
               "ipo",
               "institutions",
               "polymarket",
@@ -3282,6 +3283,26 @@
           "1Y",
           "YTD"
         ]
+      }
+    }
+  },
+  "algos": {
+    "$ref": "#/definitions/AlgosRequest",
+    "definitions": {
+      "AlgosRequest": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "additionalProperties": false
       }
     }
   },

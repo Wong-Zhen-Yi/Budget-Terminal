@@ -419,6 +419,7 @@ export function buildTasks(
   tasks.push(
     warm('bitcoin', 'Bitcoin', reads.bitcoin()),
     warm('eth', 'Ethereum market and network', reads.eth()),
+    warm('algos', 'Algos', reads.algos(inputs.algos)),
     warm('quant', 'Quant', reads.quantLatest()),
     warm('technical-screen', 'Technical Indicators', reads.technicalScan()),
     ...SP500_PARTS.map(part => warm(part === 'incorporation' ? 'sp500-map' : 'sp500', `S&P500 ${part}`, reads.sp500(part))),

@@ -77,6 +77,7 @@ import { PreMarketPage } from '@/pages/PreMarketPage'
 import { MarketCapPage } from '@/pages/MarketCapPage'
 import { PricePage } from '@/pages/PricePage'
 import { QuantPage } from '@/pages/QuantPage'
+import { AlgosPage } from '@/pages/AlgosPage'
 import { TechnicalScreenPage } from '@/pages/TechnicalScreenPage'
 import { IpoPage } from '@/pages/IpoPage'
 import { PoliticsPage } from '@/pages/PoliticsPage'
@@ -757,6 +758,8 @@ function renderPage({
       <PoliticsPage onStatusChange={onStatusChange} onNavigate={onNavigate} />
     ) : tabId === 'backtest' ? (
       <BacktestPage onStatusChange={onStatusChange} />
+    ) : tabId === 'algos' ? (
+      <AlgosPage onStatusChange={onStatusChange} />
     ) : tabId === 'quant' ? (
       <QuantPage onStatusChange={onStatusChange} />
     ) : tabId === 'technical-screen' ? (

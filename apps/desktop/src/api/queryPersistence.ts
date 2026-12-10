@@ -57,7 +57,7 @@ export function queryFreshness(queryKey: QueryKey): number {
   if (root.startsWith('news')) return FRESHNESS.newsPage
   if (root === 'stocks') return FRESHNESS.chartDaily
   if (root === 'defeatbetaTerminal') return FRESHNESS.publishedData
-  if (root === 'backtest') return FRESHNESS.chartDaily
+  if (root === 'backtest' || root === 'algos') return FRESHNESS.chartDaily
   if (root === 'priceScreen') return FRESHNESS.marketCap
   if (root === 'discoveryUniverse') return FRESHNESS.directory
   if (root === 'discoveryStartup') return FRESHNESS.quotes

@@ -202,6 +202,7 @@ import { getQuotes } from './yahoo/quotes.js'
 import { getHoldingSectors } from './sectors.js'
 import { getTargets } from './yahoo/targets.js'
 import { BACKTEST_SOURCE, getBacktest } from './yahoo/backtest.js'
+import { emptyAlgosPayload, getAlgos } from './yahoo/algos.js'
 import {
   analyzeQuantPair,
   clearLatestQuant,
@@ -214,7 +215,7 @@ import { clearYouTubeCache, getYouTube, YOUTUBE_SOURCE } from './youtube.js'
 import { getYouTubeThumbnail } from './youtubeImages.js'
 
 type ProviderServiceKey =
-  | 'backtest' | 'quantScan' | 'technicalScan' | 'quantPair' | 'youtube' | 'youtubeThumbnail'
+  | 'backtest' | 'algos' | 'quantScan' | 'technicalScan' | 'quantPair' | 'youtube' | 'youtubeThumbnail'
   | 'quotes' | 'chart' | 'chartsHistory' | 'chartsCompare' | 'chartsRelationship'
   | 'options' | 'targets' | 'news' | 'newsPage' | 'newsTickerSearch' | 'newsArticle' | 'newsThumbnail'
   | 'fundamentals' | 'fundamentalsPage' | 'returns' | 'momentum' | 'analytics' | 'optionQuotes'
@@ -1629,6 +1630,30 @@ export const rawMarketServices: MarketServiceImplementation = {
       return partial(payload, errors, PROJECTIONS_SOURCE, `${failures[0].block}: ${failures[0].reason}`)
     } catch (error) {
       return failed(emptyProjections(normalized, timeframe), describeError(error), PROJECTIONS_SOURCE)
+    }
+  },
+
+  async algos(request) {
+    const symbol = request.symbol.trim().toUpperCase()
+    try {
+      const result = await getAlgos(request)
+      if (result.stale) {
+        return {
+          data: result.payload,
+          meta: meta('charts history cache', 'stale', { cacheAgeSeconds: result.cacheAgeSeconds }),
+          errors: [err(result.source, 'Live history refresh failed; showing cached closes.', 'algos', symbol)],
+        }
+      }
+      if (result.fromCache) {
+        return {
+          data: result.payload,
+          meta: meta('charts history cache', 'cached', { cacheAgeSeconds: result.cacheAgeSeconds }),
+          errors: [],
+        }
+      }
+      return ok(result.payload, result.source)
+    } catch (error) {
+      return failed(emptyAlgosPayload(symbol), describeError(error), 'algos')
     }
   },
 

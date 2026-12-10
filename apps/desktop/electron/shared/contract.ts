@@ -1454,6 +1454,7 @@ export const TABS: ReadonlyArray<{ id: string; label: string; implemented: boole
   { id: 'oil', label: 'Oil', implemented: true },
   { id: 'memory', label: 'Memory', implemented: true },
   { id: 'backtest', label: 'Backtest', implemented: true },
+  { id: 'algos', label: 'Algos', implemented: true },
   { id: 'ipo', label: 'IPO', implemented: true },
   { id: 'institutions', label: 'Institutions', implemented: true },
   { id: 'polymarket', label: 'Polymarket', implemented: true },
@@ -3285,6 +3286,51 @@ export interface BacktestPriceSeries {
   values: number[]
 }
 
+/* ---------------------------------------------------------------- algos page */
+
+export const ALGO_IDS = ['sma', 'ema', 'macd', 'bollinger'] as const
+export type AlgoId = (typeof ALGO_IDS)[number]
+export const ALGO_RANGES = ['1Y', '3Y', '5Y', 'Max'] as const
+export type AlgoRange = (typeof ALGO_RANGES)[number]
+export type AlgoStance = 'buy' | 'sell' | 'flat'
+
+export interface AlgoBar {
+  /** Seconds since the epoch, matching chart candles. */
+  time: number
+  close: number
+}
+
+export interface AlgoOverlay {
+  name: string
+  values: Array<number | null>
+}
+
+export interface AlgoMarker {
+  index: number
+  side: 'buy' | 'sell'
+}
+
+export interface AlgoStrategySeries {
+  id: AlgoId
+  label: string
+  /** 1 long, -1 short, 0 flat. A short earns the inverse of the next session. */
+  signal: number[]
+  overlays: AlgoOverlay[]
+  markers: AlgoMarker[]
+}
+
+export interface AlgosRequest extends BackgroundRequest {
+  symbol: string
+  force?: boolean
+}
+
+export interface AlgosPayload {
+  symbol: string
+  bars: AlgoBar[]
+  strategies: AlgoStrategySeries[]
+  latest: Record<AlgoId, AlgoStance>
+}
+
 export interface BacktestPoint {
   date: string
   portfolioReturnPct: number
@@ -3723,6 +3769,7 @@ export const CHANNELS = {
   politicsPage: 'politics:page',
   politicsExport: 'politics:export',
   backtest: 'backtest:run',
+  algos: 'algos:read',
   quantScan: 'quant:scan',
   quantPair: 'quant:pair',
   youtube: 'youtube:read',
@@ -4058,6 +4105,7 @@ export interface DesktopApi {
   politicsPage(request: PoliticsPageRequest): Promise<Envelope<PoliticsPagePayload>>
   politicsExport(request: PoliticsExportRequest): Promise<Envelope<PoliticsExportPayload>>
   backtest(request: BacktestRequest): Promise<Envelope<BacktestPayload>>
+  algos(request: AlgosRequest): Promise<Envelope<AlgosPayload>>
   quantScan(request: QuantScanRequest): Promise<Envelope<QuantScanPayload | null>>
   quantPair(request: QuantPairRequest): Promise<Envelope<QuantPairDetail | null>>
   youtube(request: YouTubeRequest): Promise<Envelope<YouTubePayload>>

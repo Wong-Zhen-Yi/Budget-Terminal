@@ -40,7 +40,7 @@ const samples: { [Name in ReadName as Parameters<(typeof reads)[Name]> extends [
   options: ['AAPL'], optionsChain: ['AAPL', '2027-01-15'], optionsExpirations: ['AAPL'], projections: ['AAPL', '1 Day'],
   returns: [['AAPL'], '1mo'], momentum: [[position], 0, '1mo'], analytics: [[position], 0, {}, 'SPY', '1y'],
   optionQuotes: [[]], cardsPerformance: [{ interval: '1d', cards: [] }],
-  backtest: [{ rows: [], compareSymbol: 'SPY', interval: '1D', range: '1Y' }],
+  algos: ['AAPL'], backtest: [{ rows: [], compareSymbol: 'SPY', interval: '1D', range: '1Y' }],
   stocks: ['AAPL'], targets: [['AAPL']], fundamentals: [['AAPL']], fundamentalsPage: ['AAPL'], scorecardCompany: ['AAPL'],
   valuation: ['AAPL', []], defeatbetaTerminal: ['AAPL', 'profile'], etfHoldings: ['SPY'], etfArbitrage: ['SPY'],
   institutionActivity: [''], institutionTickerActivity: ['AAPL'], discoveryStartup: ['AAPL'],
