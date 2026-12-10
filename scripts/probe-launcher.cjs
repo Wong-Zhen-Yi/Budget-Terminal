@@ -11,6 +11,7 @@ const { tryRun, ensureElectron, versionArgs } = require('./ensure-electron.cjs')
 const { ensureLinuxSandbox, sandboxProfile } = require('./linux-sandbox.cjs')
 const { supportedNodeVersion, supportedNpmVersion, runtimeEnvironment, assertCertificateEnvironment } = require('./runtime.cjs')
 const { createUpdater, launchUpdate, rollbackUpdate, readUpdateState, updateErrorMessage } = require('./update.cjs')
+const { chooseDailyApp, appCheckoutDirectory, appHomeFile, repositoryUrl } = require('./app-checkout.cjs')
 const { version: electronVersion } = require('electron/package.json')
 
 const log = { log() {}, error() {} }
@@ -211,6 +212,10 @@ assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: tr
   const linux = readFileSync(resolve(__dirname, '../launchers/linux/Launch Budget Terminal.sh'), 'utf8')
   assert.match(linux, /scripts\/launch-posix\.sh/, 'Linux launcher must use the shared POSIX launch path')
   assert(!/--demo|--dev|--mobile-preview/.test(linux), 'Linux double-click launcher must open the production build')
+  const linuxSetup = readFileSync(join(__dirname, 'install-linux-launcher.cjs'), 'utf8')
+  assert.match(linuxSetup, /chooseDailyApp\(root\)/, 'setup:linux uses the same daily checkout as setup:windows')
+  assert.match(linuxSetup, /installBtdCommand\(\)/, 'btd stays bound to the setup checkout')
+  assert.match(linuxSetup, /path\.join\(daily\.directory, 'launchers', 'linux', 'Launch Budget Terminal\.sh'\)/)
 }
 
 {
@@ -221,9 +226,15 @@ assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: tr
   assert.match(app, /pause >nul/, 'Budget Terminal.exe keeps launch failures visible')
   const installer = readFileSync(join(__dirname, 'install-windows-app.ps1'), 'utf8')
   assert.match(installer, /windows-app\.cs/)
-  assert.match(installer, /install-bt\.ps1/, 'setup:windows installs btd, like setup:linux')
-  assert.match(readFileSync(resolve(__dirname, '../apps/desktop/electron/services/notificationsHost.ts'), 'utf8'), /launchesCheckout \? checkoutExe/,
-    'The app and setup:windows share the Start Menu shortcut, so both must target the checkout exe')
+  assert.match(installer, /app-checkout\.cjs/, 'setup:windows asks for the daily checkout before compiling the exe')
+  assert.match(installer, /\$exe = Join-Path \$appRoot 'Budget Terminal\.exe'/, 'The exe is compiled into the daily checkout')
+  assert.doesNotMatch(installer, /\$exe = Join-Path \$root 'Budget Terminal\.exe'/, 'setup:windows must not plant the daily exe in the setup checkout')
+  assert.match(installer, /\$shortcut\.WorkingDirectory = \$appRoot/)
+  assert.match(installer, /install-bt\.ps1/, 'setup:windows installs btd from the setup checkout')
+  assert.match(readFileSync(resolve(__dirname, '../apps/desktop/electron/services/notificationsHost.ts'), 'utf8'), /readAppHome\(\)/,
+    'The Start Menu shortcut follows the recorded daily checkout')
+  assert.doesNotMatch(readFileSync(resolve(__dirname, '../apps/desktop/electron/services/notificationsHost.ts'), 'utf8'), /launchesCheckout \? checkoutExe/,
+    'A dev launch must not retarget the shortcut to the development checkout')
   assert.match(require('../package.json').scripts['setup:windows'], /install-windows-app\.ps1/)
   assert.match(readFileSync(resolve(__dirname, '../.gitignore'), 'utf8'), /^\/Budget Terminal\.exe$/m, 'The compiled exe must stay out of Git')
 }
@@ -832,7 +843,61 @@ if (args.includes('--worker')) {
   }
 }
 
-Promise.all([probeDetachedLaunch(), probeDetachedScope(), probeUpdates(), probeLaunchUpdates()]).then(probeTimedOutGit).catch(error => {
+async function probeAppCheckout() {
+  const directory = mkdtempSync(join(tmpdir(), 'budget-app-home-'))
+  const env = { ...process.env, BUDGET_TERMINAL_UPDATE_STATE_DIR: directory }
+  const git = (cwd, ...args) => {
+    const result = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'protocol.file.allow=always', ...args], { cwd, encoding: 'utf8', timeout: 20_000 })
+    assert.equal(result.status, 0, result.stderr || result.error?.message)
+    return result.stdout.trim()
+  }
+  const commit = (cwd, message) => {
+    git(cwd, 'add', '.')
+    git(cwd, '-c', 'user.name=Budget Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', message)
+    return git(cwd, 'rev-parse', 'HEAD')
+  }
+  try {
+    assert.equal(repositoryUrl, 'https://github.com/Wong-Zhen-Yi/Budget-Terminal.git')
+    const source = join(directory, 'published')
+    const setupRoot = join(directory, 'dev checkout')
+    git(directory, 'init', '-b', 'main', source)
+    writeFileSync(join(source, 'README.md'), 'published\n')
+    const published = commit(source, 'Published')
+    git(directory, 'clone', source, setupRoot)
+    const current = chooseDailyApp(setupRoot, { sourceUrl: source, env })
+    assert.equal(current.status, 'current')
+    assert.equal(current.directory, setupRoot)
+    assert.equal(readFileSync(appHomeFile(env), 'utf8').trim(), setupRoot)
+    assert.equal(existsSync(appCheckoutDirectory(env)), false, 'A clean main checkout is the daily app and is not copied')
+
+    git(setupRoot, 'switch', '-c', 'fix/example')
+    const branched = chooseDailyApp(setupRoot, { sourceUrl: source, env })
+    assert.equal(branched.status, 'cloned')
+    assert.equal(branched.directory, appCheckoutDirectory(env))
+    assert.equal(git(setupRoot, 'branch', '--show-current'), 'fix/example')
+    assert.equal(git(setupRoot, 'rev-parse', 'HEAD'), published)
+    assert.equal(git(branched.directory, 'branch', '--show-current'), 'main')
+    assert.equal(git(branched.directory, 'rev-parse', 'HEAD'), published)
+    assert.equal(readFileSync(appHomeFile(env), 'utf8').trim(), branched.directory)
+
+    writeFileSync(join(setupRoot, 'local.txt'), 'keep this edit\n')
+    const again = chooseDailyApp(setupRoot, { sourceUrl: source, env })
+    assert.equal(again.status, 'ready')
+    assert.equal(again.directory, branched.directory)
+    assert.equal(readFileSync(join(setupRoot, 'local.txt'), 'utf8'), 'keep this edit\n')
+    assert.equal(git(setupRoot, 'branch', '--show-current'), 'fix/example')
+
+    writeFileSync(join(branched.directory, 'stray.txt'), 'do not delete\n')
+    assert.throws(() => chooseDailyApp(setupRoot, { sourceUrl: source, env }), /left unchanged/)
+    assert.equal(readFileSync(join(branched.directory, 'stray.txt'), 'utf8'), 'do not delete\n')
+    assert.equal(readFileSync(join(setupRoot, 'local.txt'), 'utf8'), 'keep this edit\n')
+    console.log('PASS: daily app checkout uses clean main, otherwise a separate clone, and never edits a development checkout.')
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+Promise.all([probeDetachedLaunch(), probeDetachedScope(), probeUpdates(), probeLaunchUpdates(), probeAppCheckout()]).then(probeTimedOutGit).catch(error => {
   console.error(error)
   process.exitCode = 1
 })

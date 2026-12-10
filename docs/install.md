@@ -74,13 +74,15 @@ verifies its files before opening it. No administrator access is needed.
 From the checkout, `npm.cmd run setup` runs the Windows checks without opening
 the app.
 
-To open the app from an exe, run `npm run setup:windows` once from the checkout.
-It compiles `Budget Terminal.exe` into the checkout root from
-[scripts/windows-app.cs](../scripts/windows-app.cs) and adds **Budget Terminal**
+To open the app from an exe, run `npm run setup:windows` once. It compiles
+`Budget Terminal.exe` into the daily checkout and adds **Budget Terminal**
 shortcuts to the Start Menu and desktop. The exe contains no app code. Each
-launch runs the shared launcher, which builds the current checkout and opens the
-app. The exe must stay in the checkout; it is not a standalone installer.
-Re-run `npm run setup:windows` after moving the checkout.
+launch runs the shared launcher in that daily checkout, which updates published
+`main` when that checkout is clean, then builds and opens the app. When the
+folder you ran setup from is not a clean `main` checkout, setup clones the
+daily checkout under `%LOCALAPPDATA%\BudgetTerminal\app` and leaves your
+folder's branch and files unchanged. Re-run `npm run setup:windows` after
+moving a checkout that is itself the daily app.
 
 On Windows, the double-click launcher finds a supported Node.js installation even
 when an older version comes first on PATH. If none is available, it downloads
@@ -117,9 +119,14 @@ npm run setup:linux
 
 `npm run setup:linux` (and every regular launch) also installs a `btd` command
 in `~/.local/bin` with the same commands and options as on Windows, including
-`btd restart` and `btd mobile`. Re-run `npm run setup:linux` after moving the
-checkout. For Gaming Mode, add the application menu entry as a non-Steam game
-and leave Proton compatibility disabled.
+`btd restart` and `btd mobile`. The desktop and app-menu entries open the daily
+checkout, the same way Windows shortcuts do. `btd` stays on the checkout where
+setup ran. When that folder is not a clean `main` checkout, setup clones the
+daily checkout under `$XDG_STATE_HOME/BudgetTerminal/app` (or
+`~/.local/state/BudgetTerminal/app`) and leaves the setup folder's branch and
+files unchanged. Re-run `npm run setup:linux` after moving a checkout that is
+itself the daily app. For Gaming Mode, add the application menu entry as a
+non-Steam game and leave Proton compatibility disabled.
 
 Steam Deck Desktop Mode opens the window within the display's usable area,
 including panel offsets and desktop scaling. Gaming Mode (Gamescope) opens in

@@ -7,7 +7,7 @@ const { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } = require('
 const { homedir } = require('node:os')
 const path = require('node:path')
 
-const source = 'https://github.com/Wong-Zhen-Yi/Budget-Terminal.git'
+const repositoryUrl = 'https://github.com/Wong-Zhen-Yi/Budget-Terminal.git'
 const branch = 'refs/heads/main'
 const commitPattern = /^[a-f0-9]{40}$/
 const reopenMessage = 'Close Budget Terminal if it is open, then reopen it with the launcher to build and run the update.'
@@ -95,7 +95,7 @@ function createUpdater(cwd = path.resolve(__dirname, '..'), run = runGit, deadli
 
   const check = async () => {
     const current = await currentRevision()
-    const remote = await git('ls-remote', '--exit-code', source, branch).catch(error => {
+    const remote = await git('ls-remote', '--exit-code', repositoryUrl, branch).catch(error => {
       if (error instanceof UpdateError) throw error
       throw new UpdateError('Could not reach the Budget Terminal update source. Check your internet connection and try again.')
     })
@@ -104,7 +104,7 @@ function createUpdater(cwd = path.resolve(__dirname, '..'), run = runGit, deadli
       throw new UpdateError('The update source did not return a valid main branch revision.')
     }
     if (revision === current) return { status: 'current', revision }
-    await git('fetch', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', source, revision).catch(error => {
+    await git('fetch', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', repositoryUrl, revision).catch(error => {
       if (error instanceof UpdateError) throw error
       throw new UpdateError('Could not download the Budget Terminal update. Try again.')
     })
@@ -275,5 +275,5 @@ if (require.main === module) {
 
 module.exports = {
   createUpdater, launchUpdate, rollbackUpdate, readUpdateState, writeUpdateState, updateStateDirectory,
-  updatesSkipped, skipVariable, reopenMessage, runUpdate, updateErrorMessage,
+  updatesSkipped, skipVariable, reopenMessage, runUpdate, updateErrorMessage, repositoryUrl,
 }

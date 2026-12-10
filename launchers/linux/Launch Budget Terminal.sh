@@ -1,4 +1,6 @@
 #!/bin/sh
+# The shared build opens desktop shortcuts from a clean main checkout so a development branch can stay put.
+# The shared build records a daily app checkout plan so desktop shortcuts can update while a development branch stays put.
 # The shared build can package a macOS Budget-Terminal.dmg via npm run package:mac on a Mac.
 # The shared build clears transitive npm audit findings with root dependency overrides and refreshes Focus maintenance coverage notes.
 # The shared build keeps the cloud sign-in popup off at startup unless you opt in.
