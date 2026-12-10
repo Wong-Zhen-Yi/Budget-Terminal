@@ -28,6 +28,8 @@ The check never stops a launch. Being offline, local edits, another branch, unpu
 diverged history each print one line and open the version on disk. Live development (`-Dev`), demo, phone
 preview and `-Setup` never update. Set `BUDGET_TERMINAL_SKIP_UPDATES=1` to turn launch and background checks off.
 
+**Daily shortcut.** Desktop and Start Menu shortcuts, and the Linux desktop and app-menu entries, open a daily checkout. That checkout is the folder `setup:windows` / `setup:linux` was run from when that folder is on `main` with a clean worktree. Otherwise it is a separate clone at `<update-state>/app` (`%LOCALAPPDATA%\BudgetTerminal\app` on Windows, `$XDG_STATE_HOME/BudgetTerminal/app` or `~/.local/state/BudgetTerminal/app` on Linux, `~/Library/Application Support/BudgetTerminal/app` on macOS). The path is recorded in `app-home.txt` beside `update.json`. The next launch of that checkout fast-forwards it with the same rules as any other clean `main` checkout. A development checkout on another branch, or with uncommitted files, is left unchanged. `btd` still runs the checkout where setup was installed.
+
 **When an update fails.** If dependency installation, the Electron check or the build fails after an
 update, the launcher uses `git reset --keep` to return to the previous revision and rebuild it. The locked
 install leaves the tracked lockfile intact. If local edits prevent rollback, a later launch retries it after
