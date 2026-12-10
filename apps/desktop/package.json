@@ -54,6 +54,7 @@
     "package": "node ../../scripts/package.cjs",
     "package:win": "node ../../scripts/package.cjs --win",
     "package:linux": "node ../../scripts/package.cjs --linux",
+    "package:mac": "node ../../scripts/package.cjs --mac",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "probe": "tsx scripts/probe.ts",

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the desktop app with BUDGET_TERMINAL_BUILD_COMMIT embedded, then runs
-// electron-builder for the current platform (or --win / --linux).
-// Artifacts: Budget-Terminal-Setup.exe (NSIS) and Budget-Terminal.AppImage.
+// electron-builder for the current platform (or --win / --linux / --mac).
+// Artifacts: Budget-Terminal-Setup.exe (NSIS), Budget-Terminal.AppImage, Budget-Terminal.dmg.
 // See docs/updates.md and docs/packaging.md.
 'use strict'
 
@@ -40,15 +40,26 @@ function resolveCommit() {
   return head
 }
 
+function macArchFlag() {
+  return process.arch === 'arm64' ? '--arm64' : '--x64'
+}
+
 function parseTargets(argv) {
   const wantWin = argv.includes('--win') || argv.includes('--windows')
   const wantLinux = argv.includes('--linux')
-  if (wantWin && wantLinux) fail('Pass only one of --win or --linux (CI builds each platform separately).')
+  const wantMac = argv.includes('--mac') || argv.includes('--macos') || argv.includes('--darwin')
+  const selected = [wantWin, wantLinux, wantMac].filter(Boolean).length
+  if (selected > 1) fail('Pass only one of --win, --linux, or --mac (CI builds each platform separately).')
   if (wantWin) return { label: 'win32', args: ['--win', 'nsis', '--x64'] }
   if (wantLinux) return { label: 'linux', args: ['--linux', 'AppImage', '--x64'] }
+  if (wantMac) {
+    if (process.platform !== 'darwin') fail('macOS DMG packaging requires a Mac host (electron-builder cannot build a DMG on Linux/Windows).')
+    return { label: 'darwin', args: ['--mac', 'dmg', macArchFlag()] }
+  }
   if (process.platform === 'win32') return { label: 'win32', args: ['--win', 'nsis', '--x64'] }
   if (process.platform === 'linux') return { label: 'linux', args: ['--linux', 'AppImage', '--x64'] }
-  fail(`Packaging on ${process.platform} is not configured. Use Windows for NSIS or Linux for AppImage.`)
+  if (process.platform === 'darwin') return { label: 'darwin', args: ['--mac', 'dmg', macArchFlag()] }
+  fail(`Packaging on ${process.platform} is not configured. Use Windows for NSIS, Linux for AppImage, or macOS for DMG.`)
 }
 
 function run(command, args, options = {}) {
@@ -63,7 +74,9 @@ function run(command, args, options = {}) {
 }
 
 function expectedArtifact(label) {
-  return label === 'win32' ? 'Budget-Terminal-Setup.exe' : 'Budget-Terminal.AppImage'
+  if (label === 'win32') return 'Budget-Terminal-Setup.exe'
+  if (label === 'darwin') return 'Budget-Terminal.dmg'
+  return 'Budget-Terminal.AppImage'
 }
 
 function main() {
