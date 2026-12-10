@@ -1,4 +1,5 @@
 @echo off
+rem The shared build adds an Algos page for SMA, EMA, MACD, and Bollinger rule bots.
 rem The shared build plans the Linux daily shortcut so the desktop launcher can update while the development checkout stays put.
 rem The shared build opens desktop shortcuts from a clean main checkout so a development branch can stay put.
 rem The shared build records a daily app checkout plan so desktop shortcuts can update while a development branch stays put.

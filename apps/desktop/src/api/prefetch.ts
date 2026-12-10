@@ -25,6 +25,7 @@ import { useDefeatBetaTerminal } from '@/stores/defeatbeta'
 import { DEFEATBETA_SECTIONS, TERMINAL_TTL } from '@shared/defeatbetaTerminal'
 import { useStocksPage } from '@/stores/stocks'
 import { useChartsStore } from '@/stores/charts'
+import { useAlgosPage } from '@/stores/algos'
 import { useCryptoWorkspace } from '@/stores/crypto'
 import { cryptoChartRequest } from '@shared/cryptoWorkspace'
 import { warmCryptoChart } from './cryptoQueries'
@@ -1133,6 +1134,17 @@ export function buildTasks(
       queryFn: () => api.eth({ background: true, backgroundOrder }),
       staleTime: queryFreshness(queryKeys.eth),
     }, onSnapshot),
+  })
+  tasks.push({
+    tab: 'algos', label: 'Algos',
+    run: (client, backgroundOrder, onSnapshot) => {
+      const symbol = useAlgosPage.getState().symbol || 'AAPL'
+      return warmStartupQuery(client, {
+        queryKey: queryKeys.algos(symbol),
+        queryFn: () => api.algos({ symbol, background: true, backgroundOrder }),
+        staleTime: queryFreshness(queryKeys.algos(symbol)),
+      }, onSnapshot)
+    },
   })
   tasks.push({
     tab: 'quant', label: 'Quant',

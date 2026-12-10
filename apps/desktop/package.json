@@ -164,6 +164,8 @@
     "probe:ipo-ui": "tsx scripts/probe-ipo-ui.ts",
     "probe:politics": "tsx scripts/probe-politics.ts",
     "probe:backtest": "tsx scripts/probe-backtest.ts",
+    "probe:algos": "tsx scripts/probe-algos.ts",
+    "probe:algos-ui": "tsx scripts/probe-algos-ui.ts",
     "probe:quant": "tsx scripts/probe-quant.ts",
     "probe:quant-ui": "tsx scripts/probe-quant-ui.ts",
     "probe:technical-screen": "tsx scripts/probe-technical-screen.ts",

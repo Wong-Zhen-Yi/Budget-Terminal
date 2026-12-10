@@ -1,0 +1,162 @@
+.algos-page {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1.15fr) minmax(0, 0.9fr);
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 10px 10px;
+  overflow: hidden;
+  color: var(--color-text);
+}
+
+.algos-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.algos-symbol {
+  width: 7.5rem;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font: inherit;
+  letter-spacing: 0.04em;
+}
+
+.algos-symbol:focus {
+  outline: 1px solid var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.algos-ranges {
+  display: flex;
+  gap: 4px;
+}
+
+.algos-ranges button,
+.algos-card {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.algos-ranges button {
+  padding: 4px 8px;
+}
+
+.algos-ranges button[aria-pressed='true'],
+.algos-card[aria-pressed='true'] {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+  background: var(--color-surface-raised);
+}
+
+.algos-note {
+  margin: 0;
+  flex: 1 1 12rem;
+  min-width: 0;
+  color: var(--color-text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.algos-reference {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.algos-scoreboard {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
+}
+
+.algos-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 7px 10px;
+  text-align: left;
+  min-width: 0;
+}
+
+.algos-card strong,
+.algos-card b {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.algos-card .algos-stance {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.algos-card small {
+  color: var(--color-text-dim);
+  grid-column: 1 / -1;
+}
+
+.algos-buy { color: var(--color-up); }
+.algos-sell { color: var(--color-down); }
+.algos-flat { color: var(--color-text-muted); }
+
+.algos-chart {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 6px 8px 2px;
+}
+
+.algos-chart header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.algos-chart header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.algos-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.algos-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+@media (max-width: 760px) {
+  .algos-scoreboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .algos-note { display: none; }
+}

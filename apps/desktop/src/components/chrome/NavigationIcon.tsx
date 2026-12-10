@@ -57,6 +57,7 @@ export const pageIconPaths: Record<string, string> = {
   oil: 'M12 3c-2 5-7 8-7 12a7 7 0 0 0 14 0c0-4-5-7-7-12 M9 15c0 2 1 3 3 3',
   memory: 'M3 8h18v8H3z M6 11h2v2H6z M10 11h2v2h-2z M14 11h2v2h-2z M5 16v3 M9 16v3 M13 16v3 M17 16v3 M19 8V5',
   backtest: 'M4 9a8 8 0 1 1 0 7 M4 3v6h6 M12 7v5l4 2',
+  algos: 'M4 16l5-6 3 3 8-9 M4 20h16 M14 6l2.5-2.5L19 6 M16.5 3.5V8',
   ipo: 'M8 15h8 M12 15V3 M8 7l4-4 4 4 M5 13v8h14v-8',
   institutions: 'M3 8l9-5 9 5z M5 11v7 M10 11v7 M14 11v7 M19 11v7 M3 21h18',
   politics: 'M6 3v18 M6 4h14l-3 4 3 4H6 M3 21h6',

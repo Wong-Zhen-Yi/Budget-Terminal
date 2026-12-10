@@ -106,6 +106,7 @@ export const queryKeys = {
   chartsHistory: (symbol: string, interval: string, range: string) =>
     // Invalidate old Max snapshots that only requested history from 1970 onward.
     ['chartsHistory', symbol, interval, range, range === 'Max' ? 3 : 2] as const,
+  algos: (symbol: string) => ['algos', symbol] as const,
   chartsCompare: (symbols: string[], interval: string, range: string) =>
     ['chartsCompare', interval, range, [...symbols].sort().join(',')] as const,
   chartsRelationship: (symbols: [string, string], range: string, window: number) =>

@@ -278,6 +278,7 @@ function buildHandlers(host: MainDispatchHost): Record<ServiceOperationName, (re
     optionsExpirations: (request) => rawMarketServices.optionsExpirations(request as Parameters<typeof rawMarketServices.optionsExpirations>[0]),
     projections: (request) => rawMarketServices.projections(request as Parameters<typeof rawMarketServices.projections>[0]),
     backtest: (request) => rawMarketServices.backtest(request as Parameters<typeof rawMarketServices.backtest>[0]),
+    algos: (request) => rawMarketServices.algos(request as Parameters<typeof rawMarketServices.algos>[0]),
     quantScan: (request) => rawMarketServices.quantScan(request as Parameters<typeof rawMarketServices.quantScan>[0]),
     quantPair: (request) => rawMarketServices.quantPair(request as Parameters<typeof rawMarketServices.quantPair>[0]),
     youtube: (request) => rawMarketServices.youtube(request as Parameters<typeof rawMarketServices.youtube>[0]),
