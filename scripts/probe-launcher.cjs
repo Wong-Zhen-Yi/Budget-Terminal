@@ -206,6 +206,10 @@ console.log('PASS: btd -MobilePreview -Dev opens the phone UI on the Vite dev se
 }
 console.log('PASS: btd commands, options and help match on Windows and Linux.')
 
+for (const [file, comment] of [['windows/Launch Budget Terminal.cmd', /^rem /], ['linux/Launch Budget Terminal.sh', /^# /]]) {
+  const comments = readFileSync(resolve(__dirname, '../launchers', file), 'utf8').split(/\r?\n/).filter(line => comment.test(line))
+  assert(comments.length <= 8, `${file} has ${comments.length} comment lines. Change notes belong in docs/changes/ (npm run change-note); notes in the launchers conflict on every merge.`)
+}
 const windowsLaunchers = resolve(__dirname, '../launchers/windows')
 // One double-click launcher per OS (Windows .cmd, Linux .sh). Demo and phone previews start from launch-windows.ps1 flags instead.
 assert.deepEqual(readdirSync(resolve(__dirname, '../launchers'), { recursive: true }).map(String).filter(name => name.includes('.')).sort(),
