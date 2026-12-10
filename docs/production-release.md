@@ -65,7 +65,7 @@ Application bundles are written to `apps/desktop/out/`. Settings and the termina
 | Application snapshot / store contract | Done — [database.md](database.md) |
 | Shipped sync quotas, validation and OAuth budgets | Done — exercised by offline/live policy probes in [convex-sync.md](convex-sync.md#verification) |
 | Controlled **production** Google sign-in (real browser) | Open — operator must complete against the production OAuth client |
-| Two accounts / two devices on **production** | Open — use `probe:auth-acceptance` against production after Google is configured |
+| Two accounts / two devices on **production** | Open — use `probe:auth-acceptance` against production after Google is configured. Offline runner passed 2026-12-10 (`npm run probe:auth-acceptance -- --offline`); live production still required |
 | Representative load / cost measurement and Convex budget alerts | Open — operator / platform |
 | Platform backups of the production deployment on a schedule | Open — operator; `convex:deploy` already requires a private export before deploy |
 | Per-record sync, E2E encryption, network edge gateway | Deferred designs — see [database.md](database.md#public-rollout-and-deferred-designs) |

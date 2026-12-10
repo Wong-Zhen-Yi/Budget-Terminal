@@ -8,8 +8,15 @@ This page covers packaged installs, launchers, updates, demo mode, and platform 
 
 ## Packaged install (no Node.js or Git)
 
-Packaged builds for **v0.1.0** are on
-[GitHub Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest).
+Packaged builds ship on
+[GitHub Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases).
+
+- **Stable:** version tags (`v0.1.0`, …). Prefer these for normal use.
+- **Rolling:** the `latest-build` prerelease, refreshed on every `main` push.
+  Useful for trying the tip of `main`; not a versioned support target.
+
+Windows installers are **not code-signed** yet. SmartScreen may show an
+unrecognized-app warning — choose **More info**, then **Run anyway**.
 
 ### Windows — one click
 

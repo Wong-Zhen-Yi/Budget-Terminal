@@ -89,9 +89,28 @@ See [capture details](docs/assets/screenshots/README.md).
 
 </details>
 
+## What to expect
+
+Budget Terminal is a **personal research and records workspace**, not a broker
+and not investment advice. Market panels use public providers and may be delayed,
+incomplete, or temporarily unavailable.
+
+- **Supported installs:** Windows and Linux packaged builds, plus source launchers
+  on Windows, Linux, and macOS (macOS from checkout).
+- **Optional features:** Tailscale [mobile access](docs/mobile-access.md), local
+  [MCP](docs/local-mcp.md), Agents on *your* CLI sign-in, and opt-in
+  [Google cloud sync](docs/database.md#privacy-retention-and-support).
+- **Your data:** financial records stay on device by default. Cloud sync is
+  whole-snapshot, not end-to-end encrypted — see the privacy section before enabling it.
+
 ## Quick start
 
 ### Packaged install (no Node.js or Git)
+
+Prefer a **tagged release** (`v0.1.0` and later) from
+[Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases) for day-to-day use.
+The `latest-build` prerelease tracks every `main` push and can change without a
+version bump — use it only when you want the newest build.
 
 - **Windows (one click):** download
   [Budget-Terminal-Setup.exe](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe)
@@ -157,6 +176,8 @@ Provider routing and quote labels are in [public data routing](docs/public-data-
 - [Website](https://wong-zhen-yi.github.io/Budget-Terminal/) — landing page with demo video ([`site/`](site/README.md))
 - [Install and launch](docs/install.md) — launchers, updates, demo mode, Linux/Steam Deck notes
 - [User guide](docs/user-guide.md) — readiness, freshness, backups
+- [Security policy](SECURITY.md) — how to report vulnerabilities privately
+- [Maintainer support](docs/maintainer-support.md) — triage, channels, release notes
 - [Local MCP](docs/local-mcp.md) — client registration and tools
 - [Development](docs/development.md) — architecture and verification
 - [Database integration](docs/database.md) — local JSON stores, revisions and cloud snapshots
@@ -167,9 +188,9 @@ Provider routing and quote labels are in [public data routing](docs/public-data-
 If Budget Terminal is useful, please
 [⭐ star the repository](https://github.com/Wong-Zhen-Yi/Budget-Terminal).
 
-Bug reports and focused improvements are welcome. Include your OS, runtime versions,
-steps to reproduce, and relevant errors. For code changes, follow
-[AGENTS.md](AGENTS.md) and run:
+[Bug reports](https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues/new/choose)
+are welcome. Use the bug template (OS, install path, version, steps). For code
+changes, follow [AGENTS.md](AGENTS.md) and run:
 
 ```bash
 npm run typecheck
@@ -177,7 +198,7 @@ npm run probe:charts -- --offline
 ```
 
 Keep credentials, personal financial records, browser profiles, Agent history, and
-generated bundles out of commits.
+generated bundles out of commits. Security issues: see [SECURITY.md](SECURITY.md).
 
 ## License
 

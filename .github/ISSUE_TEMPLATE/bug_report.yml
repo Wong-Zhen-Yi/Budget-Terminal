@@ -1,0 +1,65 @@
+name: Bug report
+description: Something broken in the packaged app or a source checkout
+title: '[bug] '
+labels: ['bug', 'needs-triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Do **not** paste API keys, OAuth tokens,
+        real portfolio values, browser profiles, or Agent history.
+        Security issues: use [SECURITY.md](../SECURITY.md) instead.
+  - type: dropdown
+    id: install_path
+    attributes:
+      label: Install path
+      options:
+        - Packaged Windows (Setup.exe)
+        - Packaged Linux (AppImage)
+        - Source checkout / double-click launcher / btd
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      description: Example — Windows 11 23H2, Ubuntu 24.04, Steam Deck
+      placeholder: Windows 11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Tagged release (e.g. v0.1.0), latest-build, or `git rev-parse --short HEAD`
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: extras
+    attributes:
+      label: Extra context (optional)
+      description: Settings → Cloud sync status text (no tokens), relevant errors, whether demo profile (`btd -Demo`) was used.
