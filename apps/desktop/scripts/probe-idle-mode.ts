@@ -395,6 +395,8 @@ try {
     })
     const run = async (channel: string, args: unknown[]) => {
       if (channel === 'test:portfolio') { served++; return { holdings: 3 } }
+      // Slower than the server's short wait for a quick answer, so the phone has to collect it.
+      if (channel === 'test:slow') return new Promise(resolve => setTimeout(() => resolve({ holdings: 3 }), 350))
       if (channel === 'test:save') { served++; return { saved: true } }
       return routes(channel, args)
     }
@@ -426,10 +428,10 @@ try {
       assert.equal(served, 2)
       assert.deepEqual([idle.status().desktopIdle, idle.status().appIdle], [true, true], 'Routine phone requests are not activity')
       // Async request results polling (the phone's job queue) works and is not activity.
-      const job = await call('test:portfolio', { prefer: 'respond-async' })
+      const job = await call('test:slow', { prefer: 'respond-async' })
       assert.equal(job.status, 202)
       const { id } = JSON.parse(job.body) as { id: string }
-      await new Promise(resolve => setTimeout(resolve, 20))
+      await new Promise(resolve => setTimeout(resolve, 400))
       const result = await send(`/api/results/${id}`, { 'x-budget-terminal': 'mobile' })
       assert.deepEqual(JSON.parse(result.body), { holdings: 3 })
       assert.equal(idle.status().appIdle, true, 'Result polling is not activity')

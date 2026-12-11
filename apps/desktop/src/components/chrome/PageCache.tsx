@@ -4,6 +4,7 @@ import {
   Activity,
   Component,
   memo,
+  Suspense,
   useLayoutEffect,
   useRef,
   useState,
@@ -136,7 +137,9 @@ export const PageCache = memo(function PageCache({ activeTab, retainedTab, visib
       <Activity key={id} mode={id === activeTab ? 'visible' : 'hidden'}>
         <PageFrame tabId={id} active={id === activeTab} positions={positions}>
           <PageErrorBoundary tabId={id}>
-            <CachedPage tabId={id} renderPage={renderPage} />
+            <Suspense fallback={<p className="p-6 text-sm text-text-muted">Opening page…</p>}>
+              <CachedPage tabId={id} renderPage={renderPage} />
+            </Suspense>
           </PageErrorBoundary>
         </PageFrame>
       </Activity>

@@ -9,6 +9,17 @@ const entryOf = (value: unknown): Entry | null =>
 /** The page a reload should keep showing: the one recorded in the current history entry. */
 export const reloadedPage = () => entryOf(history.state)?.btPage
 
+const lastPageKey = 'budget-terminal-mobile-page'
+
+/** The page last opened on this phone, so its code can start downloading before settings arrive. */
+export function lastOpenedPage() {
+  try { return localStorage.getItem(lastPageKey) ?? undefined } catch { return undefined }
+}
+
+export function rememberPage(page: string) {
+  try { localStorage.setItem(lastPageKey, page) } catch { /* Only speeds up the next visit. */ }
+}
+
 /** A Home Screen web app has no browser toolbar, so iOS offers no Back gesture there. */
 export const standaloneWebApp = () =>
   window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true

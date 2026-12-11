@@ -1,12 +1,77 @@
-import { PolymarketPage } from '@/pages/PolymarketPage'
-import { ArticlesPage } from '@/pages/ArticlesPage'
-import { NotificationsPage } from '@/pages/NotificationsPage'
 import { useNotifications } from '@/api/notificationsQueries'
-import { BrowserPage } from '@/pages/BrowserPage'
-import { AgentsPage } from '@/pages/AgentsPage'
 import { useAgents, useAgentCommand } from '@/api/agentsQueries'
-import { Sp500Page } from '@/pages/Sp500Page'
-import { Sp500MapPage } from '@/pages/Sp500MapPage'
+import {
+  AgentsPage,
+  AlgosPage,
+  AmznPage,
+  AnthropicPage,
+  ArticlesPage,
+  AvgoPage,
+  BacktestPage,
+  BetaPage,
+  BitcoinPage,
+  BmnrPage,
+  BondsPage,
+  BrowserPage,
+  CalendarPage,
+  CardsPage,
+  ChartsPage,
+  CryptoPage,
+  DashboardPage,
+  DefeatBetaPage,
+  DictionaryPage,
+  EconomicPage,
+  EtfPage,
+  EthPage,
+  FocusDashboardPage,
+  ForexPage,
+  FundamentalsPage,
+  GlobalPage,
+  GoldPage,
+  GooglPage,
+  HeatmapPage,
+  HimsPage,
+  HomebuildersPage,
+  HoodPage,
+  InstitutionsPage,
+  IpoPage,
+  MacroPage,
+  MarketCapPage,
+  MemoryPage,
+  MoneyPage,
+  MuPage,
+  NewsLitePage,
+  NewsPage,
+  NotificationsPage,
+  NvdaPage,
+  OilPage,
+  OptionsPage,
+  PersonalFinancePage,
+  PltrPage,
+  PoliticsPage,
+  PolymarketPage,
+  PortfolioPage,
+  PreMarketPage,
+  PricePage,
+  ProjectionsPage,
+  QuantPage,
+  ScorecardPage,
+  SemiconductorsPage,
+  SettingsPage,
+  SofiPage,
+  Sp500MapPage,
+  Sp500Page,
+  StockDiscoveryPage,
+  StocksPage,
+  TechnicalScreenPage,
+  TradingVolumesPage,
+  UpDownPage,
+  ValuationPage,
+  VstPage,
+  YouTubePage,
+  preloadPages,
+  preloadTab,
+} from '@/lib/lazyPages'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { FOCUS_DASHBOARD_TAB_ID, SETTINGS_TAB_ID, TABS, VALUE_MASKED_TABS } from '@shared/contract'
@@ -30,68 +95,7 @@ import { SymbolContextMenu } from '@/components/chrome/SymbolContextMenu'
 import { WorkspaceHeader, WorkspaceSidebar } from '@/components/chrome/WorkspaceNavigation'
 import { isTextEntry } from '@/lib/shortcuts'
 import { useControllerNavigation } from '@/input/useControllerNavigation'
-import { DashboardPage } from '@/pages/DashboardPage'
-import { FocusDashboardPage } from '@/pages/FocusDashboardPage'
-import { BacktestPage } from '@/pages/BacktestPage'
-import { CardsPage } from '@/pages/CardsPage'
-import { CalendarPage } from '@/pages/CalendarPage'
-import { ChartsPage } from '@/pages/ChartsPage'
-import { BitcoinPage } from '@/pages/BitcoinPage'
-import { EthPage } from '@/pages/EthPage'
-import { BmnrPage } from '@/pages/BmnrPage'
-import { SofiPage } from '@/pages/SofiPage'
-import { HoodPage } from '@/pages/HoodPage'
-import { PltrPage } from '@/pages/PltrPage'
-import { HimsPage } from '@/pages/HimsPage'
-import { MuPage } from '@/pages/MuPage'
-import { GooglPage } from '@/pages/GooglPage'
-import { NvdaPage } from '@/pages/NvdaPage'
-import { AnthropicPage } from '@/pages/AnthropicPage'
-import { AmznPage } from '@/pages/AmznPage'
-import { AvgoPage } from '@/pages/AvgoPage'
-import { HomebuildersPage } from '@/pages/HomebuildersPage'
-import { SemiconductorsPage } from '@/pages/SemiconductorsPage'
-import { VstPage } from '@/pages/VstPage'
-import { MoneyPage } from '@/pages/MoneyPage'
-import { BondsPage } from '@/pages/BondsPage'
-import { ForexPage } from '@/pages/ForexPage'
-import { GoldPage } from '@/pages/GoldPage'
-import { OilPage } from '@/pages/OilPage'
-import { MemoryPage } from '@/pages/MemoryPage'
-import { CryptoPage } from '@/pages/CryptoPage'
-import { DictionaryPage } from '@/pages/DictionaryPage'
-import { FundamentalsPage } from '@/pages/FundamentalsPage'
-import { ScorecardPage } from '@/pages/ScorecardPage'
-import { DefeatBetaPage } from '@/pages/DefeatBetaPage'
-import { EtfPage } from '@/pages/EtfPage'
-import { HeatmapPage } from '@/pages/HeatmapPage'
-import { InstitutionsPage } from '@/pages/InstitutionsPage'
-import { GlobalPage } from '@/pages/GlobalPage'
-import { PersonalFinancePage } from '@/pages/PersonalFinancePage'
-import { PortfolioPage } from '@/pages/PortfolioPage'
-import { NewsPage } from '@/pages/NewsPage'
-import { NewsLitePage } from '@/pages/NewsLitePage'
-import { OptionsPage } from '@/pages/OptionsPage'
-import { ProjectionsPage } from '@/pages/ProjectionsPage'
-import { PreMarketPage } from '@/pages/PreMarketPage'
-import { MarketCapPage } from '@/pages/MarketCapPage'
-import { PricePage } from '@/pages/PricePage'
-import { QuantPage } from '@/pages/QuantPage'
-import { AlgosPage } from '@/pages/AlgosPage'
-import { TechnicalScreenPage } from '@/pages/TechnicalScreenPage'
-import { IpoPage } from '@/pages/IpoPage'
-import { PoliticsPage } from '@/pages/PoliticsPage'
-import { BetaPage } from '@/pages/BetaPage'
-import { TradingVolumesPage } from '@/pages/TradingVolumesPage'
-import { UpDownPage } from '@/pages/UpDownPage'
-import { ValuationPage } from '@/pages/ValuationPage'
-import { MacroPage } from '@/pages/MacroPage'
-import { EconomicPage } from '@/pages/EconomicPage'
-import { SettingsPage } from '@/pages/SettingsPage'
-import { StocksPage } from '@/pages/StocksPage'
-import { StockDiscoveryPage } from '@/pages/StockDiscoveryPage'
 import { YouTubePlayer } from '@/components/youtube/YouTubePlayer'
-import { YouTubePage } from '@/pages/YouTubePage'
 import { useDataHealth } from '@/stores/dataHealth'
 import { useChartsStore } from '@/stores/charts'
 import { useFundamentalsStore } from '@/stores/fundamentals'
@@ -105,10 +109,16 @@ import { useObscureMode } from '@/stores/obscureMode'
 import { isMobileTerminal } from '@/mobile/client'
 import { MobileAgentsPage, MobileBrowserPage, MobileHeader } from '@/mobile/MobileShell'
 import { MobileNavigation } from '@/mobile/MobileNavigation'
-import { reloadedPage, standaloneWebApp, useBrowserHistory } from '@/mobile/useBrowserHistory'
+import { lastOpenedPage, rememberPage, reloadedPage, standaloneWebApp, useBrowserHistory } from '@/mobile/useBrowserHistory'
 
 const TAB_BY_ID = new Map(TABS.map((tab) => [tab.id, tab]))
 const DEFAULT_TAB_ORDER = TABS.map((tab) => tab.id)
+
+// A phone downloads the page it will probably open alongside its settings.
+if (isMobileTerminal()) {
+  const likely = reloadedPage() ?? lastOpenedPage()
+  if (likely) preloadTab(likely)
+}
 
 export function App() {
   const mobile = isMobileTerminal()
@@ -137,6 +147,15 @@ export function App() {
   const screenshotPage = screenshot?.page && isLabPageEnabled(screenshot.page, enabledLabs) ? screenshot.page : null
   const activeTab = screenshotPage ?? selectedTab
   useEquityMarketStream(activeTab)
+  // Phones fetch page code on demand: the open page first, then every other page one at a time,
+  // so a later first visit does not wait. The desktop window has them all before it renders.
+  useEffect(() => {
+    if (!mobile || settingsQuery.isPending) return
+    rememberPage(activeTab)
+    let stopped = false
+    const timer = setTimeout(() => void preloadPages({ oneAtATime: true, stopped: () => stopped }), 2000)
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [mobile, settingsQuery.isPending, activeTab])
   const auth = useCloudSyncStatus(!mobile)
   const [authDismissed, setAuthDismissed] = useState(false)
   const hideAuthPrompt = useAuthPrompt((state) => state.hidden)

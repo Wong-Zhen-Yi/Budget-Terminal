@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { Agent, createServer, request } from 'node:http'
 import { createHash } from 'node:crypto'
@@ -49,6 +50,9 @@ const slow = new Promise<void>(resolve => { finishSlow = resolve })
 const renderer = resolve(import.meta.dirname, '../out/renderer')
 function echo(channel: string, args: unknown[]) {
   if (channel === 'test:slow') return slow.then(() => ({ loaded: true }))
+  // Slower than the server's short wait for a quick answer, so the browser has to collect it.
+  if (channel === 'test:later') return new Promise(resolve => setTimeout(() => resolve({ args }), 400))
+  if (channel === 'test:large') return { rows: 'budget '.repeat(2_000) }
   if (channel === 'test:download') return new MobileDownload(Buffer.from('%PDF-fixture'), 'application/pdf')
   if (channel !== 'test:echo') throw new MobileRequestError('Not found.', 404)
   called++
@@ -133,10 +137,14 @@ try {
     assert(started.every(result => result.status === 202), 'All page loads start before providers finish')
     const slowPath = '/api/results/' + JSON.parse(started[0].body).id
     assert.equal((await asyncSend(slowPath)).status, 202)
-    const foreground = await asyncSend('/api/call/test:echo', 'POST', '[]')
+    const quick = await asyncSend('/api/call/test:echo', 'POST', '[]')
+    assert.equal(quick.status, 200, 'A read that finishes at once is answered without polling')
+    assert.equal(quick.body, '{"args":[]}')
+    const foreground = await asyncSend('/api/call/test:later', 'POST', '[]')
     assert.equal(foreground.status, 202)
     const foregroundPath = '/api/results/' + JSON.parse(foreground.body).id
     assert.equal((await send(foregroundPath, headers)).status, 403, 'Polling requires the mobile header')
+    await new Promise(done => setTimeout(done, 400))
     const loaded = await asyncSend(foregroundPath)
     assert.equal(loaded.status, 200)
     assert.equal(loaded.body, '{"args":[]}')
@@ -144,10 +152,18 @@ try {
     finishSlow()
     for (const result of started) assert.equal((await asyncSend('/api/results/' + JSON.parse(result.body).id)).status, 200)
     const failure = await asyncSend('/api/call/window:control', 'POST', '[]')
-    assert.equal((await asyncSend('/api/results/' + JSON.parse(failure.body).id)).status, 404, 'Async calls preserve desktop-only exclusions')
+    assert.equal(failure.status, 404, 'Async calls preserve desktop-only exclusions')
     const download = await asyncSend('/api/call/test:download', 'POST', '[]')
-    assert.equal((await asyncSend('/api/results/' + JSON.parse(download.body).id)).body, '%PDF-fixture', 'Async transport preserves binary downloads')
-    const uncollected = await asyncSend('/api/call/test:echo', 'POST', '[]')
+    assert.equal(download.body, '%PDF-fixture', 'Async transport preserves binary downloads')
+    const large = await new Promise<{ encoding?: string; body: Buffer }>((done, reject) => {
+      request({ host: '127.0.0.1', port: server.port, path: '/api/call/test:large', agent, method: 'POST', headers: { ...post, 'Accept-Encoding': 'gzip, deflate' } }, res => {
+        const chunks: Buffer[] = []
+        res.on('data', chunk => chunks.push(chunk)).on('end', () => done({ encoding: res.headers['content-encoding'], body: Buffer.concat(chunks) }))
+      }).on('error', reject).end('[]')
+    })
+    assert.equal(large.encoding, 'gzip', 'Large data is compressed for the phone')
+    assert.equal(JSON.parse(gunzipSync(large.body).toString()).rows.length, 14_000)
+    const uncollected = await asyncSend('/api/call/test:later', 'POST', '[]')
     const uncollectedPath = '/api/results/' + JSON.parse(uncollected.body).id
     server.disconnect()
     assert.equal((await asyncSend(uncollectedPath)).status, 404, 'Disconnect discards retained results')

@@ -6,6 +6,8 @@ export const MOBILE_PROXY_TARGET = `http://127.0.0.1:${MOBILE_HTTP_PORT}`
 export const MOBILE_SERVE_COMMAND = `tailscale serve --bg --https=${MOBILE_HTTPS_PORT} ${MOBILE_PROXY_TARGET}`
 export const MOBILE_DIRECT_TARGET = `127.0.0.1:${MOBILE_DIRECT_LOCAL_PORT}`
 export const MOBILE_DIRECT_SERVE_COMMAND = `tailscale serve --bg --tcp=${MOBILE_DIRECT_PORT} --proxy-protocol=1 tcp://${MOBILE_DIRECT_TARGET}`
+/** Loading pages a phone may ask about in one progress request. */
+export const MOBILE_PROGRESS_BATCH = 100
 export const MOBILE_BODY_LIMIT = 8_100_000
 
 export const MOBILE_VIEWPORTS = {

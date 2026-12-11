@@ -298,6 +298,11 @@ try {
   // Progress, verify, notifications redaction, PDF export lock & limits, telegram, backup
   assert.deepEqual((await mobile(CHANNELS.pageProgress, ['k1']) as { data: { progressKey: string } }).data, { progressKey: 'k1' })
   assert.equal(await mobile(CHANNELS.pageProgress, ['']), null)
+  const batch = await mobile('mobile:progress', [[{ key: 'k1' }, { key: 'k2' }]]) as Array<{ key: string; preview: { data: unknown } }>
+  assert.deepEqual(batch.map(entry => [entry.key, entry.preview.data]), [['k1', { progressKey: 'k1' }], ['k2', { progressKey: 'k2' }]])
+  const { meta } = batch[0].preview as unknown as { meta?: { fetchedAt?: number } }
+  if (meta?.fetchedAt) assert.deepEqual(await mobile('mobile:progress', [[{ key: 'k1', since: meta.fetchedAt }]]), [], 'Unchanged previews are not sent again')
+  await assert.rejects(() => mobile('mobile:progress', [[{ key: '' }]]), (error: unknown) => error instanceof MobileRequestError && error.status === 400)
   assert.deepEqual(await mobile(CHANNELS.heatmapProgress, ['spy']), { etf: 'SPY', progress: true })
   assert.equal(await mobile(CHANNELS.heatmapProgress, ['x'.repeat(60)]), null)
   assert.equal((await mobile(CHANNELS.verifyStoredData, [{ kind: 'portfolio', expected: {} }]) as { data: boolean }).data, true)

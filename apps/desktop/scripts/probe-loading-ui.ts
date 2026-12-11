@@ -28,6 +28,7 @@ try {
         import { createRoot } from 'react-dom/client'
         import { dehydrate, QueryClient, QueryClientProvider } from '@tanstack/react-query'
         import { App } from './src/App'
+        import { preloadPages } from './src/lib/lazyPages'
         import { PageLoadOrderPanel } from './src/components/settings/PageLoadOrderPanel'
         import { TABS } from './electron/shared/contract'
         import { useDataHealth } from './src/stores/dataHealth'
@@ -50,6 +51,7 @@ try {
         window.capturePrivacyFixture = () => client.setQueryData(['settings'], result => ({ ...result,
           data: { ...result.data, hiddenTabs: ['dictionary'], obscuredTabs: ['dictionary'] } }))
         window.runProbe = async () => {
+          await preloadPages()
           createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><App /></QueryClientProvider>)
           await settle()
           if (${labsCaptureOnly}) return 'Mounted renderer for Labs screenshot checks'

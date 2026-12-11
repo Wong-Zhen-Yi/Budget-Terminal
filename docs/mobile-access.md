@@ -74,7 +74,7 @@ While the computer is in [low-resource idle mode](idle-mode.md), the same link k
 
 ## Verification
 
-Mobile service calls release the browser connection while the computer waits for a provider, then collect results with authenticated same-origin polling. This keeps startup preloading for every page from occupying the limited connections on direct HTTP Tailscale links. Results stay in memory for up to two minutes after completion and are removed when collected or mobile access disconnects.
+Mobile service calls that finish within a quarter of a second answer at once. Slower calls release the browser connection while the computer waits for a provider, then collect results with authenticated same-origin polling. One request a second reports progress for every loading page. Data is gzip-compressed and large article pictures are shrunk for the phone. Each page's code is a separate file: the phone loads the page it opens first, then the rest in the background. This keeps startup preloading for every page from occupying the limited connections on direct HTTP Tailscale links. Results stay in memory for up to two minutes after completion and are removed when collected or mobile access disconnects.
 
 The mobile preview probe also checks the Back gesture, double-tap, frozen table columns, 44-pixel controls and hidden repeated page titles. Add `--all-pages` to the mobile preview startup probe to check every available page for render failures or collapsed content areas at a phone viewport. This checks rendering and transport separately from live provider availability.
 

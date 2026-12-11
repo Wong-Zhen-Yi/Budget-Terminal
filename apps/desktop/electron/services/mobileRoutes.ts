@@ -2,6 +2,7 @@ import Ajv, { type ValidateFunction } from 'ajv'
 import { z } from 'zod'
 import schemas from '../../mcp/schemas.json'
 import { CHANNELS, type Envelope, type StoredDataVerification } from '../shared/contract.js'
+import { MOBILE_PROGRESS_BATCH } from '../shared/mobileAccess.js'
 import { ok } from '../shared/envelope.js'
 import { normalizeEtfKey } from '../shared/heatmap.js'
 import type { ArticlePdfRequest } from '../shared/articles.js'
@@ -12,11 +13,13 @@ import { getSharedDispatcher, type MainDispatcher } from './dispatcher.js'
 import { getHeatmapProgress } from './heatmap.js'
 import { readPageProgress } from './pageProgress.js'
 import { verifyStoredData } from './portfolioStore.js'
+import { shrinkMobileImage } from './mobileImages.js'
 import { MobileDownload, MobileRequestError } from './mobileHttp.js'
 import { readUserDataBackup } from './automaticBackup.js'
 
 const verifyInput = z.object({ kind: z.enum(['portfolio', 'personalFinance']), expected: z.record(z.string(), z.unknown()) }).strict()
 const readKey = z.string().min(1).max(100_000)
+const progressBatch = z.array(z.object({ key: readKey, since: z.number().optional() })).max(MOBILE_PROGRESS_BATCH)
 const articlePdfRequestSchema = z.object({
   all: z.boolean(),
   articles: z.array(z.object({ title: z.string().max(300), html: z.string().min(1).max(8_000_000) })).min(1),
@@ -81,16 +84,26 @@ export function createMobileRoutes(
         ? request as Record<string, unknown> : {}
       tool.validate ??= ajv.compile(schemas[operation as keyof typeof schemas])
       if (!tool.validate(fields)) throw new MobileRequestError('Invalid request for this Budget Terminal feature.')
-      return redactPath(await run({
+      const result = redactPath(await run({
         ...fields,
         ...(background === true ? { background: true } : {}),
         ...(background === true && typeof backgroundOrder === 'number' && Number.isInteger(backgroundOrder) && backgroundOrder >= 0 && backgroundOrder <= 1000 ? { backgroundOrder } : {}),
       }))
+      return operation === 'newsThumbnail' || operation === 'youtubeThumbnail' ? shrinkMobileImage(result) : result
     }
     switch (channel) {
       case CHANNELS.pageProgress: {
         const key = readKey.safeParse(value)
         return key.success ? pageProgress(key.data) : null
+      }
+      case 'mobile:progress': {
+        // One request covers every loading page, and answers only with previews the phone lacks.
+        const batch = progressBatch.safeParse(value)
+        if (!batch.success) throw new MobileRequestError('Invalid progress request.')
+        return batch.data.flatMap(({ key, since }) => {
+          const preview = pageProgress(key) as Envelope<unknown> | null
+          return preview && preview.meta?.fetchedAt !== since ? [{ key, preview }] : []
+        })
       }
       case CHANNELS.heatmapProgress:
         return typeof value === 'string' && value.length < 50 ? heatmapProgress(normalizeEtfKey(value)) : null

@@ -62,6 +62,25 @@ export default defineConfig({
       apply: 'serve',
       // Only the dev server needs HMR sockets. Shipped HTML cannot contact local services.
       transformIndexHtml: html => html.replace("connect-src 'self'", "connect-src 'self' ws://localhost:* ws://127.0.0.1:*"),
+    }, {
+      name: 'mobile-app-preload',
+      apply: 'build',
+      // The phone entry installs window.api and then imports the app. Announce the app's
+      // chunks in the page so they download with the entry instead of after it.
+      transformIndexHtml: { order: 'post', handler: (html, { bundle, path }) => {
+        if (!bundle || !path.endsWith('mobile.html')) return
+        const files = new Set<string>()
+        const add = (file: string) => {
+          const chunk = bundle[file]
+          if (files.has(file) || chunk?.type !== 'chunk') return
+          files.add(file)
+          chunk.imports.forEach(add)
+        }
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type === 'chunk' && chunk.isEntry && chunk.name === 'mobile') chunk.dynamicImports.forEach(add)
+        }
+        return [...files].filter(file => !html.includes(file)).map(file => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `./${file}` }, injectTo: 'head' as const }))
+      } },
     }],
     server: {
       host: '127.0.0.1',
@@ -82,6 +101,8 @@ export default defineConfig({
       outDir: resolve(root, 'out/renderer'),
       // Keep one complete theme for the desktop shell and startup-loaded pages.
       cssCodeSplit: false,
+      // electron-vite leaves this off. Phones download and parse this bundle over Tailscale.
+      minify: true,
       rolldownOptions: { input: { index: resolve(root, 'src/index.html'), mobile: resolve(root, 'src/mobile.html') } },
     },
   },

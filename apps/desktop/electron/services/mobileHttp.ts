@@ -21,6 +21,22 @@ export class MobileDownload {
 
 const contentTypes: Record<string, string> = { js: 'text/javascript', css: 'text/css', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm' }
 const compress = promisify(gzip)
+// Data compresses to about a sixth of its size, which matters on a relayed Tailscale link.
+const COMPRESS_FROM_BYTES = 1_024
+const acceptsGzip = (request: IncomingMessage) => /(?:^|,\s*)gzip(?:\s*[,;]|$)/i.test(request.headers['accept-encoding'] ?? '')
+async function sendData(request: IncomingMessage, response: ServerResponse, { status, type, body }: { status: number; type: string; body: Buffer }) {
+  response.setHeader('Vary', 'Accept-Encoding')
+  if (type !== 'application/json' || body.length < COMPRESS_FROM_BYTES || !acceptsGzip(request)) {
+    response.writeHead(status, { 'Content-Type': type }).end(body)
+    return
+  }
+  const compressed = await compress(body, { level: 4 })
+  response.writeHead(status, { 'Content-Type': type, 'Content-Encoding': 'gzip' }).end(compressed)
+}
+// Most reads finish at once from the computer's cache. Answer those on the first request and
+// make only slow ones poll. A few at a time, so waiting never takes all of a phone's connections.
+const ASYNC_GRACE_MS = 250
+const MAX_GRACE_REQUESTS = 3
 const updatingPage = '<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">' +
   '<meta http-equiv="refresh" content="3"><title>Budget Terminal</title></head>' +
   '<body style="margin:0;padding:24px;background:#080b12;color:#d5dee9;font:16px system-ui,sans-serif">' +
@@ -167,6 +183,7 @@ export async function createMobileHttp(directory: string, run: MobileRequest, ac
       ? tailnet.origin : null
   }
   let pending = 0
+  let graceRequests = 0
   let bodyBytes = 0
   const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000, maxHeaderSize: 16_384 }, (request, response) => {
     response.setHeader('Cache-Control', 'no-store')
@@ -193,8 +210,8 @@ export async function createMobileHttp(directory: string, run: MobileRequest, ac
           if (!job || job.origin !== origin || job.expires < Date.now()) throw new MobileRequestError('This mobile request expired. Refresh the page.', 404)
           if (!job.result) response.writeHead(202, { 'Content-Type': 'application/json' }).end('{}')
           else {
-            response.writeHead(job.result.status, { 'Content-Type': job.result.type }).end(job.result.body)
             discardJob(id)
+            await sendData(request, response, job.result)
           }
           return
         }
@@ -232,7 +249,7 @@ export async function createMobileHttp(directory: string, run: MobileRequest, ac
           if (path.startsWith('/assets/')) response.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
           if (/\.(js|css|json|svg|wasm)$/.test(path)) {
             response.setHeader('Vary', 'Accept-Encoding')
-            if (/(?:^|,\s*)gzip(?:\s*,|$)/i.test(request.headers['accept-encoding'] ?? '')) {
+            if (acceptsGzip(request)) {
               const compressed = asset.compressed ??= compress(bytes)
               compressed.catch(() => { if (asset.compressed === compressed) asset.compressed = undefined })
               response.writeHead(200, { 'Content-Type': asset.type, 'Content-Encoding': 'gzip' }).end(await compressed)
@@ -264,13 +281,33 @@ export async function createMobileHttp(directory: string, run: MobileRequest, ac
           const id = randomUUID()
           const job: { origin: string; expires: number; result?: { status: number; type: string; body: Buffer } } = { origin, expires: Date.now() + 1_800_000 }
           jobs.set(id, job)
-          response.writeHead(202, { 'Content-Type': 'application/json' }).end(JSON.stringify({ id }))
+          const collectLater = () => {
+            if (!response.headersSent && !response.destroyed) response.writeHead(202, { 'Content-Type': 'application/json' }).end(JSON.stringify({ id }))
+          }
+          let grace: ReturnType<typeof setTimeout> | undefined
+          if (graceRequests >= MAX_GRACE_REQUESTS) collectLater()
+          else {
+            graceRequests++
+            grace = setTimeout(() => { grace = undefined; graceRequests--; collectLater() }, ASYNC_GRACE_MS)
+          }
           try {
             const result = await run(channel, args)
             job.result = result instanceof MobileDownload
               ? { status: 200, type: result.contentType, body: result.body }
               : { status: 200, type: 'application/json', body: Buffer.from(JSON.stringify(result ?? null)) }
           } catch (error) { job.result = errorResult(error) }
+          if (grace) {
+            clearTimeout(grace)
+            graceRequests--
+            // Disconnecting discarded this request; its browser was not told an id to collect.
+            if (jobs.get(id) !== job || authorizedOrigin(request) !== origin) {
+              jobs.delete(id)
+              throw new MobileRequestError('Mobile access changed. Reopen Budget Terminal.', 403)
+            }
+            jobs.delete(id)
+            await sendData(request, response, job.result)
+            return
+          }
           if (jobs.get(id) !== job) return
           if (resultBytes + job.result.body.length > 64_000_000) job.result = errorResult(new MobileRequestError('Mobile results are too large. Refresh the page.', 503))
           resultBytes += job.result.body.length
@@ -279,8 +316,8 @@ export async function createMobileHttp(directory: string, run: MobileRequest, ac
         }
         const result = await run(channel, args)
         if (authorizedOrigin(request) !== origin) throw new MobileRequestError('Mobile access changed. Reopen Budget Terminal.', 403)
-        if (result instanceof MobileDownload) response.writeHead(200, { 'Content-Type': result.contentType }).end(result.body)
-        else response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(result ?? null))
+        await sendData(request, response, result instanceof MobileDownload ? { status: 200, type: result.contentType, body: result.body }
+          : { status: 200, type: 'application/json', body: Buffer.from(JSON.stringify(result ?? null)) })
       } finally {
         pending--
         bodyBytes -= length
