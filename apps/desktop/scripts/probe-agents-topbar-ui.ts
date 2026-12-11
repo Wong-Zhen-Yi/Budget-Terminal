@@ -18,7 +18,7 @@ try {
       import { createRoot } from 'react-dom/client'
       import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
       import { TabBar } from './src/components/chrome/TabBar'
-      import { AgentsPage } from './src/pages/AgentsPage'
+      import { AgentsPage, preloadTab } from './src/lib/lazyPages'
       import { NewsReader } from './src/components/news/NewsReader'
       import { useAgentDraft } from './src/stores/agentDraft'
       const check = (value, message) => { if (!value) throw Error(message) }
@@ -70,6 +70,8 @@ try {
       }
       const click = async label => { const button = [...document.querySelectorAll('button')].find(button => button.getAttribute('aria-label') === label); check(button && !button.disabled, 'Missing/disabled ' + label); button.click(); await settle() }
       window.runProbe = async () => {
+        // The desktop window has every page's code before it renders.
+        preloadTab('agents'); await settle()
         client.setQueryData(['agents'], envelope()); render(); await settle()
         await Promise.all([...document.querySelectorAll('.terminal-topbar img')].map(image => image.decode()))
         check(document.querySelector('.terminal-brand img').naturalWidth > 0 && document.querySelector('.terminal-brand-icon').naturalWidth > 0, 'Wordmark and compact icon load successfully')

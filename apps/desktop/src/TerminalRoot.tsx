@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 
@@ -18,10 +18,12 @@ import { manageQueryMemory, QUERY_IDLE_MS } from './api/queryMemory'
 import { registerSnapshot } from './api/snapshotHealth'
 import { isMobileTerminal } from './mobile/client'
 import { startDesktopIdleMode } from './api/idleMode'
-import { ChartWindow } from './components/chartwindow/ChartWindow'
 import { chartWindowSymbol } from './lib/chartWindow'
 import { useChartsStore } from './stores/charts'
 import './styles/theme.css'
+
+// Only a pop-out window needs this code, so the main window and phones do not start with it.
+const ChartWindow = lazy(() => import('./components/chartwindow/ChartWindow').then(module => ({ default: module.ChartWindow })))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -67,7 +69,7 @@ const stopAppUpdates = !chartSymbol && !isMobileTerminal() ? subscribeAppUpdates
 if (import.meta.hot) import.meta.hot.dispose(() => stopAppUpdates?.())
 
 export default function TerminalRoot() {
-  if (chartSymbol) return <StrictMode><QueryClientProvider client={queryClient}><ChartWindow /></QueryClientProvider></StrictMode>
+  if (chartSymbol) return <StrictMode><QueryClientProvider client={queryClient}><Suspense fallback={null}><ChartWindow /></Suspense></QueryClientProvider></StrictMode>
   if (isMobileTerminal()) return <StrictMode><QueryClientProvider client={queryClient}><App /></QueryClientProvider></StrictMode>
   return (
     <StrictMode>

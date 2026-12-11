@@ -103,7 +103,14 @@ export default defineConfig({
       cssCodeSplit: false,
       // electron-vite leaves this off. Phones download and parse this bundle over Tailscale.
       minify: true,
-      rolldownOptions: { input: { index: resolve(root, 'src/index.html'), mobile: resolve(root, 'src/mobile.html') } },
+      rolldownOptions: {
+        input: { index: resolve(root, 'src/index.html'), mobile: resolve(root, 'src/mobile.html') },
+        // Libraries every window needs at startup. They change rarely, so phones keep them cached across builds.
+        output: { codeSplitting: { groups: [
+          { name: 'vendor-react', test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
+          { name: 'vendor-data', test: /node_modules[\\/](?:@tanstack|zod)[\\/]/ },
+        ] } },
+      },
     },
   },
 })
