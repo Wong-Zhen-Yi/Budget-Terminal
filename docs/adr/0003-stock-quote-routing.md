@@ -1,7 +1,7 @@
 # 0003 Stock quotes: Finnhub only for the current session, then Hyperliquid perps, then Yahoo
 
 - Status: Accepted (2026-12-01)
-- Where: `electron/services/finnhubQuotes.ts`, `electron/services/yahoo/quotes.ts`, `electron/services/quoteRouter.ts` (live-route check and merged live stream),
+- Where: `electron/services/finnhubQuotes.ts`, `electron/services/market/quotes.ts` (routing, live-route check and merged live stream),
   `docs/public-data-routing.md`, `docs/finnhub-streaming.md`, `probe:finnhub`
 
 ## Decision

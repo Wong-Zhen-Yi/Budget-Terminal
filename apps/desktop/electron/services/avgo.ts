@@ -6,8 +6,7 @@ import type { AvgoBlock, AvgoEarnings, AvgoPayload, AvgoRequest } from '../share
 import { describeError, err } from '../shared/envelope.js'
 import { cache, TTL, type TtlCache } from './cache.js'
 import { fetchSecFilingSnapshot, fetchSecText } from './secEdgar.js'
-import { getStocks } from './yahoo/stocks.js'
-import { getFundamentalsPage } from './yahoo/fundamentalsPage.js'
+import { getFundamentalsPage, getStocks } from './market/index.js'
 
 export const AVGO_SOURCE = 'Yahoo Finance · SEC EDGAR · Broadcom investor relations'
 export const AVGO_IR = 'https://investors.broadcom.com/'

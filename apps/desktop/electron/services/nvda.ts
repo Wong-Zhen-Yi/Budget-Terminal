@@ -5,7 +5,7 @@ import type { NvdaEarnings, NvdaPayload, NvdaRequest } from '../shared/nvda.js'
 import { trackApiRequest } from './apiUsage.js'
 import { cache, TTL, type TtlCache } from './cache.js'
 import { publishPageProgress } from './pageProgress.js'
-import { getStocks } from './yahoo/stocks.js'
+import { getStocks } from './market/index.js'
 
 const SOURCE = 'NVDA market providers · NVIDIA investor relations'
 const NEWSROOM = 'https://nvidianews.nvidia.com'

@@ -20,15 +20,10 @@ import {
   validateRelationshipSymbols,
 } from '../../shared/charts.js'
 import { alignBackward, rsi, sma, toPoints } from '../indicators.js'
-import { getYahooSeries } from './series.js'
-import { getMarketSeries } from '../marketSeries.js'
-import { equityMarket } from '../../shared/equityMarkets.js'
-import { getQuote } from './quotes.js'
-import { hasLiveQuoteRoute } from '../quoteRouter.js'
-import { hyperliquidEquities } from '../hyperliquidEquities.js'
+import type { SeriesResult } from '../market/adapter.js'
+import { getCryptoPerpetualHistory, getMarketSeries, getPerpetualCandles, hasPerpetualCandles, isCryptoPerpetual, watchPerpetualCandles } from '../market/charts.js'
+import { getQuote, hasLiveQuoteRoute } from '../market/quotes.js'
 import { captureSources, observeSource } from '../sourceHealth.js'
-import { cryptoPerpSymbol } from '../../shared/cryptoWorkspace.js'
-import { cryptoCharts } from '../cryptoCharts.js'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -126,9 +121,9 @@ async function cachedCandles(
 }
 
 async function fourHourCandles(symbol: string, start: Date, force: boolean): Promise<ChartsServiceResult<RawCandles>> {
-  if (!equityMarket(symbol)) return cachedCandles(symbol, start, '1h', force)
+  if (!hasPerpetualCandles(symbol)) return cachedCandles(symbol, start, '1h', force)
   try {
-    const captured = await captureSources(() => hyperliquidEquities.getCandles(symbol, start, '4h', force))
+    const captured = await captureSources(() => getPerpetualCandles(symbol, start, '4h', force))
     if (captured.snapshot) observeSource(captured.snapshot)
     const result = captured.value
     return { payload: { candles: result.candles, currency: 'USD', longName: `${symbol} equity perpetual`,
@@ -141,7 +136,7 @@ async function fourHourCandles(symbol: string, start: Date, force: boolean): Pro
 }
 
 function fetchCandlesFromSeries(
-  result: Awaited<ReturnType<typeof getYahooSeries>>,
+  result: SeriesResult,
   adjusted: boolean,
   interval: YahooInterval,
 ): RawCandles {
@@ -216,7 +211,7 @@ function stats(symbol: string, candles: Candle[], currency: string, longName: st
 export async function getChartsHistory(request: ChartsHistoryRequest): Promise<ChartsServiceResult<ChartsHistoryPayload>> {
   const symbol = request.symbol.trim().toUpperCase()
   if (!symbol) throw new Error('No chart symbol was provided.')
-  if (cryptoPerpSymbol(symbol)) return cryptoCharts.getHistory({ ...request, symbol })
+  if (isCryptoPerpetual(symbol)) return getCryptoPerpetualHistory({ ...request, symbol })
   let currentQuote: Quote | undefined
   // The independently streamed header mark must not expire historical candles in 15s.
   if (await hasLiveQuoteRoute(symbol)) void captureSources(() => getQuote(symbol, Boolean(request.force)))
@@ -229,7 +224,7 @@ export async function getChartsHistory(request: ChartsHistoryRequest): Promise<C
   // Stock 4h bars follow trading sessions; Hyperliquid's native 4h bars use UTC
   // opening timestamps. Keep those native bars aligned with the candle stream.
   const candles = request.interval === '4 Hours' && !raw.payload.market ? aggregateFourHourCandles(raw.payload.candles) : raw.payload.candles
-  if (request.interval === '4 Hours' && raw.payload.market) hyperliquidEquities.watchCandles(symbol, '4h')
+  if (request.interval === '4 Hours' && raw.payload.market) watchPerpetualCandles(symbol, '4h')
   if (!candles.length) throw new Error(`No chart data returned for ${symbol}.`)
   const closes = candles.map((row) => row.close)
   const rsiValues = rsi(closes, 14)

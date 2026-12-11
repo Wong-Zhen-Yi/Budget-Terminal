@@ -5,10 +5,9 @@ import type { ForexRequest, ForexPairRequest, ForexHistoryRequest, ForexQuotesPa
 import { FOREX_PAIRS, FOREX_DAYS, FOREX_MARKET_MS, FOREX_NEWS_MS, forexPair, selectForexNews, usableForexQuote } from '../shared/forex.js'
 import { describeError, failed, ok } from '../shared/envelope.js'
 import { cache } from './cache.js'
-import { getQuote } from './yahoo/quotes.js'
+import { getQuote, getStockSeries } from './market/index.js'
 import { periodStart } from './yahoo/client.js'
 import { fetchHeadlineFeed } from './yahoo/newsPage.js'
-import { getYahooSeries } from './yahoo/series.js'
 import { sourceSnapshot, withSourceEnvelope } from './sourceHealth.js'
 
 const SOURCE = 'Yahoo Finance'
@@ -53,7 +52,7 @@ export async function getForexHistory(request: ForexHistoryRequest): Promise<Env
   return forexLane(`forex:history:${request.pair}:${request.range}`, FOREX_MARKET_MS, Boolean(request.force), empty, async () => {
     const pair = forexPair(request.pair)
     if (!Object.hasOwn(FOREX_DAYS, request.range)) throw new Error('Unsupported forex range.')
-    const result = await getYahooSeries({
+    const result = await getStockSeries({
       symbol: pair.symbol,
       start: periodStart(FOREX_DAYS[request.range]),
       interval: request.range === '1W' ? '1h' : '1d',

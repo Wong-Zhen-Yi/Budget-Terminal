@@ -112,3 +112,34 @@ existing saved-data notices, whose desktop payload is unchanged.
 
 Charts watchlists are stored in `portfolio.json`, so an edit to that file or an import raises
 both `portfolio.updated` and `watchlist.updated`.
+
+## Market data by capability
+
+Services ask for **quotes**, **charts**, **fundamentals** or **options** from
+`services/market/index.ts`. They never name a provider.
+
+```
+page service ─► market/index.ts ─► market/quotes.ts, charts.ts ─► registry ─► adapters/*
+                                   (chooses the source, ADR 0003)
+```
+
+| Adapter | Capabilities | Prices |
+| --- | --- | --- |
+| `yahoo` | quotes, charts, fundamentals, options | Exchange prices. Every request goes through `paced()`, the shared rate gate |
+| `finnhub` | quotes | Trades from the session in progress |
+| `hyperliquid` | quotes, charts | Perpetual marks for mapped stocks and coins |
+| `coingecko` | quotes | Coin spot prices |
+
+An adapter declares a capability by filling it in, so a declaration cannot drift from the code.
+A quote or chart source also says which instrument it prices, because a perpetual and a share
+must never be mixed. `marketProviders()` lists who offers what.
+
+To add a provider, write an adapter in `services/market/adapters/` and add it to `registry.ts`.
+`npm run probe:market-data` fails if a service imports a provider directly or a Yahoo call leaves
+the rate gate.
+
+Left as they were: `crypto.ts`, `bmnr.ts` and `calendar.ts` still use one provider's own dataset
+(coin listings, company treasuries, the earnings calendar), as do news, screens, IPOs, SEC
+filings and DefeatBeta. These are not any of the four capabilities and have no alternative source.
+The whole-page reads in `services/yahoo/` keep their folder for now and are re-exported by
+`market/index.ts`.

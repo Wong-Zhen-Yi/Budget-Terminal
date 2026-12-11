@@ -35,7 +35,7 @@ import { CryptoChartsClient } from '../electron/services/cryptoCharts.js'
 import { cache, TtlCache } from '../electron/services/cache.js'
 import { cryptoChartRequest } from '../electron/shared/cryptoWorkspace.js'
 import { finnhubQuotes } from '../electron/services/finnhubQuotes.js'
-import { getQuote, getQuotes } from '../electron/services/yahoo/quotes.js'
+import { getQuote, getQuotes } from '../electron/services/market/quotes.js'
 import { diversifiedData } from '../electron/services/diversifiedData.js'
 import { captureSources } from '../electron/services/sourceHealth.js'
 

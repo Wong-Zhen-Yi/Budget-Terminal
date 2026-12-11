@@ -34,6 +34,7 @@ import {
 } from '../shared/calendar.js'
 import { fetchSeriesCsv } from './fred.js'
 import { cache } from './cache.js'
+import { getCompanySummary, getQuoteSnapshots } from './market/index.js'
 import { paced, yahoo } from './yahoo/client.js'
 
 export const CALENDAR_SOURCE = 'financial calendar'
@@ -238,9 +239,9 @@ export async function fetchCompanyCalendars(tickers: string[], sources: {
   quotes: (symbols: string[]) => Promise<Array<{ symbol: string; quoteType?: string }>>
   calendar: (symbol: string) => Promise<{ calendarEvents?: Parameters<typeof companyEventsFromCalendar>[1] }>
 } = {
-  quotes: async (symbols: string[]) => (await paced(() => yahoo.quote(symbols))).flatMap(quote =>
+  quotes: async (symbols: string[]) => (await getQuoteSnapshots(symbols)).flatMap(quote =>
     'symbol' in quote ? [{ symbol: quote.symbol, quoteType: 'quoteType' in quote ? quote.quoteType : undefined }] : []),
-  calendar: (symbol: string) => paced(() => yahoo.quoteSummary(symbol, { modules: ['calendarEvents'] })),
+  calendar: (symbol: string) => getCompanySummary(symbol, ['calendarEvents']),
 }) {
   const quotes = await sources.quotes(tickers)
   const funds = new Set(quotes.filter(quote => ['ETF', 'MUTUALFUND', 'ETN'].includes(String(quote.quoteType)))

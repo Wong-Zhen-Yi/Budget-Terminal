@@ -6,13 +6,9 @@ import { SEMICONDUCTOR_CATALOG, SEMICONDUCTOR_REVIEW_DATE } from '../shared/semi
 import { finite } from '../shared/semiconductors.js'
 import type { SemiconductorCompany, SemiconductorMarket, SemiconductorProfile, SemiconductorRow, SemiconductorsPayload, SemiconductorsRequest } from '../shared/semiconductors.js'
 import { cache, TTL, type TtlCache } from './cache.js'
-import { paced, yahoo } from './yahoo/client.js'
-import { getYahooSeries } from './yahoo/series.js'
-import { createBulkQuoteLoader } from './yahoo/bulkQuotes.js'
-import { withYahooSummary } from './yahoo/requests.js'
+import { createQuoteCatalog, getPerpetualQuote, getStockSeries, requireCompanySummary } from './market/index.js'
 import { fetchPortfolioNews } from './yahoo/newsPage.js'
 import { equityMarket } from '../shared/equityMarkets.js'
-import { hyperliquidEquities } from './hyperliquidEquities.js'
 import { captureSources, observeSource } from './sourceHealth.js'
 
 const SOURCE = 'Yahoo Finance · reviewed SEC company catalog'
@@ -35,13 +31,13 @@ function timestamp(value: unknown): number | null {
 }
 
 /** Every catalog row's quote comes from one shared bulk request rather than one each. */
-const catalogQuote = createBulkQuoteLoader(SEMICONDUCTOR_CATALOG.map(company => company.symbol))
+const catalogQuote = createQuoteCatalog(SEMICONDUCTOR_CATALOG.map(company => company.symbol))
 
 const defaults: SemiconductorFetchers = {
   async market(symbol, force) {
     const [quote, series] = await Promise.allSettled([
       catalogQuote(symbol, force),
-      getYahooSeries({ symbol, start: new Date(Date.now() - 400 * DAY), interval: '1d', force }),
+      getStockSeries({ symbol, start: new Date(Date.now() - 400 * DAY), interval: '1d', force }),
     ])
     const warnings: string[] = []
     const raw = quote.status === 'fulfilled' ? object(quote.value) : {}
@@ -56,7 +52,7 @@ const defaults: SemiconductorFetchers = {
     if (!history.length) warnings.push('Adjusted price history unavailable.')
     const stockPrice = finite(raw.regularMarketPrice)
     const preferred = equityMarket(symbol)
-      ? await captureSources(() => hyperliquidEquities.getQuote(symbol, force)).catch(error => {
+      ? await captureSources(() => getPerpetualQuote(symbol, force)).catch(error => {
         if (stockPrice === null) warnings.push(`Selected price refresh failed: ${describeError(error)}`)
         return undefined
       }) : undefined
@@ -75,7 +71,7 @@ const defaults: SemiconductorFetchers = {
       priceSource: mark?.source ?? 'Yahoo Finance', changeBasis: mark?.changeBasis ?? 'previous-close' }, warnings }
   },
   async profile(symbol) {
-    const raw = await withYahooSummary(symbol, () => paced(() => yahoo.quoteSummary(symbol, { modules: ['assetProfile', 'summaryDetail', 'defaultKeyStatistics', 'financialData', 'calendarEvents'] })))
+    const raw = await requireCompanySummary(symbol, ['assetProfile', 'summaryDetail', 'defaultKeyStatistics', 'financialData', 'calendarEvents'])
     const profile = object(raw.assetProfile)
     const detail = object(raw.summaryDetail)
     const statistics = object(raw.defaultKeyStatistics)

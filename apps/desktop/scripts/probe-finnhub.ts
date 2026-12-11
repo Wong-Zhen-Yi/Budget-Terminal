@@ -15,7 +15,7 @@ process.env.APPDATA = directory
 process.env.LOCALAPPDATA = directory
 const { FinnhubQuotes, finnhubQuotes } = await import('../electron/services/finnhubQuotes.js')
 const { cache } = await import('../electron/services/cache.js')
-const { getQuote, getQuotes } = await import('../electron/services/yahoo/quotes.js')
+const { getQuote, getQuotes } = await import('../electron/services/market/quotes.js')
 const { yahoo, closeYahooWorker } = await import('../electron/services/yahoo/client.js')
 const { hyperliquidEquities } = await import('../electron/services/hyperliquidEquities.js')
 const { captureSources } = await import('../electron/services/sourceHealth.js')
@@ -390,7 +390,7 @@ async function probePortfolioPriority(): Promise<void> {
 
 /** The merged live stream applies ADR 0003 precedence; the route check covers perps and Finnhub keys. */
 async function probeQuoteRouter(): Promise<void> {
-  const { hasLiveQuoteRoute, startLiveQuoteStream } = await import('../electron/services/quoteRouter.js')
+  const { hasLiveQuoteRoute, startLiveQuoteStream } = await import('../electron/services/market/quotes.js')
   type Update = import('../electron/shared/contract.js').EquityMarketUpdate
   type QuoteRow = import('../electron/shared/contract.js').Quote
   const quote = (symbol: string, asOf: number): QuoteRow => ({ symbol, price: 100, change: 0, absChange: 0, asOf } as QuoteRow)
@@ -398,22 +398,23 @@ async function probeQuoteRouter(): Promise<void> {
   let finnhubListener: ((value: QuoteRow) => void) | undefined
   let equityListener: ((update: Update) => void | Promise<void>) | undefined
   let polls = 0
-  const finnhub = {
+  const session = { feed: {
     start: () => { events.push('finnhub:start') },
     close: () => { events.push('finnhub:close') },
     poll: async () => { polls += 1 },
-    configured: async () => true,
+    subscribe: (listener: (value: QuoteRow) => void) => { finnhubListener = listener; return () => { finnhubListener = undefined; events.push('finnhub:unsubscribe') } },
+  },
+    covers: async () => true,
     prefers: (symbol: string) => symbol === 'AAPL',
     isCurrent: (value: Pick<QuoteRow, 'asOf'>) => (value.asOf ?? 0) > 1_000,
-    subscribe: (listener: (value: QuoteRow) => void) => { finnhubListener = listener; return () => { finnhubListener = undefined; events.push('finnhub:unsubscribe') } },
   }
-  const hyperliquid = {
+  const perpetual = { feed: {
     start: () => { events.push('hyperliquid:start') },
     close: () => { events.push('hyperliquid:close') },
     subscribe: (listener: (update: Update) => void | Promise<void>) => { equityListener = listener; return () => { equityListener = undefined; events.push('hyperliquid:unsubscribe') } },
-  }
+  } }
   const published: Update[] = []
-  const stop = startLiveQuoteStream(update => published.push(update), { finnhub, hyperliquid, pollMs: 5 })
+  const stop = startLiveQuoteStream(update => published.push(update), { session, perpetual, pollMs: 5 })
   assert.deepEqual(events, ['finnhub:start', 'hyperliquid:start'])
   finnhubListener!(quote('AAPL', 500))
   assert.equal(published.length, 0, 'A repeated prior close from Finnhub must not publish')

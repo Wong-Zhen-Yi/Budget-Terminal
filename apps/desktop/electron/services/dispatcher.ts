@@ -44,12 +44,11 @@ import { runWithPriority } from './yahoo/client.js'
 import { mcpExecution } from './mcpContext.js'
 import { withSourceEnvelope } from './sourceHealth.js'
 import { publishSavedDataChanged } from './savedDataEvents.js'
-import { finnhubQuotes } from './finnhubQuotes.js'
 import { getApiUsageSnapshot } from './apiUsage.js'
 import { configureCache, getCacheStatus } from './cacheControl.js'
 import { getHeatmapProgress } from './heatmap.js'
 import { rawMarketServices } from './provider.js'
-import { refreshStocksQuote } from './yahoo/stocks.js'
+import { liveQuoteFeed, refreshStocksQuote } from './market/index.js'
 import { getArticles, saveArticles } from './articlesStore.js'
 import { getBitcoin } from './bitcoin.js'
 import { getEth } from './eth.js'
@@ -150,7 +149,7 @@ const defaultReadAppMetrics = (): Envelope<AppMetrics> =>
   failed(emptyAppMetrics, 'App metrics require the Electron main process.', 'Electron app metrics')
 
 function buildHandlers(host: MainDispatchHost): Record<ServiceOperationName, (request: unknown) => unknown> {
-  const onFinnhubChanged = host.onFinnhubCredentialsChanged ?? (() => finnhubQuotes.credentialsChanged())
+  const onFinnhubChanged = host.onFinnhubCredentialsChanged ?? (() => liveQuoteFeed().credentialsChanged())
   const readAppMetrics = host.readAppMetrics ?? defaultReadAppMetrics
 
   const base: Record<ServiceOperationName, (request: unknown) => unknown> = {

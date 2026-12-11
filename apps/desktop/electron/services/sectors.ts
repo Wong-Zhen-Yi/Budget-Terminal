@@ -1,6 +1,6 @@
 import { gicsSectorFor, normalizeSectorName, normalizeSectorSymbol, sectorFor, toGicsSector, UNCLASSIFIED_SECTOR } from '../shared/sectors.js'
 import { cache } from './cache.js'
-import { paced, yahoo } from './yahoo/client.js'
+import { getCompanySummary } from './market/index.js'
 
 const SECTOR_TTL_MS = 7 * 24 * 60 * 60_000
 
@@ -24,7 +24,7 @@ export function sectorFromProfile(profile: SectorProfile): string {
 }
 
 async function loadProfile(symbol: string): Promise<SectorProfile> {
-  const summary = await paced(() => yahoo.quoteSummary(symbol, { modules: ['assetProfile', 'price'] }))
+  const summary = await getCompanySummary(symbol, ['assetProfile', 'price'])
   return { sector: summary.assetProfile?.sector, quoteType: summary.price?.quoteType }
 }
 

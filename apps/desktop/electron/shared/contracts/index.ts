@@ -8,3 +8,5 @@ export type { ServiceOperationKind, ServiceOperationName, ServiceOperationSpec }
 export type { ServiceContract, ServiceRequest, ServiceResponse } from './operations.js'
 export { SERVICE_EVENT_TYPES, serviceEventsFor } from './events.js'
 export type { ServiceEvent, ServiceEventType } from './events.js'
+export { MARKET_CAPABILITIES } from './marketData.js'
+export type { MarketCapability, MarketProvider } from './marketData.js'

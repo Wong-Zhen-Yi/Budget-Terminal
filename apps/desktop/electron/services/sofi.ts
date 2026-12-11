@@ -6,8 +6,7 @@ import type { SofiBlock, SofiPayload, SofiReport, SofiReports, SofiRequest } fro
 import { describeError, err } from '../shared/envelope.js'
 import { cache, TTL } from './cache.js'
 import { fetchSecFilingSnapshot, fetchSecText } from './secEdgar.js'
-import { getStocks } from './yahoo/stocks.js'
-import { getQuotes } from './yahoo/quotes.js'
+import { getQuotes, getStocks } from './market/index.js'
 
 const SOURCE = 'Yahoo Finance · SEC EDGAR · SoFi investor relations'
 export const SOFI_RESULTS_URL = 'https://investors.sofi.com/financials/quarterly-results/default.aspx'

@@ -27,7 +27,7 @@ import {
 import { localIsoSeconds } from '../shared/crypto.js'
 import { describeError, err } from '../shared/envelope.js'
 import { cache, TTL } from './cache.js'
-import { getQuote } from './yahoo/quotes.js'
+import { getQuote } from './market/index.js'
 
 export const GOLD_SOURCE = 'Gold physical fundamentals'
 

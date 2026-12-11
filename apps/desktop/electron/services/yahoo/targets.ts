@@ -2,7 +2,7 @@ import { progressiveAll, publishPageProgress } from '../pageProgress.js'
 import { CHANNELS } from '../../shared/contract.js'
 import type { TargetRow } from '../../shared/contract.js'
 import { getFundamentals } from './fundamentals.js'
-import { getQuote } from './quotes.js'
+import { getQuote } from '../market/quotes.js'
 
 /**
  * The Dashboard's analyst-target rows. The facts come from the shared fundamentals

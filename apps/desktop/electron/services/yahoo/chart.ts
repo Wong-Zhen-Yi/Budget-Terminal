@@ -10,10 +10,9 @@ import type {
 import { TIMEFRAMES } from '../../shared/contract.js'
 import { alignBackward, rsi, sma, toPoints } from '../indicators.js'
 import { periodStart } from './client.js'
-import { getMarketSeries } from '../marketSeries.js'
+import { getMarketSeries } from '../market/charts.js'
 import { equityMarket } from '../../shared/equityMarkets.js'
-import { getQuote } from './quotes.js'
-import { hasLiveQuoteRoute } from '../quoteRouter.js'
+import { getQuote, hasLiveQuoteRoute } from '../market/quotes.js'
 import { captureSources } from '../sourceHealth.js'
 
 export function timeframeSpec(label: TimeframeLabel): TimeframeSpec {

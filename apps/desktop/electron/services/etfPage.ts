@@ -18,7 +18,7 @@ import { changesFromCloses } from '../shared/heatmap.js'
 import { getEtfHoldings } from './etf/holdings.js'
 import { getEtfDirectory } from './etf/directory.js'
 import { resolveEtfSnapshot } from './etf/snapshot.js'
-import { fetchSparkCloses, yahooSymbol } from './yahoo/spark.js'
+import { exchangeSymbol, getBulkCloses } from './market/index.js'
 
 export const ETF_HOLDINGS_SOURCE = 'ETF issuer / public holdings'
 export const ETF_ARBITRAGE_SOURCE = 'Yahoo Finance ETF basket quotes'
@@ -140,23 +140,23 @@ async function fetchArbitrage(symbol: string): Promise<EtfArbitrageFetchResult> 
   }))
 
   const symbols = [symbol, ...holdings.map((holding) => holding.symbol.trim().toUpperCase())]
-  const byYahooSymbol = new Map<string, string[]>()
+  const byExchangeSymbol = new Map<string, string[]>()
   for (const entry of symbols) {
     if (!entry) continue
-    const key = yahooSymbol(entry)
-    byYahooSymbol.set(key, [...(byYahooSymbol.get(key) ?? []), entry])
+    const key = exchangeSymbol(entry)
+    byExchangeSymbol.set(key, [...(byExchangeSymbol.get(key) ?? []), entry])
   }
 
   // Reuse the shared constituent cache, including on manual refresh. A refresh must
   // not invalidate hundreds of still-fresh histories used by other pages.
-  const { series, missing } = await fetchSparkCloses([...byYahooSymbol.keys()], '1y')
+  const { series, missing } = await getBulkCloses([...byExchangeSymbol.keys()], '1y')
   const quotes = new Map<string, EtfQuote>()
   for (const [key, entry] of Object.entries(series)) {
     const quote: EtfQuote = {
       price: entry.closes[entry.closes.length - 1] ?? null,
       changes: changesFromCloses(entry.dates, entry.closes),
     }
-    for (const original of byYahooSymbol.get(key) ?? []) quotes.set(original, quote)
+    for (const original of byExchangeSymbol.get(key) ?? []) quotes.set(original, quote)
   }
 
   const payload = buildArbitrage(symbol, holdings, quotes)

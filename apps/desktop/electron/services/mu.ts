@@ -7,8 +7,7 @@ import type { MuBlock, MuDocument, MuDocuments, MuEarnings, MuMemory, MuPayload,
 import { describeError, err } from '../shared/envelope.js'
 import { cache, TTL, type TtlCache } from './cache.js'
 import { fetchSecText, fetchSecFilingSnapshot } from './secEdgar.js'
-import { getStocks } from './yahoo/stocks.js'
-import { getFundamentalsPage } from './yahoo/fundamentalsPage.js'
+import { getFundamentalsPage, getStocks } from './market/index.js'
 
 export const MU_SOURCE = 'Yahoo Finance · SEC EDGAR · Micron investor relations'
 export const MU_REPORT_FEED = 'https://investors.micron.com/feed/FinancialReport.svc/GetFinancialReportList?reportTypes=First%20Quarter,Second%20Quarter,Third%20Quarter,Fourth%20Quarter'

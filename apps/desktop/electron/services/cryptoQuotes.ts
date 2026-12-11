@@ -41,8 +41,8 @@ export async function fetchCoinGeckoQuotes(): Promise<Record<string, CoinQuote>>
   return quotes
 }
 
-/** Crypto bypasses stock credentials and all other quote providers. */
-export async function resolveCryptoQuote(symbol: string): Promise<CachedResult<Quote> & { stale: boolean }> {
+/** The CoinGecko spot price, or null when it has no usable one. */
+export async function resolveCryptoSpotQuote(symbol: string): Promise<(CachedResult<Quote> & { stale: boolean }) | null> {
   const label = symbol.slice(0, -4)
   const { value: coins, snapshot } = await captureSources(() => fetchCoinGeckoQuotes().catch(() => ({} as Record<string, CoinQuote>)))
   const coin = coins[label]
@@ -55,6 +55,12 @@ export async function resolveCryptoQuote(symbol: string): Promise<CachedResult<Q
     ageSeconds: Math.max(0, (Date.now() - asOf) / 1000), fromCache: snapshot?.fromCache ?? false,
     stale: snapshot?.stale ?? false, snapshot }
   }
+  return null
+}
+
+/** The Hyperliquid mark, used when there is no spot price and labelled as that fallback. */
+export async function resolveCryptoPerpetualQuote(symbol: string): Promise<CachedResult<Quote> & { stale: boolean }> {
+  const label = symbol.slice(0, -4)
   const payload = await hyperliquidClient.getMarkets()
   const market = payload.markets.find(row => row.symbol === label)
   if (!market || market.changePct === null || market.changePct <= -100) throw new Error(`${symbol}: Hyperliquid and CoinGecko quote unavailable.`)

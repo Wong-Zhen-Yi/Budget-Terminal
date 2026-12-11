@@ -1,6 +1,5 @@
 import type { EnvelopeError, Quote } from '../shared/contract.js'
-import { getPreferredQuoteOverlay, getQuote } from './yahoo/quotes.js'
-import { hasLiveQuoteRoute } from './quoteRouter.js'
+import { getPreferredQuoteOverlay, getQuote, hasLiveQuoteRoute } from './market/index.js'
 
 /** Overlay only current prices. Screener ranks, reported multiples, volumes and
  * historical stock returns keep their own source and measurement basis.

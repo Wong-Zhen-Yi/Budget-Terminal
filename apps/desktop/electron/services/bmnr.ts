@@ -8,8 +8,7 @@ import { localIsoSeconds } from '../shared/crypto.js'
 import { describeError, err } from '../shared/envelope.js'
 import { cache, TTL } from './cache.js'
 import { fetchSecFactsDocument } from './secEdgar.js'
-import { getFundamentals } from './yahoo/fundamentals.js'
-import { getQuote } from './yahoo/quotes.js'
+import { getFundamentals, getQuote } from './market/index.js'
 import { coinGeckoClient, COINGECKO_HEADERS as HEADERS, COINGECKO_TIMEOUT_MS as TIMEOUT_MS } from './coingecko.js'
 
 /**

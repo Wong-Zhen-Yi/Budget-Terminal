@@ -20,8 +20,7 @@ import {
 import { cache } from './cache.js'
 import { keepOwnerOnly, writeOwnerOnly } from './ownerOnlyFile.js'
 import { getEtfHoldings, type EtfHoldingsResult } from './etf/holdings.js'
-import { getFundamentals } from './yahoo/fundamentals.js'
-import { getYahooSeries } from './yahoo/series.js'
+import { getFundamentals, getStockSeries } from './market/index.js'
 
 export const UP_DOWN_SOURCE = 'Yahoo Finance Up/Down'
 
@@ -135,7 +134,7 @@ async function fetchCloseSeries(
   force: boolean,
 ): Promise<UpDownCloseSeries & { longName: string }> {
   const start = historyStart(interval)
-  const chart = await getYahooSeries({ symbol: yahooSymbol(symbol), start, interval: '1d', force })
+  const chart = await getStockSeries({ symbol: yahooSymbol(symbol), start, interval: '1d', force })
   const byDate = new Map<string, number>()
   for (const quote of chart.rows) {
     const close = quote.close

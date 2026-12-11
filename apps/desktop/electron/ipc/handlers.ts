@@ -19,10 +19,9 @@ import type { AgentsCommand } from '../shared/agents.js'
 import { rendererCacheFlushed } from '../services/rendererCacheShutdown.js'
 import { notificationsStatus, notificationsCommand, onNotificationClick } from '../services/notificationsHost.js'
 import type { NotificationCommand } from '../shared/notifications.js'
-import { startLiveQuoteStream } from '../services/quoteRouter.js'
+import { liveQuoteFeed, startLiveQuoteStream } from '../services/market/index.js'
 import { cloudSyncCommand, cloudSyncStatus } from '../services/cloudSyncHost.js'
 import { liveStatusEvents } from '../services/liveStatusEvents.js'
-import { finnhubQuotes } from '../services/finnhubQuotes.js'
 import { marketApiKeys } from '../services/marketApiKeysHost.js'
 import { appUpdateStatus, checkForUpdates, restartToUpdate } from '../services/appUpdates.js'
 import { configureLaunchOnStartup, launchOnStartupStatus } from '../services/launchOnStartup.js'
@@ -53,15 +52,16 @@ export function registerIpcHandlers(
   })
   handle(CHANNELS.appUpdateStatus, () => appUpdateStatus())
   handle(CHANNELS.restartToUpdate, () => restartToUpdate())
-  finnhubQuotes.setCredentialLoader(() => marketApiKeys.getForService('finnhub'))
-  finnhubQuotes.setPortfolioLoader(async () => (await readPortfolios()).portfolios
+  const liveQuotes = liveQuoteFeed()
+  liveQuotes.setCredentialLoader(() => marketApiKeys.getForService('finnhub'))
+  liveQuotes.setPortfolioLoader(async () => (await readPortfolios()).portfolios
     .filter(portfolio => !portfolio.readOnly).flatMap(portfolio => portfolio.tickers))
   // An idle desktop is not foreground. A phone in use still is, including when the background server has no window.
-  finnhubQuotes.setForegroundLoader(() => !mobileIdle(PHONE_FOREGROUND_MS) ||
+  liveQuotes.setForegroundLoader(() => !mobileIdle(PHONE_FOREGROUND_MS) ||
     (!isDesktopIdle() && BrowserWindow.getAllWindows().some(window => !window.isDestroyed() && window.isVisible() && !window.isMinimized())))
   handle(CHANNELS.equityQuoteVisibility, (_event, symbols: unknown) => {
     if (!Array.isArray(symbols) || symbols.length > 2000 || symbols.some(symbol => typeof symbol !== 'string' || symbol.length > 32)) throw new Error('Invalid visible symbols')
-    finnhubQuotes.setVisibleSymbols(symbols)
+    liveQuotes.setVisibleSymbols(symbols)
   })
   const sendEquity = (update: unknown) => {
     for (const window of BrowserWindow.getAllWindows()) {
@@ -261,7 +261,7 @@ export function registerIpcHandlers(
 
   const stopSavedData = subscribeSavedDataChanged((payload) => {
     broadcastMobile(CHANNELS.savedDataChanged, payload)
-    if (payload.domains.includes('portfolio') && !payload.portfolioMetadataOnly) finnhubQuotes.portfolioChanged()
+    if (payload.domains.includes('portfolio') && !payload.portfolioMetadataOnly) liveQuotes.portfolioChanged()
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.savedDataChanged, payload)
   })
 

@@ -5,7 +5,7 @@ import { paced, yahoo } from './client.js'
 import { getYahooSeries } from './series.js'
 import { withYahooSummary } from './requests.js'
 import { equityMarket } from '../../shared/equityMarkets.js'
-import { getQuote } from './quotes.js'
+import { getQuote } from '../market/quotes.js'
 
 const DAY = 86_400_000
 const modules = ['price', 'summaryDetail', 'financialData', 'defaultKeyStatistics', 'assetProfile', 'calendarEvents'] as const

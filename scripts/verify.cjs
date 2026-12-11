@@ -63,7 +63,8 @@ const RULES = [
   [/electron\/(main|services\/(mobileHost|mobileHttp|mobileDirect|telegramHost|launchOnStartup|linuxAutostart|linuxBackgroundService))\.ts$|electron\/shared\/backgroundMode\.ts$|^scripts\/launch(\.cjs|-windows\.ps1)$/, ['background-mode', 'background-mode-ui', 'launch-on-startup']],
   // Low-resource idle mode touches the shell, mobile host, quote stream and startup scheduler.
   [/[iI]dleMode|electron\/services\/mobile(Http|Host|Routes)\.ts$|src\/mobile\/(client|main)\.ts$|src\/api\/startupScheduler\.ts$|electron\/ipc\/handlers\.ts$|electron\/main\.ts$|electron\/services\/cloudSyncHost\.ts$/, ['idle-mode', 'idle-mode-ui']],
-  [/electron\/services\/(finnhub|yahoo\/quotes|hyperliquid|quoteRouter)/, ['finnhub', 'hyperliquid-equities', 'stocks']],
+  [/electron\/services\/(finnhub|yahoo\/(quotes|chart|chartsPage|stocks|series)\.ts|hyperliquid|market\/|crypto)/, ['finnhub', 'hyperliquid-equities', 'stocks', 'charts', 'crypto']],
+  [/electron\/(services|ipc)\//, ['market-data']],
   [/electron\/services\/(ollamaClient|localAgentSetup)\.ts$/, ['cli-agents', 'local-agent-setup']],
   [/electron\/services\/(grokClient|cliAgentClient|claudeCodeClient|codexClient)\.ts$/, ['cli-agents']],
   [/electron\/services\/(portfolioStore|settingsStore|cardsStore|articlesStore|dataSession|mcpContext|ownerOnlyFile)\.ts$|electron\/shared\/canonical\.ts$/, ['store', 'articles', 'backup', 'cloud-sync']],

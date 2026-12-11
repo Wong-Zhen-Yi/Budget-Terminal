@@ -30,12 +30,11 @@ import { describeError, err } from '../shared/envelope.js'
 import { dedupeArticles, normalizeTickerUniverse } from '../shared/news.js'
 import { cache, TTL } from './cache.js'
 import { loadFeed } from './news/feeds.js'
-import { paced, periodStart, yahoo } from './yahoo/client.js'
+import { getCompanySummary, getExchangeQuote, getPerpetualQuote, getRecentBars } from './market/index.js'
 import { trackApiRequest } from './apiUsage.js'
 import { coinGeckoClient } from './coingecko.js'
 import { hyperliquidClient } from './hyperliquid.js'
 import { equityMarket } from '../shared/equityMarkets.js'
-import { resolveYahooQuote } from './yahoo/quotes.js'
 import { observeSource } from './sourceHealth.js'
 import { hyperliquidEquities } from './hyperliquidEquities.js'
 import { markCryptoPerpetuals } from '../shared/hyperliquid.js'
@@ -199,7 +198,7 @@ export async function fetchMappedProxyQuote(symbol: string, force = false): Prom
   const [quote, metadata] = await Promise.allSettled([
     fetchProxyPrice(symbol, force),
     cache.resolveWithStaleFallback(`crypto:proxy-metadata:v1:${symbol}`, 15 * 60_000, async () => {
-      const summary = await paced(() => yahoo.quoteSummary(symbol, { modules: ['price', 'summaryDetail'] }))
+      const summary = await getCompanySummary(symbol, ['price', 'summaryDetail'])
       const marketCap = firstNumber(summary?.price?.marketCap, summary?.summaryDetail?.marketCap, summary?.summaryDetail?.totalAssets)
       const volume = firstNumber(summary?.price?.regularMarketVolume)
       if (marketCap === null && volume === null) throw new Error(`No Yahoo metadata for ${symbol}.`)
@@ -221,9 +220,9 @@ export async function fetchMappedProxyQuote(symbol: string, force = false): Prom
 /** Keep Crypto's proxies independent of the shared Finnhub-first stock path. */
 async function fetchProxyPrice(symbol: string, force: boolean) {
   try {
-    return await hyperliquidEquities.getQuote(symbol, force)
+    return await getPerpetualQuote(symbol, force)
   } catch (error) {
-    const fallback = await resolveYahooQuote(symbol, force)
+    const fallback = await getExchangeQuote(symbol, force)
     observeSource({ fetchedAt: Date.now(), stale: fallback.stale, fromCache: fallback.fromCache,
       failures: [`${symbol}: Hyperliquid unavailable; using Yahoo stock quote. ${describeError(error)}`],
       sources: ['Yahoo stock quote fallback'] })
@@ -236,9 +235,7 @@ async function fetchYahooQuote(symbol: string, force = false): Promise<RawQuote>
   if (equityMarket(symbol)) return fetchMappedProxyQuote(symbol, force)
   const result: RawQuote = { ...EMPTY_QUOTE }
   try {
-    const chart = await paced(() =>
-      yahoo.chart(symbol, { period1: periodStart(7), interval: '1d' }),
-    )
+    const chart = await getRecentBars(symbol, 7)
     const closes = chart.quotes
       .map((row) => row.close)
       .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
@@ -256,9 +253,7 @@ async function fetchYahooQuote(symbol: string, force = false): Promise<RawQuote>
   }
 
   try {
-    const summary = await paced(() =>
-      yahoo.quoteSummary(symbol, { modules: ['price', 'summaryDetail'] }),
-    )
+    const summary = await getCompanySummary(symbol, ['price', 'summaryDetail'])
     result.price = firstNumber(result.price, summary?.price?.regularMarketPrice)
     result.marketCap = firstNumber(
       summary?.price?.marketCap,
