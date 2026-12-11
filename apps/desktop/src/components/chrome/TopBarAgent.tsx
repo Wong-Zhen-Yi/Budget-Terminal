@@ -1,7 +1,7 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAgentComposer } from '@/api/agentComposer'
-import { AgentsPage } from '@/pages/AgentsPage'
+import { AgentsPage } from '@/lib/lazyPages'
 import { isTextEntry } from '@/lib/shortcuts'
 import { topBarAgentActivity } from '@/lib/agentActivity'
 import '@/styles/topbarAgent.css'
@@ -102,7 +102,7 @@ export const TopBarAgent = memo(function TopBarAgent({ available = true }: { ava
       <div className="topbar-agent-heading"><h2 id="topbar-agent-title">Agent chat</h2><span>Chat without leaving your page</span>
         <button type="button" aria-label="Close Agent chat panel" onClick={() => close(true)}>Close (Esc)</button>
       </div>
-      <AgentsPage embedded instanceId="topbar-agent" onStatusChange={ignorePageStatus} />
+      <Suspense fallback={null}><AgentsPage embedded instanceId="topbar-agent" onStatusChange={ignorePageStatus} /></Suspense>
     </div>, document.body)}
   </>
 })
