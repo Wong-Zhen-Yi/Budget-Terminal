@@ -1,10 +1,13 @@
 # Headless core
 
-How Budget Terminal's services relate to Electron today, and what stands between them and
-running without it. Saved-record rules are in [database.md](database.md), MCP in
+How Budget Terminal's services run with and without Electron. Saved-record rules are in [database.md](database.md), MCP in
 [local-mcp.md](local-mcp.md), phone access in [mobile-access.md](mobile-access.md).
 
-Audited on 2026-12-11 at commit `5771983f`.
+The first half is the audit from 2026-12-11 (commit `5771983f`), with what has changed since. The
+second half describes what was built: [the contract](#the-contract),
+[market data by capability](#market-data-by-capability),
+[running without Electron](#running-the-services-without-electron) and
+[how each client connects](#how-each-client-connects).
 
 ## Summary
 
@@ -13,8 +16,8 @@ Most of the core is already plain Node. Of the 186 TypeScript modules in
 every data operation, has no static path to Electron at all. That is why the offline probes can
 run it under `tsx`.
 
-What is tied to Electron is the *start-up*: `main.ts` and `ipc/handlers.ts` do the wiring that
-makes those services behave correctly.
+What was tied to Electron was the *start-up*: `main.ts` and `ipc/handlers.ts` did the wiring that
+makes those services behave correctly. That wiring is now in `services/core.ts`.
 
 ## Which services import Electron
 
@@ -76,22 +79,15 @@ Both therefore need the Electron app to be open.
 
 ## Top five obstacles
 
-1. **Start-up wiring lives in Electron files.** `registerIpcHandlers()` gives Finnhub its key,
-   portfolio and foreground loaders, watches `portfolio.json` and starts live quotes.
-   `startServices()` recovers interrupted clears through `cloudSyncHost`. Without these the
-   services run, but with stale or half-restored data.
-2. **Secrets need `safeStorage`.** The Finnhub key and sync tokens are encrypted by Electron and
-   cannot be read by plain Node.
-3. **One owner per data folder, fixed at import time.** `acquireDataSession()` takes an exclusive
-   lock, so a headless core and the app cannot run on the same folder together. Several modules
-   also compute paths when first imported, so `APPDATA` must be set before any service loads.
-4. **No transport-neutral contract.** Request and response types hang off `DesktopApi`
-   (`window.api`), operations are identified by IPC channel, and events are sent to
-   `BrowserWindow`s. Access rules belong to each transport, so a new one starts with none.
-5. **Callers name providers.** Page services import Yahoo, Finnhub and Hyperliquid modules
-   directly, so a headless host cannot add, remove or describe a data source in one place.
+| Obstacle | Now |
+| --- | --- |
+| **Start-up wiring lived in Electron files.** `registerIpcHandlers()` gave Finnhub its key, portfolio and foreground loaders and watched `portfolio.json`; `startServices()` recovered interrupted clears. Without it the services ran with stale or half-restored data. | Solved: `services/core.ts`, started by both hosts |
+| **No transport-neutral contract.** Types hung off `DesktopApi`, operations were identified by IPC channel, and events went to `BrowserWindow`s. | Solved: `shared/contracts/` |
+| **Callers named providers.** Page services imported Yahoo, Finnhub and Hyperliquid directly. | Solved for quotes, charts, fundamentals and options: `services/market/` |
+| **One owner per data folder, fixed at import time.** `acquireDataSession()` takes an exclusive lock, and several modules compute paths when first imported. | Handled, not removed: the headless host takes the same lock and imports services after it, so it and the app cannot run together |
+| **Secrets need `safeStorage`.** The Finnhub key and sync tokens are encrypted by Electron. | Open: a headless host runs without them |
 
-Smaller ones: Robinhood and Capitol Trades need Chromium's network stack, and PDFs, screenshots
+Smaller ones: Robinhood and Capitol Trades prefer Chromium's network stack, and PDFs, screenshots
 and the shared browser need a window. Those stay desktop-only.
 
 ## The contract
@@ -199,3 +195,45 @@ prompts do not apply here.
 clear or restore, then imports and starts `services/core.ts` and `headless/server.ts`. The order
 matters because services read their paths when first imported. `npm run probe:headless` checks
 that nothing it loads imports Electron.
+
+## How each client connects
+
+Every client runs the same functions. `dispatcher.routes(transport)` returns the operations a
+transport may offer, and each transport adds only what is particular to it.
+
+```
+Renderer ─ IPC ─────────── routes('desktop') ─┐
+MCP tools, agent-harness ─ routes('mcp') ─────┼─► one function per operation ─► services
+Phone ──────────────────── routes('mobile') ──┤
+Local program ─ HTTP ───── core.invoke ───────┘
+```
+
+| Client | What it adds |
+| --- | --- |
+| IPC (`ipc/serviceHandlers.ts`) | Trusted-sender check |
+| MCP (`mcp/routes.ts`, `mcp/dispatcher.ts`) | Permissions, approval, write journal, revisions, screenshots |
+| Phone (`services/mobileRoutes.ts`) | Tailscale owner check, smaller images, notifications, downloads |
+| Headless (`headless/server.ts`) | Token, read-only default, events |
+
+Shared pieces that used to be repeated:
+
+| Module | Used by |
+| --- | --- |
+| `services/core.ts` start-up wiring | Desktop, headless |
+| `services/operationRequests.ts` request checks and path removal | Phone, headless |
+| `services/localHttp.ts` loopback, token and runtime file | MCP bridge, headless |
+| `changedDomains()` in `operationCatalog.ts` | Dispatcher, MCP bridge |
+
+Desktop-only actions in `SHELL_INVOKE_CHANNELS` still go from `ipc/handlers.ts` straight to their
+Electron host modules.
+
+## Not done yet
+
+- **Remote access.** The host is for this computer only. Nothing is served over Tailscale.
+- **Stronger access control.** One token gives everything the host offers. There are no separate
+  permissions, approvals, or revision checks on edits as MCP has.
+- **A mobile client** for this interface.
+- **MCP and agent-harness without the app.** Both still need the desktop app open.
+- **Secrets, live prices and automatic backup** in the headless host.
+- **Packaging.** `npm run serve` runs from a source checkout, not from an installer.
+- **The rest of the providers.** News, screens, IPOs and filings are still called by name.

@@ -5,7 +5,7 @@
  * everything else is imported after it.
  */
 import { rm } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { assertPrivateBrowserStorage } from '../services/browserStorage.js'
 import { acquireDataSession, configureDataPaths } from '../services/dataSession.js'
@@ -39,11 +39,12 @@ async function main() {
   ])
   // A clear or restore that was interrupted must be undone before anything reads the records.
   await withSavedDataLock(recoverSyncData)
-  const [{ startServiceCore }, { startHeadlessServer }, { writeRuntimeDescriptor }, { HEADLESS_API_VERSION }] = await Promise.all([
+  const [{ startServiceCore }, { startHeadlessServer }, { preparePrivateDirectory, writeRuntimeDescriptor }, { HEADLESS_API_VERSION }] = await Promise.all([
     import('../services/core.js'), import('./server.js'), import('../services/localHttp.js'), import('../shared/contracts/index.js'),
   ])
   const core = startServiceCore()
   const server = await startHeadlessServer({ core, port: requested, allowWrites })
+  await preparePrivateDirectory(dirname(runtimeFile))
   await writeRuntimeDescriptor(runtimeFile, { version: HEADLESS_API_VERSION, port: server.port, token: server.token, pid: process.pid })
   console.log(`Budget Terminal services are running at http://127.0.0.1:${server.port} (${allowWrites ? 'edits allowed' : 'read only'}).`)
   console.log(`The access token is in ${runtimeFile}`)

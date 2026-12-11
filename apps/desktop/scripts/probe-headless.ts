@@ -170,9 +170,9 @@ try {
   const book = { order: ['portfolio_1'], mainId: 'portfolio_1', activeId: 'portfolio_1', portfolios: { portfolio_1: { id: 'portfolio_1', name: 'Fixture book', tickers: ['AAPL'], holdings: { AAPL: { shares: 3, avgCost: 100 } }, cashBalance: 250, marginDebt: 0, options: [] } } }
   const bookPath = join(dataDirectory, 'portfolio.json')
   await writeFile(bookPath, JSON.stringify(book))
-  const tsx = resolve(desktop, '../../node_modules/tsx/dist/cli.mjs')
   const serve = (...args: string[]) => {
-    const child = spawn(process.execPath, [tsx, join(desktop, 'electron/headless/serve.ts'), ...args], { env: process.env })
+    // Without the tsx command in between, stopping the child stops the host itself.
+    const child = spawn(process.execPath, ['--import', 'tsx', join(desktop, 'electron/headless/serve.ts'), ...args], { cwd: desktop, env: process.env })
     let output = ''
     child.stdout.on('data', chunk => { output += chunk })
     child.stderr.on('data', chunk => { output += chunk })

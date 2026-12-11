@@ -14,7 +14,7 @@ export function createServiceRoutes(
   screenshot: (request: ScreenshotRequest) => Promise<Envelope<ScreenshotPayload>> = defaultScreenshot,
   dispatcher: MainDispatcher = getSharedDispatcher(),
 ): Map<Operation, (request: unknown) => unknown> {
-  const services = dispatcher.createServiceMap((_operation, spec) => spec.transports.mcp)
+  const services = dispatcher.routes('mcp')
   const routes = new Map<Operation, (request: unknown) => unknown>()
 
   for (const operation of Object.keys(operations) as Operation[]) {
@@ -26,9 +26,9 @@ export function createServiceRoutes(
       routes.set(operation, (request) => screenshot(request as ScreenshotRequest))
       continue
     }
-    const run = services.get(operation as ServiceOperationName)
-    if (!run) throw new Error(`Missing MCP service route: ${operation}`)
-    routes.set(operation, run)
+    const route = services.get(operation as ServiceOperationName)
+    if (!route) throw new Error(`Missing MCP service route: ${operation}`)
+    routes.set(operation, route.run)
     services.delete(operation as ServiceOperationName)
   }
 

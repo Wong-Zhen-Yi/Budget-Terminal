@@ -390,7 +390,7 @@ try {
     let refused = 0
     let served = 0
     const routes = createMobileRoutes(async () => ({}) as never, {
-      dispatcher: { createMobileServiceRoutes: () => new Map() } as never,
+      dispatcher: { routes: () => new Map() } as never,
       noteMobileActivity: () => idle.noteActivity('mobile'),
     })
     const run = async (channel: string, args: unknown[]) => {

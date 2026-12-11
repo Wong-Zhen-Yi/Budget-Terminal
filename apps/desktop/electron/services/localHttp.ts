@@ -2,7 +2,6 @@ import { execFile } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
 import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, Server } from 'node:http'
-import { dirname } from 'node:path'
 import { promisify } from 'node:util'
 
 /** Listen on this computer only and return the port. */
@@ -40,9 +39,8 @@ export async function readBody(request: IncomingMessage, maximum: number): Promi
   return Buffer.concat(chunks)
 }
 
-/** Write a file holding a port and token into a folder only this user can open. */
-export async function writeRuntimeDescriptor(path: string, value: unknown): Promise<void> {
-  const directory = dirname(path)
+/** Create the folder for a runtime descriptor, readable only by this user. */
+export async function preparePrivateDirectory(directory: string): Promise<void> {
   await mkdir(directory, { recursive: true, mode: 0o700 })
   if (process.platform === 'win32') {
     const execute = promisify(execFile)
@@ -51,6 +49,10 @@ export async function writeRuntimeDescriptor(path: string, value: unknown): Prom
     if (!sid) throw new Error('Could not identify the runtime descriptor owner.')
     await execute('icacls.exe', [directory, '/inheritance:r', '/grant:r', `*${sid}:(OI)(CI)F`], { windowsHide: true })
   } else await chmod(directory, 0o700)
+}
+
+/** Write the port and token a local client needs. Its folder must be private already. */
+export async function writeRuntimeDescriptor(path: string, value: unknown): Promise<void> {
   const temporary = `${path}.${process.pid}.tmp`
   try {
     await writeFile(temporary, JSON.stringify(value), { mode: 0o600 })

@@ -25,3 +25,5 @@ several of them are in [docs/adr](docs/adr/README.md).
 - **Idle mode**: low-resource idle mode ([docs/idle-mode.md](docs/idle-mode.md)). After the timeout without desktop input the *desktop UI* is idle (polling, maintenance refreshes, quote pushes and animations pause); with no phone use either the *app* is idle (cloud sync and Tailscale checks slow down). Phones never wake the desktop UI (ADR 0007).
 - **Obscure**: privacy mode that masks values on selected pages (`VALUE_MASKED_TABS`).
 - **MCP**: the local Model Context Protocol server (`out/mcp/server.mjs`) exposing app data to Claude and other clients. Every service channel is either allowlisted in `mcp/operations.ts` or listed as desktop-only.
+- **Capability**: a kind of market data (quotes, charts, fundamentals, options) that services ask `services/market/` for without naming a provider.
+- **Headless host**: the services running without Electron (`npm run serve`), for local programs. See [docs/architecture-headless.md](docs/architecture-headless.md).

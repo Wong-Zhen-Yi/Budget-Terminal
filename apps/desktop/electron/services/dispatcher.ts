@@ -1,8 +1,10 @@
 import {
   SERVICE_OPERATIONS,
   SERVICE_OPERATION_NAMES,
+  changedDomains,
   type ServiceOperationName,
   type ServiceOperationSpec,
+  type ServiceTransport,
 } from '../shared/operationCatalog.js'
 import { serviceReadKey } from '../shared/serviceReadKey.js'
 import { describeError, err, failed } from '../shared/envelope.js'
@@ -71,8 +73,6 @@ import { getSemiconductors } from './semiconductors.js'
 import { getVst } from './vst.js'
 import { getSp500, getSp500Breadth } from './sp500.js'
 
-export type RegisterRoute = <Request>(channel: string, run: (request: Request) => unknown) => void
-
 export interface MainDispatchHost {
   readAppMetrics?: () => Promise<Envelope<AppMetrics>> | Envelope<AppMetrics>
   marketApiKeys?: {
@@ -89,17 +89,16 @@ export interface MainDispatchHost {
   handlers?: Partial<Record<ServiceOperationName, (request: unknown) => unknown>>
 }
 
-export interface MobileServiceRoute {
-  readonly operation: ServiceOperationName
+/** One operation as a client reaches it. */
+export interface ServiceRoute {
   readonly spec: ServiceOperationSpec
-  readonly run: (request: unknown) => unknown
+  readonly run: (request?: unknown) => unknown
 }
 
 export interface MainDispatcher {
   invoke(operation: ServiceOperationName, request?: unknown): unknown
-  registerDesktop(registerRoute: RegisterRoute): void
-  createMobileServiceRoutes(): Map<string, MobileServiceRoute>
-  createServiceMap(filter?: (operation: ServiceOperationName, spec: ServiceOperationSpec) => boolean): Map<ServiceOperationName, (request: unknown) => unknown>
+  /** The operations a transport may offer. IPC, MCP and phones all serve exactly these functions. */
+  routes(transport: ServiceTransport): Map<ServiceOperationName, ServiceRoute>
 }
 
 interface FocusMarketData {
@@ -328,7 +327,7 @@ export function createMainDispatcher(
             const mutation = String((request as { type?: string } | undefined)?.type)
             const portfolioMetadataOnly = domain === 'portfolio'
               && ['rename', 'reorder', 'setChartsWatchlists'].includes(mutation)
-            publishChanged(domain === 'settings' ? ['settings'] : [domain, 'settings'], portfolioMetadataOnly, mutation)
+            publishChanged(changedDomains(domain), portfolioMetadataOnly, mutation)
           }
           return value
         })
@@ -345,28 +344,11 @@ export function createMainDispatcher(
 
   return {
     invoke: runOperation,
-    registerDesktop(registerRoute) {
+    routes(transport) {
+      const routes = new Map<ServiceOperationName, ServiceRoute>()
       for (const operation of SERVICE_OPERATION_NAMES) {
         const spec = SERVICE_OPERATIONS[operation]
-        if (!spec.transports.desktop) continue
-        registerRoute(spec.channel, (request: unknown) => runOperation(operation, request))
-      }
-    },
-    createMobileServiceRoutes() {
-      const routes = new Map<string, MobileServiceRoute>()
-      for (const operation of SERVICE_OPERATION_NAMES) {
-        const spec = SERVICE_OPERATIONS[operation]
-        if (!spec.transports.mobile) continue
-        routes.set(spec.channel, { operation, spec, run: (request) => runOperation(operation, request) })
-      }
-      return routes
-    },
-    createServiceMap(filter) {
-      const routes = new Map<ServiceOperationName, (request: unknown) => unknown>()
-      for (const operation of SERVICE_OPERATION_NAMES) {
-        const spec = SERVICE_OPERATIONS[operation]
-        if (filter && !filter(operation, spec)) continue
-        routes.set(operation, (request) => runOperation(operation, request))
+        if (spec.transports[transport]) routes.set(operation, { spec, run: request => runOperation(operation, request) })
       }
       return routes
     },

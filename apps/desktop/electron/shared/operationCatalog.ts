@@ -227,6 +227,9 @@ export const SERVICE_OPERATIONS = {
 
 export type ServiceOperationName = keyof typeof SERVICE_OPERATIONS
 
+/** A way of reaching the operations. Each one offers the operations its catalog flag allows. */
+export type ServiceTransport = keyof ServiceOperationSpec['transports']
+
 // Compile-time guard: every service operation name must exist on DesktopApi.
 type _AssertServiceOperationsOnDesktopApi = ServiceOperationName extends keyof DesktopApi ? true : never
 const _assertServiceOperationsOnDesktopApi: _AssertServiceOperationsOnDesktopApi = true
@@ -271,6 +274,11 @@ export const SAVED_DATA_MUTATION_DOMAINS = {
 export const HEADLESS_SERVICE_OPERATIONS: readonly ServiceOperationName[] = SERVICE_OPERATION_NAMES.filter(
   name => SERVICE_OPERATIONS[name].transports.headless,
 )
+
+/** What a successful edit changes. The saved-backup time in settings moves with every edit. */
+export function changedDomains(edited: SavedDataDomain): SavedDataDomain[] {
+  return edited === 'settings' ? ['settings'] : [edited, 'settings']
+}
 
 /** Desktop shell and host invoke methods outside the managed service catalog. */
 export const SHELL_INVOKE_CHANNELS = {
