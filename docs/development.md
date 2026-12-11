@@ -16,6 +16,7 @@ React renderer -> window.api -> Electron IPC -> shared services
   Saved records are JSON stores under the app data folder; see [database.md](database.md).
 - `electron/shared`: typed contracts and pure calculations.
 - `electron/ipc` and `electron/preload.ts`: restricted desktop bridge.
+- `electron/headless`: the services without Electron (`npm run serve`); see [architecture-headless.md](architecture-headless.md).
 - `scripts/probe-*.ts`: standalone verification scripts.
 - `out`: generated bundles and probe artifacts, excluded from Git.
 

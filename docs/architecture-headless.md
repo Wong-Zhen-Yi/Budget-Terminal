@@ -143,3 +143,59 @@ Left as they were: `crypto.ts`, `bmnr.ts` and `calendar.ts` still use one provid
 filings and DefeatBeta. These are not any of the four capabilities and have no alternative source.
 The whole-page reads in `services/yahoo/` keep their folder for now and are re-exported by
 `market/index.ts`.
+
+## Running the services without Electron
+
+```bash
+npm run serve                      # read only, http://127.0.0.1:4390
+npm run serve -- --port 0          # any free port
+npm run serve -- --allow-writes    # let clients edit saved records
+```
+
+It uses the same records as the desktop app, so close the app first: only one program can hold
+the data folder. Set `APPDATA`, `LOCALAPPDATA` and `BUDGET_TERMINAL_DATA_DIR` to run on a copy.
+
+| Request | Answer |
+| --- | --- |
+| `GET /v1/contract` | Version, available operations, event names and market-data providers |
+| `POST /v1/operations/<name>` | The operation's own answer, usually an `Envelope`. The body is the request as JSON |
+| `GET /v1/events` | A Server-Sent Events stream of `ServiceEvent`s |
+
+Each run writes its port and a new token to `.headless/runtime.json` in the data folder, readable
+only by you, and removes it on exit. The token is never printed.
+
+```bash
+RUNTIME=~/.budget-terminal/data/BudgetTerminalElectron/.headless/runtime.json
+TOKEN=$(jq -r .token "$RUNTIME")
+curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"holdings":["AAPL"]}' http://127.0.0.1:4390/v1/operations/quotes
+curl -s -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4390/v1/operations/portfolio
+```
+
+### What protects it
+
+- It binds to `127.0.0.1` and checks the token on every route, including unknown ones.
+- It refuses a request with an `Origin` header or another `Host`, so a web page cannot reach it.
+- Edits are refused unless it was started with `--allow-writes`.
+- Requests are checked against the same schemas as MCP and phones. Local file paths are removed
+  from answers, and an unexpected error is reported without its text.
+
+The token is as powerful as the desktop app for reading. MCP category permissions and approval
+prompts do not apply here.
+
+### What differs from the desktop app
+
+- **No Finnhub key.** It is encrypted by Electron, so quotes use Hyperliquid and Yahoo.
+- **Some sources may refuse.** Capitol Trades can reject Node's network stack with HTTP 429 or 403.
+- **No automatic backup file and no cloud upload.** Edits are timestamped, and the desktop app
+  uploads them when it next starts.
+- **No live price stream.** Quotes are fetched when asked for.
+- **Desktop-only operations are not offered:** app metrics, API keys, cache settings and the
+  shared browser.
+
+### How it starts
+
+`electron/headless/serve.ts` sets the data paths, takes the data session, undoes any interrupted
+clear or restore, then imports and starts `services/core.ts` and `headless/server.ts`. The order
+matters because services read their paths when first imported. `npm run probe:headless` checks
+that nothing it loads imports Electron.

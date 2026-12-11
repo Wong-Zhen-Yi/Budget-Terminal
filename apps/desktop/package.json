@@ -51,6 +51,8 @@
     "probe:agents-workspace": "tsx scripts/probe-agents-workspace.ts",
     "probe:agents-ui": "tsx scripts/probe-agents-ui.ts",
     "probe:agents-topbar-ui": "tsx scripts/probe-agents-topbar-ui.ts",
+    "serve": "tsx electron/headless/serve.ts",
+    "probe:headless": "tsx scripts/probe-headless.ts",
     "dev": "electron-vite dev --watch",
     "build": "npm run build:mcp && electron-vite build",
     "package": "node ../../scripts/package.cjs",

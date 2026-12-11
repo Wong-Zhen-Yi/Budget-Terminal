@@ -26,12 +26,14 @@ export interface ServiceOperationSpec {
     readonly desktop: boolean
     readonly mcp: boolean
     readonly mobile: boolean
+    /** Runs without Electron, through `npm run serve`. */
+    readonly headless: boolean
   }
 }
 
-const ALL_TRANSPORTS = { desktop: true, mcp: true, mobile: true } as const
-const DESKTOP_ONLY = { desktop: true, mcp: false, mobile: false } as const
-const DESKTOP_AND_MCP = { desktop: true, mcp: true, mobile: false } as const
+const ALL_TRANSPORTS = { desktop: true, mcp: true, mobile: true, headless: true } as const
+const DESKTOP_ONLY = { desktop: true, mcp: false, mobile: false, headless: false } as const
+const DESKTOP_AND_MCP = { desktop: true, mcp: true, mobile: false, headless: false } as const
 
 interface ManagedReadOptions {
   request?: RequestArity
@@ -76,7 +78,7 @@ export const SERVICE_OPERATIONS = {
   // Desktop / diagnostics / control operations (unmanaged direct dispatch)
   apiUsage: {
     channel: CHANNELS.apiUsage, kind: 'read', request: 'none', managed: false, sourceEnvelope: false,
-    diagnosticPolling: true, transports: DESKTOP_AND_MCP,
+    diagnosticPolling: true, transports: { ...DESKTOP_AND_MCP, headless: true },
   },
   marketApiKeys: {
     channel: CHANNELS.marketApiKeys, kind: 'read', request: 'none', managed: false, sourceEnvelope: false,
@@ -265,6 +267,10 @@ export const SAVED_DATA_MUTATION_DOMAINS = {
   mutatePersonalFinance: 'personalFinance',
   mutateSettings: 'settings',
 } as const satisfies Partial<Record<ServiceOperationName, SavedDataDomain>>
+
+export const HEADLESS_SERVICE_OPERATIONS: readonly ServiceOperationName[] = SERVICE_OPERATION_NAMES.filter(
+  name => SERVICE_OPERATIONS[name].transports.headless,
+)
 
 /** Desktop shell and host invoke methods outside the managed service catalog. */
 export const SHELL_INVOKE_CHANNELS = {

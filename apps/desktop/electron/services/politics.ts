@@ -109,8 +109,8 @@ export async function fetchPoliticsLivePage(page: number): Promise<PoliticsHtmlP
   // Python clients. The headless probe falls back to `httpGet`; the page itself remains a
   // normal main-process request and never exposes the host to renderer code.
   try {
-    const electron = await import('electron')
-    if (electron.net && typeof electron.net.fetch === 'function') {
+    const electron = process.versions.electron ? await import('electron') : undefined
+    if (electron?.net && typeof electron.net.fetch === 'function') {
       const response = await electron.net.fetch(url, {
         headers: REQUEST_HEADERS,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

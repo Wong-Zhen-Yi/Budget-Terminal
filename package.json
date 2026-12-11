@@ -42,6 +42,8 @@
     "prepare": "git config core.hooksPath .githooks || exit 0",
     "postinstall": "npm run ensure:electron",
     "ensure:electron": "node scripts/ensure-electron.cjs",
+    "serve": "node scripts/runtime.cjs && npm run --workspace budget-terminal-desktop serve --",
+    "probe:headless": "npm run --workspace budget-terminal-desktop probe:headless --",
     "dev": "node scripts/dev.cjs",
     "build": "npm run build --workspace budget-terminal-desktop",
     "package": "node scripts/package.cjs",

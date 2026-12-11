@@ -34,6 +34,7 @@ conf/
 !.env.sample
 **/.npmrc
 **/.mcp/
+**/.headless/
 **/*.pem
 **/*.key
 **/*.p12
