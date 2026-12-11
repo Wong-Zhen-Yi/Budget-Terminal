@@ -39,7 +39,7 @@ Open **Settings → Labs → Local agent**:
 Models that Hermes downloaded to `~/.hermes/models` (or `$HERMES_HOME/models`) are listed too. Budget Terminal reads them in place and never changes or deletes them. Its own files are in `BudgetTerminal/local-models` under the app's cache folder.
 
 - **Context:** a model starts with the largest window that fits on the GPU, at least 64K tokens. When a chat fills 85% of it, the window grows if memory allows. Otherwise older messages are summarized and long tool results are shortened.
-- **Memory:** the model loads for your first message and unloads after 15 idle minutes. Before it loads, the window is sized to the GPU memory that other programs, such as Hermes, leave free.
+- **Memory:** the model loads for your first message and unloads after 3 idle minutes. **Unload** on the Agents page, or **Unload model** in Settings, frees GPU memory at once; both wait until the model has finished replying. Before it loads, the window is sized to the GPU memory that other programs, such as Hermes, leave free.
 - **Privacy:** the server listens on `127.0.0.1` only, on a random port, behind a key made for each launch. It stops with the app, and API keys in the environment are not passed to it. Searching sends your words to Hugging Face. The catalog refreshes from Hermes' GitHub repository at most every six hours while this computer has a compatible GPU.
 - **Tools:** a small everyday list (portfolio, quotes, news, macro, navigation and screenshots) is sent, because the full catalog crowds out a small model's context. Tool results return as text. Models with a vision file read PNG and JPEG images.
 

@@ -103,12 +103,15 @@ export function registerIpcHandlers(
   handle(CHANNELS.configureMobileAccess, (_event, value) => configureMobileAccess(value))
   handle(CHANNELS.launchOnStartupStatus, () => launchOnStartupStatus())
   handle(CHANNELS.configureLaunchOnStartup, (_event, enabled: unknown) => configureLaunchOnStartup(enabled))
-  localRuntime.listen({ chosen: chooseLocalModel, changed: () => {
+  const localAgentChanged = () => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(CHANNELS.localAgentChanged)
+    }
+  }
+  localRuntime.listen({ chosen: chooseLocalModel, memory: () => { liveStatusEvents.changed('agents'); localAgentChanged() }, changed: () => {
     void (async () => {
       try { await refreshLocalAgentRuntime() } catch { /* Agents keeps its current session. */ }
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(CHANNELS.localAgentChanged)
-      }
+      localAgentChanged()
     })()
   } })
   localRuntime.setFileChooser(async () => {

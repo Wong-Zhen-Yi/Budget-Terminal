@@ -23,7 +23,7 @@ export const agentRuntimeLabel = (model?: string | null) => {
   return runtime ? agentRuntimeLabels[runtime] : 'Claude Code, Codex, Grok or a local model'
 }
 /** Install and sign-in state of one runtime. Only a plan or sign-in method is kept; never the account email. `local` is a model running on this computer, with no account. */
-export interface CliStatus { installed: boolean; signedIn: boolean; local?: boolean; plan?: string; error?: string }
+export interface CliStatus { installed: boolean; signedIn: boolean; local?: boolean; memory?: 'busy' | 'idle' | null; plan?: string; error?: string }
 export interface CliAgentsState { codex?: CliStatus; claudeCode?: CliStatus; grok?: CliStatus; local?: CliStatus }
 
 export interface AgentMessage {
@@ -79,6 +79,7 @@ export interface AgentModel {
 export type AgentsCommand =
   | TelegramCommand
   | { type: 'cliCheck' }
+  | { type: 'unloadLocalModel' }
   | { type: 'continueResearch'; runId: string }
   | { type: 'configureRun'; minutes: number }
   | { type: 'configure'; model: string; thinking: string | null }

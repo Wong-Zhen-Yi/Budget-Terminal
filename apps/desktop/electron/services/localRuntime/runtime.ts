@@ -19,7 +19,7 @@ import { LlamaServer, cleanOrphans } from './server.js'
  * in place and never changed. Without a compatible graphics card nothing here installs, downloads or starts.
  */
 
-export const IDLE_UNLOAD_MS = 15 * 60_000
+export const IDLE_UNLOAD_MS = 3 * 60_000
 export const localNeedsGpu = 'A local model needs a compatible GPU: a separate NVIDIA, AMD or Intel Arc graphics card, or Apple silicon. Integrated graphics are not enough.'
 export const localGpuUnreadable = 'A local model needs a compatible GPU. The graphics cards on this computer could not be read, so local models stay off.'
 export const localNoEngine = 'The local model runtime is not installed. Open Settings → Labs → Local agent and select Install runtime.'
@@ -60,9 +60,12 @@ export class LocalRuntime {
   private starting: Promise<void> | null = null
   private presets: PresetEntry[] = []
   private active = 0
+  /** The model this app last loaded, until it is unloaded. */
+  private held = ''
   private idle: NodeJS.Timeout | null = null
   private cleaned: Promise<void> | null = null
   private changed: () => void = () => {}
+  private memoryChanged: () => void = () => {}
   private chosen: (id: string) => Promise<void> = async () => {}
 
   constructor(private options: RuntimeOptions = {}) {
@@ -72,8 +75,9 @@ export class LocalRuntime {
   }
 
   /** Called when a model or the runtime is added or removed, and when the user picks a model to use. */
-  listen(handlers: { changed: () => void; chosen: (id: string) => Promise<void> }): void {
+  listen(handlers: { changed: () => void; memory?: () => void; chosen: (id: string) => Promise<void> }): void {
     this.changed = handlers.changed
+    this.memoryChanged = handlers.memory ?? (() => {})
     this.chosen = handlers.chosen
   }
   setFileChooser(choose: () => Promise<string | null>): void { this.options.chooseFile = choose }
@@ -188,7 +192,7 @@ export class LocalRuntime {
     if (!preset.keys) throw new Error(`That local model does not fit this computer. ${preset.refusal ?? ''}`.trim())
   }
 
-  /** Hold the runtime for one reply. Call the returned function when the reply ends; the model unloads after 15 idle minutes. */
+  /** Hold the runtime for one reply. Call the returned function when the reply ends; the model unloads after three idle minutes. */
   async acquire(model: string): Promise<() => void> {
     this.active++
     if (this.idle) { clearTimeout(this.idle); this.idle = null }
@@ -197,8 +201,9 @@ export class LocalRuntime {
       if (released) return
       released = true
       this.active--
+      this.memoryChanged()
       if (this.active === 0 && this.server) {
-        this.idle = setTimeout(() => { this.idle = null; void this.unloadAll() }, IDLE_UNLOAD_MS)
+        this.idle = setTimeout(() => { this.idle = null; void this.unloadAll().catch(() => undefined) }, IDLE_UNLOAD_MS)
         this.idle.unref()
       }
     }
@@ -207,13 +212,39 @@ export class LocalRuntime {
       const starting = this.ensureServer(model)
       this.starting = starting
       try { await starting } finally { if (this.starting === starting) this.starting = null }
+      this.held = model
+      this.memoryChanged()
       return release
     } catch (error) { release(); throw error }
   }
 
   async unloadAll(): Promise<void> {
-    if (this.active || !this.server?.running) return
-    for (const model of await this.server.loaded().catch(() => [])) await this.server.unload(model).catch(() => undefined)
+    while (this.starting) await this.starting.catch(() => undefined)
+    const server = this.server
+    if (this.active || !server?.running) return
+    // The next message waits for this, so it cannot be unloaded while it loads.
+    const unloading = (async () => {
+      for (const model of await server.loaded()) await server.unload(model)
+      if ((await server.loaded()).length) throw new Error('The local model did not unload. Try again.')
+      this.held = ''
+    })()
+    this.starting = unloading
+    try { await unloading } finally {
+      if (this.starting === unloading) this.starting = null
+      this.memoryChanged()
+    }
+  }
+
+  /** Whether a model is in GPU memory, and whether it is replying now. */
+  get memory(): 'busy' | 'idle' | null {
+    return this.held && this.server?.running ? this.active ? 'busy' : 'idle' : null
+  }
+
+  /** Free the GPU now, when the user asks. */
+  async unloadNow(): Promise<void> {
+    if (this.active) throw new Error('The local model is working. Stop it before unloading.')
+    if (this.idle) { clearTimeout(this.idle); this.idle = null }
+    try { await this.unloadAll() } catch { throw new Error('The local model did not unload. Try again.') }
   }
 
   request(route: string, init?: { body?: unknown; signal?: AbortSignal }): Promise<Response> {
@@ -263,7 +294,7 @@ export class LocalRuntime {
     const models = gpu.state === 'ready' ? await this.rows() : []
     const usable = models.filter(model => model.installed && !model.problem)
     return {
-      gpu: gpu.state, gpuName: gpu.name, engineInstalled, engineVersion: ENGINE_TAG, models, job, error: this.failure || undefined,
+      gpu: gpu.state, gpuName: gpu.name, engineInstalled, engineVersion: ENGINE_TAG, models, job, memory: this.memory, error: this.failure || undefined,
       summary: gpu.state === 'unreadable' ? localGpuUnreadable : gpu.state === 'missing' ? localNeedsGpu
         : !engineInstalled ? 'The local model runtime is not installed.'
           : usable.length ? `Ready on ${gpu.name || 'this computer'}. Choose a model to use in Agents.` : 'The runtime is installed. Download a model to use it in Agents.',
@@ -326,6 +357,7 @@ export class LocalRuntime {
     this.failure = ''
     try {
       if (command.type === 'check') this.changed()
+      else if (command.type === 'unload') await this.unloadNow()
       else if (command.type === 'install') this.begin('engine', 'Local model runtime', running => this.ensureEngine(running))
       else if (command.type === 'download') await this.download(command.id)
       else if (command.type === 'downloadFile') await this.downloadFromHub(command.repo, command.path)

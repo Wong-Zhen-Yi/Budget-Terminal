@@ -71,6 +71,7 @@ export function LocalAgentSetup({ onResult }: { onResult: (text: string, ok: boo
       </div>
       <div className="local-agent-actions" role="group" aria-label="Local agent setup">
         {ready && !state.engineInstalled && <button type="button" className="local-agent-primary" disabled={busy} onClick={() => run({ type: 'install' })}>Install runtime</button>}
+        {state?.memory && <button type="button" disabled={busy || state.memory === 'busy'} onClick={() => run({ type: 'unload' })}>Unload model</button>}
         {ready && <button type="button" disabled={busy} onClick={() => run({ type: 'addFile' })}>Add model file</button>}
         <button type="button" disabled={!state || busy} onClick={() => run({ type: 'check' })}>Check again</button>
       </div>

@@ -11,6 +11,8 @@ export function LocalModelBar({ agent, locked, perform }: { agent?: AgentsState;
   const text = !status ? 'Checking this computer…'
     : status.error ? status.error
       : !status.installed ? 'Not set up. Open Settings → Labs → Local agent and select Install runtime.'
+        : status.memory === 'busy' ? 'Working. Using GPU memory.'
+        : status.memory === 'idle' ? 'In GPU memory. Unloads after 3 idle minutes.'
         : active ? 'In use'
           : choice ? 'Ready on this computer. No account or API key.'
             : 'Ready. Select Check again if the model is not in the Model list yet.'
@@ -19,6 +21,7 @@ export function LocalModelBar({ agent, locked, perform }: { agent?: AgentsState;
     <strong>Local model</strong>
     {choice && <span className="agents-local-name">{choice.name.replace(/ · Local model$/, '')}</span>}
     <p role={status?.error ? 'alert' : 'status'}>{text}</p>
+    {status?.memory && <button type="button" disabled={status.memory === 'busy'} onClick={() => void perform({ type: 'unloadLocalModel' })}>Unload</button>}
     {choice && !active && <button type="button" disabled={locked || !agent?.connected} onClick={() => void perform({ type: 'configure', model: choice.id, thinking: null })}>Use local model</button>}
   </div>
 }

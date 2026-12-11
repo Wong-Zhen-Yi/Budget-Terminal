@@ -3931,7 +3931,7 @@ export interface LocalAgentJob {
   paused: boolean
 }
 export type LocalAgentCommand =
-  | { type: 'install' | 'check' | 'pause' | 'resume' | 'cancel' | 'addFile' }
+  | { type: 'install' | 'check' | 'unload' | 'pause' | 'resume' | 'cancel' | 'addFile' }
   | { type: 'download' | 'remove' | 'use'; id: string }
   | { type: 'downloadFile'; repo: string; path: string }
 /** Settings → Labs → Local agent. Models run on this computer's graphics card or Apple silicon only. */
@@ -3942,6 +3942,8 @@ export interface LocalAgentSetupStatus {
   engineVersion: string
   models: LocalModelRow[]
   job: LocalAgentJob | null
+  /** A model is in GPU memory: replying now, or waiting to unload. */
+  memory: 'busy' | 'idle' | null
   summary: string
   error?: string
 }

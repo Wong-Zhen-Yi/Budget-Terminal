@@ -4,12 +4,13 @@ import { existsSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { mock } from 'node:test'
 import { catalogEntries, catalogFit, catalogPlan, recommendedEntry } from '../electron/services/localRuntime/catalog.js'
 import { allowedDownloadHost, downloadFile, partialPath } from '../electron/services/localRuntime/download.js'
 import { ENGINE_TAG, engineArtifacts, engineEnvironment } from '../electron/services/localRuntime/engine.js'
 import { Hardware, cudaLoads, linuxRam, parseEngineDevices, parseNvidiaSmi } from '../electron/services/localRuntime/hardware.js'
 import { fitToFreeMemory, launchKeys, nextWindow, planLaunch, refused, type HardwareBudget, type LaunchPlan, type ModelProfile } from '../electron/services/localRuntime/planner.js'
-import { LocalRuntime, displayName, localNeedsGpu, type RuntimeOptions } from '../electron/services/localRuntime/runtime.js'
+import { IDLE_UNLOAD_MS, LocalRuntime, displayName, localNeedsGpu, type RuntimeOptions } from '../electron/services/localRuntime/runtime.js'
 import { LlamaServer, cleanOrphans } from '../electron/services/localRuntime/server.js'
 
 // Offline: no GPU, download or inference. The expected launch settings in the fixture are Hermes Agent's own output.
@@ -169,9 +170,23 @@ try {
   const release = await runtime.acquire('Fixture-9B-Q4_K_M')
   await runtime.unloadAll()
   assert.equal(loaded.length, 1, 'A model in use is not unloaded')
+  assert.equal(runtime.memory, 'busy')
+  assert.match((await runtime.configure({ type: 'unload' })).error ?? '', /is working/)
   release()
-  await runtime.unloadAll()
-  assert.equal(loaded.length, 0)
+  assert.equal(runtime.memory, 'idle')
+  assert.equal(IDLE_UNLOAD_MS, 3 * 60_000)
+  const unloaded = await runtime.configure({ type: 'unload' })
+  assert.equal(loaded.length, 0, 'Unload frees the GPU at once')
+  assert.deepEqual([unloaded.memory, unloaded.error], [null, undefined])
+  ;(await runtime.acquire('Fixture-9B-Q4_K_M'))()
+  loaded = ['Fixture-9B-Q4_K_M']
+  mock.timers.enable({ apis: ['setTimeout'] })
+  ;(await runtime.acquire('Fixture-9B-Q4_K_M'))()
+  mock.timers.tick(IDLE_UNLOAD_MS - 1)
+  assert.equal(loaded.length, 1)
+  mock.timers.tick(1)
+  mock.timers.reset()
+  await wait(() => loaded.length === 0 && runtime.memory === null, 'the idle unload')
   await assert.rejects(runtime.acquire('Missing-model'), /no longer on this computer/)
   live = false
   ;(await runtime.acquire('Fixture-9B-Q4_K_M'))()

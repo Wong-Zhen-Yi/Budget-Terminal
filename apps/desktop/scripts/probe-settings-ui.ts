@@ -180,6 +180,9 @@ try {
       check(!localButton('Resume') && localButton('Download Fixture 27B'), 'A cancelled download is offered again')
       localButton('Use Fixture 9B in Agents').click(); await wait(80)
       check(window.fixtureLocalAgentActions.at(-1).type === 'use' && window.fixtureLocalAgentActions.at(-1).id === 'fixture-9b', 'Use must choose that model')
+      check(localButton('Unload model') && !localButton('Unload model').disabled, 'A loaded model can be unloaded')
+      localButton('Unload model').click(); await wait(80)
+      check(window.fixtureLocalAgentActions.at(-1).type === 'unload' && !localButton('Unload model'), 'Unload model must free the GPU')
       window.fixtureLocalAgent = { ...window.fixtureLocalAgent, gpu: 'missing', models: [], summary: 'A local model needs a compatible GPU.' }
       localButton('Check again').click(); await wait(80)
       check(localRow().textContent.includes('needs a compatible GPU') && !localButton('Install runtime') && !localButton('Add model file') && !localRow().querySelector('details'), 'Without a compatible GPU nothing can be installed or downloaded')
@@ -480,7 +483,7 @@ try {
     window.fixtureLaunchOnStartup = { supported: true, enabled: false }
     window.fixtureLocalAgentActions = []
 const localModel = (id, name, rest) => ({ id, name, description: 'Fixture model', installed: false, bytes: 5e9, fit: 'gpu', window: 65536, recommended: false, removable: false, ...rest })
-    window.fixtureLocalAgent = { gpu: 'ready', gpuName: 'Fixture GPU', engineInstalled: false, engineVersion: 'b12969', job: null, summary: 'The local model runtime is not installed.', models: [
+    window.fixtureLocalAgent = { gpu: 'ready', gpuName: 'Fixture GPU', engineInstalled: false, engineVersion: 'b12969', job: null, memory: null, summary: 'The local model runtime is not installed.', models: [
       localModel('fixture-9b', 'Fixture 9B', { installed: true }), localModel('fixture-27b', 'Fixture 27B', { fit: 'ram' }), localModel('fixture-99b', 'Fixture 99B', { fit: 'too-big', window: null, problem: 'Needs about 99 GB of memory.' })] }
     window.fixtureIdle = { enabled: true, timeoutMinutes: 5, desktopIdle: false, appIdle: false, lastDesktopActivity: 0, lastMobileActivity: 0, desktopIdleSince: 0, saved: true }
     window.fixtureIdleActivity = 0
@@ -524,6 +527,8 @@ const localModel = (id, name, rest) => ({ id, name, description: 'Fixture model'
         if (command.type === 'install') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, engineInstalled: true, summary: 'Ready on Fixture GPU.' }
         if (command.type === 'download') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, job: { kind: 'model', label: 'Downloading Fixture 27B', done: 1e9, total: 5e9, paused: false } }
         if (command.type === 'pause') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, job: { ...job, paused: true } }
+        if (command.type === 'use') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, memory: 'idle' }
+        if (command.type === 'unload') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, memory: null }
         if (command.type === 'cancel') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, job: null }
         return { ...window.fixtureLocalAgent }
       },

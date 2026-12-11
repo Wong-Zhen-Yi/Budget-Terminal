@@ -134,7 +134,7 @@ export async function mobileTelegram(command?: MobileTelegramCommand): Promise<M
   return { bot: await telegramProfile(), telegram: telegramAgent().snapshot(), error }
 }
 function snapshot() {
-  return { ...agent().snapshot(), cli: structuredClone(cliState), telegram: telegramAgent().snapshot(),
+  return { ...agent().snapshot(), cli: { ...structuredClone(cliState), ...(cliState.local ? { local: { ...cliState.local, memory: localRuntime.memory } } : {}) }, telegram: telegramAgent().snapshot(),
     telegramHistory: telegramHistorySnapshot(telegramWorkspace(), viewedTelegramChat, !!remote?.snapshot().busy) }
 }
 async function checkTracker(tracker: AgentTracker, signal: AbortSignal) {
@@ -226,6 +226,10 @@ async function executeAgentsCommand(command: AgentsCommand) {
       return state.telegram.error ? failed(state, state.telegram.error, 'Telegram') : ok(state, 'Telegram')
     } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'Telegram settings failed.', 'Telegram') }
     finally { telegramChanging = false }
+  }
+  if (command?.type === 'unloadLocalModel') {
+    try { await localRuntime.unloadNow(); return ok(snapshot(), 'Local model') }
+    catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'The local model did not unload. Try again.', 'Local model') }
   }
   if (command?.type === 'cliCheck') {
     // Re-read both CLIs' sign-in state, for example after `codex login` or `claude` /login in a terminal.

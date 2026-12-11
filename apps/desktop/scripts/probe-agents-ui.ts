@@ -91,6 +91,7 @@ try {
         if (fail) throw Error('Fixture connection unavailable')
         if (command.type === 'connect') { state.connected = true; state.models = models; state.model ||= models[0].id }
         if (command.type === 'configure') { state.model = command.model; state.thinking = command.thinking }
+        if (command.type === 'unloadLocalModel') state.cli.local.memory = null
         if (command.type === 'configureRun') state.runLimitMinutes = command.minutes
         if (command.type === 'continueResearch') { state.connected = true; state.busy = true; state.error = ''; state.messages.find(message => message.run?.id === command.runId).run.status = 'running' }
         if (command.type === 'send') {
@@ -187,6 +188,16 @@ try {
         const localModel = document.querySelector('.agents-local')
         check(localModel && !localModel.closest('#agent-controls') && localModel.textContent.includes('Local model') && localModel.textContent.includes('Qwen3.5 9B'), 'Local model stays visible without opening Controls')
         check(localModel.querySelector('button')?.textContent === 'Use local model', 'Use local model is on the page')
+        state.cli = { local: { installed: true, signedIn: true, local: true, memory: 'busy' } }
+        await client.invalidateQueries({ queryKey: ['agents'] }); await settle()
+        const unload = () => [...document.querySelectorAll('.agents-local button')].find(button => button.textContent === 'Unload')
+        check(unload()?.disabled, 'A model that is replying cannot be unloaded')
+        state.cli.local.memory = 'idle'
+        await client.invalidateQueries({ queryKey: ['agents'] }); await settle()
+        await click('Unload')
+        check(commands.at(-1).type === 'unloadLocalModel' && !unload(), 'Unload frees the local model and then goes away')
+        commands.length = 0; delete state.cli
+        await client.invalidateQueries({ queryKey: ['agents'] }); await settle()
         await click('Controls')
         check(!document.getElementById('agent-controls').hidden, 'Controls can be expanded')
         check(document.querySelector('.agents-cli-settings').textContent.includes('Grok Build') && document.querySelector('.agents-cli-settings').textContent.includes('Local model') && document.querySelector('[aria-label="Check Claude Code, Codex, Grok and local models again"]'), 'Grok and local models are listed with Claude Code and Codex')
