@@ -326,8 +326,8 @@ export class TelegramService {
     try { reply = await this.options.reply(text, signal) }
     catch {
       if (signal.aborted) return
-      if (this.photosSent === photosBeforeReply) await this.send('Budget Terminal could not complete this research request. Check the Claude Code, Codex, Grok or Ollama connection in the desktop app, then send a new request.', signal)
-      this.state.error = 'Telegram research failed. Check the Claude Code, Codex, Grok or Ollama connection.'
+      if (this.photosSent === photosBeforeReply) await this.send('Budget Terminal could not complete this research request. Check the Claude Code, Codex, Grok or local model connection in the desktop app, then send a new request.', signal)
+      this.state.error = 'Telegram research failed. Check the Claude Code, Codex, Grok or local model connection.'
       return
     }
     // A screenshot response is photo-only, even if the model writes a delivery summary.

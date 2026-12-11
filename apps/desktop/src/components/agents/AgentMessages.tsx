@@ -40,7 +40,7 @@ const Message = memo(function Message({ assistant, message, imagesLocked, onUseI
     </div>
     {message.role === 'assistant' ? <AgentMarkdown text={message.text} /> : <p className="agents-plain-message">{message.text}</p>}
     {message.run && <AgentRunDetails run={message.run} />}
-    {message.imageStatus === 'generating' && <p className="agents-thinking" role="status">Waiting on an image request… Image generation is not available for Claude Code, Codex, Grok or Ollama.</p>}
+    {message.imageStatus === 'generating' && <p className="agents-thinking" role="status">Waiting on an image request… Image generation is not available for Claude Code, Codex, Grok or local models.</p>}
     {message.imageArtifacts?.map(artifact => <AgentChatImage key={artifact.id} artifact={artifact} locked={imagesLocked} onUse={onUseImage} />)}
     {message.images?.filter(name => !message.imageArtifacts?.some(artifact => artifact.name === name)).map((name, index) => <span className="agents-image-name" key={index}>Attached image: {name}</span>)}
   </article>

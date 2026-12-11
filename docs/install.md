@@ -237,7 +237,7 @@ certificate-verification bypasses. See
 
 The **Agents** page runs on your own signed-in Claude Code, Codex and Grok CLIs. Sign in
 once in a terminal with `claude` then `/login`, with `codex login`, or with `grok login`. See
-[Agents](agents.md#claude-code-codex-grok-and-local-ollama). Autonomous mode remains off by
+[Agents](agents.md#claude-code-codex-grok-and-local-models). Autonomous mode remains off by
 default.
 
 ### Electron repair and production bundles

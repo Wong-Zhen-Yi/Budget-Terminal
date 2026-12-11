@@ -66,7 +66,7 @@ const RULES = [
   [/electron\/services\/(finnhub|yahoo\/(quotes|chart|chartsPage|stocks|series)\.ts|hyperliquid|market\/|crypto)/, ['finnhub', 'hyperliquid-equities', 'stocks', 'charts', 'crypto']],
   [/electron\/(services|ipc)\//, ['market-data']],
   [/electron\/(headless\/|services\/(core|localHttp|operationRequests|dispatcher|dataSession)\.ts|shared\/(contracts\/|operationCatalog\.ts))/, ['headless']],
-  [/electron\/services\/(ollamaClient|localAgentSetup)\.ts$/, ['cli-agents', 'local-agent-setup']],
+  [/electron\/services\/(localModelClient\.ts$|localRuntime\/)/, ['cli-agents', 'local-runtime']],
   [/electron\/services\/(grokClient|cliAgentClient|claudeCodeClient|codexClient)\.ts$/, ['cli-agents']],
   [/electron\/services\/(portfolioStore|settingsStore|cardsStore|articlesStore|dataSession|mcpContext|ownerOnlyFile)\.ts$|electron\/shared\/canonical\.ts$/, ['store', 'articles', 'backup', 'cloud-sync']],
   [/electron\/services\/(cloudSync\w*|automaticBackup)\.ts$|electron\/shared\/(cloudSnapshot|cloudSync)\.ts$/, ['cloud-sync', 'backup', 'store']],

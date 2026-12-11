@@ -3659,6 +3659,7 @@ export const CHANNELS = {
   configureLaunchOnStartup: 'system:launch-on-startup:configure',
   localAgentStatus: 'system:local-agent',
   configureLocalAgent: 'system:local-agent:configure',
+  searchLocalModels: 'system:local-agent:search',
   localAgentChanged: 'system:local-agent-changed',
   idleModeStatus: 'system:idle-mode',
   configureIdleMode: 'system:idle-mode:configure',
@@ -3904,25 +3905,50 @@ export interface LaunchOnStartupStatus {
   reason?: string
 }
 
-export type LocalAgentGpu = 'ready' | 'missing' | 'unreadable'
-export type LocalAgentPhase = 'idle' | 'installing' | 'pulling'
-export type LocalAgentAction = 'install' | 'pull' | 'check' | 'cancel'
-
-/** Settings → Labs → Local agent. The model name is fixed; the buttons install Ollama and download it. */
-export interface LocalAgentSetupStatus {
-  supported: boolean
-  gpu: LocalAgentGpu
+/** Whether a model runs on the graphics card, spills into system memory, or does not fit. */
+export type LocalModelFit = 'gpu' | 'ram' | 'too-big' | 'unknown'
+/** One model Settings → Labs → Local agent lists: on this computer, or in the catalog to download. */
+export interface LocalModelRow {
+  id: string
+  name: string
+  description: string
   installed: boolean
-  running: boolean
-  /** qwen3:8b when that model is already on this computer. */
-  model: 'qwen3:8b' | null
-  recommended: 'qwen3:8b'
-  phase: LocalAgentPhase
-  progress: string
+  bytes: number
+  fit: LocalModelFit
+  /** Starting context window in tokens, when the fit is known. */
+  window: number | null
+  recommended: boolean
+  /** False for files that belong to another app. */
+  removable: boolean
+  /** Why this model cannot be used, when it cannot. */
+  problem?: string
+}
+export interface LocalAgentJob {
+  kind: 'engine' | 'model' | 'start'
+  label: string
+  done: number
+  total: number | null
+  paused: boolean
+}
+export type LocalAgentCommand =
+  | { type: 'install' | 'check' | 'pause' | 'resume' | 'cancel' | 'addFile' }
+  | { type: 'download' | 'remove' | 'use'; id: string }
+  | { type: 'downloadFile'; repo: string; path: string }
+/** Settings → Labs → Local agent. Models run on this computer's graphics card or Apple silicon only. */
+export interface LocalAgentSetupStatus {
+  gpu: 'ready' | 'missing' | 'unreadable'
+  gpuName: string
+  engineInstalled: boolean
+  engineVersion: string
+  models: LocalModelRow[]
+  job: LocalAgentJob | null
   summary: string
   error?: string
-  /** Why install is unavailable on this computer, when it is. */
-  reason?: string
+}
+export type LocalModelSearch = { query: string } | { repo: string }
+export interface LocalModelSearchResult {
+  repos: { repo: string; downloads: number }[]
+  files: { path: string; label: string; bytes: number; fit: LocalModelFit }[]
 }
 
 /** A Git checkout updates from the published main branch; a packaged build from its release package. See docs/updates.md. */
@@ -3962,9 +3988,10 @@ export interface DesktopApi {
   /** Desktop only: Settings → Labs reads and changes the Windows sign-in entry. */
   launchOnStartupStatus(): Promise<LaunchOnStartupStatus>
   configureLaunchOnStartup(enabled: boolean): Promise<LaunchOnStartupStatus>
-  /** Desktop only: Settings → Labs installs Ollama and downloads the local model. */
+  /** Desktop only: Settings → Labs installs the local model runtime and manages its models. */
   localAgentStatus(): Promise<LocalAgentSetupStatus>
-  configureLocalAgent(action: LocalAgentAction): Promise<LocalAgentSetupStatus>
+  configureLocalAgent(command: LocalAgentCommand): Promise<LocalAgentSetupStatus>
+  searchLocalModels(request: LocalModelSearch): Promise<LocalModelSearchResult>
   onLocalAgentChanged(listener: () => void): () => void
   /** Desktop only: Settings reads and changes low-resource idle mode (docs/idle-mode.md). */
   idleModeStatus(): Promise<import('./idleMode.js').IdleModeStatus>
