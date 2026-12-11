@@ -128,20 +128,26 @@ import {
   readSettings,
   settingsPath,
 } from './settingsStore.js'
-import { getChart } from './yahoo/chart.js'
-import { cryptoPerpSymbol } from '../shared/cryptoWorkspace.js'
-import { CARDS_SOURCE, getCardsPerformance } from './yahoo/cards.js'
-import {
-  getChartsCompare,
-  getChartsHistory,
-  getChartsRelationship,
-} from './yahoo/chartsPage.js'
-import { getFundamentals } from './yahoo/fundamentals.js'
 import {
   emptyFundamentalsPagePayload,
   FUNDAMENTALS_PAGE_SOURCE,
+  getChart,
+  getChartsCompare,
+  getChartsHistory,
+  getChartsRelationship,
+  getFundamentals,
   getFundamentalsPage,
-} from './yahoo/fundamentalsPage.js'
+  getOptionQuotes,
+  getOptions,
+  getOptionsChain,
+  getOptionsExpirations,
+  getQuotes,
+  getStocks,
+  OPTIONS_PAGE_SOURCE,
+  STOCKS_SOURCE,
+} from './market/index.js'
+import { cryptoPerpSymbol } from '../shared/cryptoWorkspace.js'
+import { CARDS_SOURCE, getCardsPerformance } from './yahoo/cards.js'
 import { getGlobalMarkets } from './yahoo/globalMarkets.js'
 import { getPreMarket, PRE_MARKET_SOURCE } from './yahoo/preMarket.js'
 import { getMarketCapSales } from './yahoo/marketCapSales.js'
@@ -154,10 +160,8 @@ import {
   SIGNALS_SOURCE,
 } from './yahoo/signals.js'
 import { getTradingVolumes, TRADING_VOLUMES_SOURCE } from './yahoo/tradingVolumes.js'
-import { getStocks, STOCKS_SOURCE } from './yahoo/stocks.js'
 import { getDiscoverySnapshot, getDiscoveryUniverse } from './yahoo/discovery.js'
 import { getCloses, getClosesBatch, getDailyBarsBatch, periodReturn } from './yahoo/history.js'
-import { getOptionQuotes } from './yahoo/optionQuotes.js'
 import { getNews, TICKER_NEWS_SOURCE } from './news/tickers.js'
 import {
   NEWS_SOURCE,
@@ -166,12 +170,6 @@ import {
 } from './news/index.js'
 import { getNewsPreview } from './news/preview.js'
 import { getNewsThumbnail } from './news/images.js'
-import { getOptions } from './yahoo/options.js'
-import {
-  getOptionsChain,
-  getOptionsExpirations,
-  OPTIONS_PAGE_SOURCE,
-} from './yahoo/optionsPage.js'
 import {
   emptyProjections,
   getProjections,
@@ -198,7 +196,6 @@ import {
   VALUATION_SOURCE,
   type ValuationFetchResult,
 } from './yahoo/valuation.js'
-import { getQuotes } from './yahoo/quotes.js'
 import { getHoldingSectors } from './sectors.js'
 import { getTargets } from './yahoo/targets.js'
 import { BACKTEST_SOURCE, getBacktest } from './yahoo/backtest.js'

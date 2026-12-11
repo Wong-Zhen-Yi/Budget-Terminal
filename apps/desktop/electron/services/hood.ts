@@ -6,8 +6,7 @@ import { HOOD_BLOCKS, discoverHoodDocument, emptyHoodPayload, parseHoodReport } 
 import type { HoodBlock, HoodPayload, HoodReport, HoodRequest } from '../shared/hood.js'
 import { describeError, err } from '../shared/envelope.js'
 import { cache, TTL } from './cache.js'
-import { getStocks } from './yahoo/stocks.js'
-import { getFundamentalsPage } from './yahoo/fundamentalsPage.js'
+import { getFundamentalsPage, getStocks } from './market/index.js'
 
 const SOURCE = 'Yahoo Finance · SEC EDGAR · Robinhood investor relations'
 export const hoodIndexes = {

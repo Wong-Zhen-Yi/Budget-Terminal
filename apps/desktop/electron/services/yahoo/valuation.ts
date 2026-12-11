@@ -31,8 +31,7 @@ import { paced, yahoo } from './client.js'
 import { withYahooSummary } from './requests.js'
 import { getFundamentalsPage } from './fundamentalsPage.js'
 import { getYahooSeries } from './series.js'
-import { getQuote } from './quotes.js'
-import { hasLiveQuoteRoute } from '../quoteRouter.js'
+import { getQuote, hasLiveQuoteRoute } from '../market/quotes.js'
 
 /**
  * The Valuation page's data load, ported from `workers/valuation.py`

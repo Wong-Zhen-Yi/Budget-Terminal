@@ -214,7 +214,7 @@ try {
 
   // Desktop registration and MCP route adapter parity
   const registered = new Map<string, (request: unknown) => unknown>()
-  dispatch.registerDesktop((channel, run) => { registered.set(channel, run as (request: unknown) => unknown) })
+  for (const { spec, run } of dispatch.routes('desktop').values()) registered.set(spec.channel, run)
   assert.equal(registered.size, SERVICE_OPERATION_NAMES.length)
   const mcpRoutes = createServiceRoutes(undefined, dispatch)
   assert.equal(mcpRoutes.size, Object.keys(operations).length)
@@ -243,7 +243,7 @@ try {
     },
     onSavedDataChanged: () => {},
   })
-  assert.equal(mobileDispatcher.createMobileServiceRoutes().size, MOBILE_SERVICE_OPERATIONS.length)
+  assert.equal(mobileDispatcher.routes('mobile').size, MOBILE_SERVICE_OPERATIONS.length)
 
   const mobile = createMobileRoutes(
     async command => ({ configured: true, botUsername: command ? 'updated' : 'fixture', linked: true, mobileEnabled: true, message: 'ok' }) as never,

@@ -8,8 +8,7 @@ import { getEtfHoldings } from './etf/holdings.js'
 import { textOf } from './etf/html.js'
 import { loadConstituents, CONSTITUENTS_URL } from './sp500Constituents.js'
 import { INCORPORATION_SOURCE, loadSp500Incorporation } from './sp500Incorporation.js'
-import { paced, yahoo } from './yahoo/client.js'
-import { getYahooSeries } from './yahoo/series.js'
+import { getQuoteSnapshots, getStockSeries } from './market/index.js'
 
 export const SPY_URL = 'https://www.ssga.com/us/en/individual/etfs/state-street-spdr-sp-500-etf-trust-spy'
 const HOURS6 = 6 * 60 * 60_000
@@ -33,7 +32,7 @@ export function completedPoints(rows: { date: Date; close?: number | null; adjcl
 }
 export function loadSp500History(symbol: string, force = false, breadth = false) {
   return cache.resolveWithStaleFallback(`sp500:history:${symbol}:${breadth ? 'breadth' : 'dashboard'}`, HOURS6, async () => {
-    const result = await getYahooSeries({
+    const result = await getStockSeries({
       symbol,
       start: new Date(Date.now() - (breadth ? 550 : 2300) * 86400_000),
       interval: '1d',
@@ -104,7 +103,7 @@ export async function getSp500(request: Sp500Request): Promise<Envelope<Sp500Dat
       if (snapshot?.stale) data.warnings.push('Holdings refresh failed; showing stale holdings.')
     } else if (part === 'market') {
       const result = await cache.resolveWithStaleFallback('sp500:market', 60_000, async () => {
-        const quotes = await paced(() => yahoo.quote(['^GSPC', '^VIX']))
+        const quotes = await getQuoteSnapshots(['^GSPC', '^VIX'])
         return quotes.map((quote) => ({ symbol: quote.symbol, price: finite(quote.regularMarketPrice),
           change: finite(quote.regularMarketChangePercent), asOf: quote.regularMarketTime?.toISOString() ?? '' }))
       }, { force })

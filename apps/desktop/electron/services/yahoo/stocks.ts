@@ -27,9 +27,8 @@ import { paced, yahoo } from './client.js'
 import { searchNews } from './newsPage.js'
 import { getYahooSeries } from './series.js'
 import { withYahooStatements, withYahooSummary } from './requests.js'
-import { getQuote } from './quotes.js'
+import { getQuote, hasLiveQuoteRoute } from '../market/quotes.js'
 import { captureSources } from '../sourceHealth.js'
-import { hasLiveQuoteRoute } from '../quoteRouter.js'
 
 export const STOCKS_SOURCE = 'yahoo stocks'
 

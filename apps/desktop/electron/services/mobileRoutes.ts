@@ -1,6 +1,4 @@
-import Ajv, { type ValidateFunction } from 'ajv'
 import { z } from 'zod'
-import schemas from '../../mcp/schemas.json'
 import { CHANNELS, type Envelope, type StoredDataVerification } from '../shared/contract.js'
 import { MOBILE_PROGRESS_BATCH } from '../shared/mobileAccess.js'
 import { ok } from '../shared/envelope.js'
@@ -8,8 +6,9 @@ import { normalizeEtfKey } from '../shared/heatmap.js'
 import type { ArticlePdfRequest } from '../shared/articles.js'
 import { notificationCommandSchema, type NotificationCommand, type NotificationsState } from '../shared/notifications.js'
 import { mobileTelegramCommandSchema, type MobileTelegram, type MobileTelegramCommand } from '../shared/telegram.js'
-import type { ServiceOperationName, ServiceOperationSpec } from '../shared/operationCatalog.js'
-import { getSharedDispatcher, type MainDispatcher } from './dispatcher.js'
+import type { ServiceOperationName } from '../shared/operationCatalog.js'
+import { getSharedDispatcher, type MainDispatcher, type ServiceRoute } from './dispatcher.js'
+import { hasRequestSchema, OperationRequestError, parseOperationRequest, redactLocalPaths } from './operationRequests.js'
 import { getHeatmapProgress } from './heatmap.js'
 import { readPageProgress } from './pageProgress.js'
 import { verifyStoredData } from './portfolioStore.js'
@@ -39,14 +38,6 @@ export interface MobileRoutesHost {
   noteMobileActivity?: () => void
 }
 
-function redactPath(result: unknown) {
-  if (!result || typeof result !== 'object' || !('data' in result)) return result
-  const { data } = result
-  if (!data || typeof data !== 'object' || !('sourcePath' in data)) return result
-  const { automaticBackup: _automaticBackup, ...portable } = data as Record<string, unknown>
-  return { ...result, data: { ...portable, sourcePath: '' } }
-}
-
 /**
  * Thin Mobile HTTP adapter over the shared main-process dispatcher and declarative operation catalog.
  *
@@ -58,7 +49,6 @@ export function createMobileRoutes(
   telegram: (command?: MobileTelegramCommand) => Promise<MobileTelegram>,
   host: MobileRoutesHost = {},
 ) {
-  const ajv = new Ajv({ strict: false })
   let exportingPdf = false
   const dispatcher = host.dispatcher ?? getSharedDispatcher()
   const pageProgress = host.readPageProgress ?? readPageProgress
@@ -66,29 +56,22 @@ export function createMobileRoutes(
   const verifyData = host.verifyStoredData ?? verifyStoredData
   const readBackup = host.readUserDataBackup ?? readUserDataBackup
 
-  const tools = new Map<string, { operation: ServiceOperationName; spec: ServiceOperationSpec; run: (request: unknown) => unknown; validate?: ValidateFunction }>()
-  for (const [channel, route] of dispatcher.createMobileServiceRoutes()) {
-    if (!(route.operation in schemas)) throw new Error(`Missing mobile service schema: ${route.operation}`)
-    tools.set(channel, { ...route })
+  const tools = new Map<string, { operation: ServiceOperationName; route: ServiceRoute }>()
+  for (const [operation, route] of dispatcher.routes('mobile')) {
+    if (!hasRequestSchema(operation)) throw new Error(`Missing mobile service schema: ${operation}`)
+    tools.set(route.spec.channel, { operation, route })
   }
 
   return async (channel: string, args: unknown[]) => {
     const [value] = args
     const tool = tools.get(channel)
     if (tool) {
-      const { operation, spec, run } = tool
-      if (spec.request === 'none') return redactPath(await run(undefined))
-      let request = value
-      if (operation === 'quantScan' && request === null) request = {}
-      const { background, backgroundOrder, ...fields } = request && typeof request === 'object' && !Array.isArray(request)
-        ? request as Record<string, unknown> : {}
-      tool.validate ??= ajv.compile(schemas[operation as keyof typeof schemas])
-      if (!tool.validate(fields)) throw new MobileRequestError('Invalid request for this Budget Terminal feature.')
-      const result = redactPath(await run({
-        ...fields,
-        ...(background === true ? { background: true } : {}),
-        ...(background === true && typeof backgroundOrder === 'number' && Number.isInteger(backgroundOrder) && backgroundOrder >= 0 && backgroundOrder <= 1000 ? { backgroundOrder } : {}),
-      }))
+      const { operation, route } = tool
+      let request: unknown
+      try { request = parseOperationRequest(operation, value) } catch (error) {
+        throw error instanceof OperationRequestError ? new MobileRequestError(error.message) : error
+      }
+      const result = redactLocalPaths(await route.run(request))
       return operation === 'newsThumbnail' || operation === 'youtubeThumbnail' ? shrinkMobileImage(result) : result
     }
     switch (channel) {

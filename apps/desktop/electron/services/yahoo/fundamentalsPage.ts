@@ -18,8 +18,7 @@ import { cache, TTL } from '../cache.js'
 import { fetchSecCompanyBundle, type SecCompanyBundle } from '../secEdgar.js'
 import { paced, yahoo } from './client.js'
 import { withYahooStatements, withYahooSummary } from './requests.js'
-import { getQuote } from './quotes.js'
-import { hasLiveQuoteRoute } from '../quoteRouter.js'
+import { getQuote, hasLiveQuoteRoute } from '../market/quotes.js'
 
 export const FUNDAMENTALS_PAGE_SOURCE = 'SEC EDGAR + Yahoo Finance'
 

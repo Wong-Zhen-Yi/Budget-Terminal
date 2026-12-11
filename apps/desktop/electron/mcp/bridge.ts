@@ -1,15 +1,15 @@
 import { createServer } from 'node:http'
-import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
+import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import { catalog, connectionTool, failed, validateCall } from '../../mcp/catalog.js'
 import { BRIDGE_VERSION, runtimePath } from '../../mcp/runtime.js'
 import { mutationDomains } from '../../mcp/operations.js'
 import type { McpDispatcher } from './dispatcher.js'
 import { errorDetails } from '../../mcp/errors.js'
 import type { McpStatus, SavedDataDomain } from '../shared/contract.js'
+import { changedDomains } from '../shared/operationCatalog.js'
+import { hasBearerToken, isLocalRequest, listenOnLoopback, preparePrivateDirectory, readBody, writeRuntimeDescriptor } from '../services/localHttp.js'
 
 export interface BridgeOptions {
   dispatcher: McpDispatcher
@@ -21,7 +21,6 @@ export interface BridgeOptions {
 /** This bridge owns no stores; every operation executes in the existing Electron owner. */
 export async function startBridge({ dispatcher, onChanged, onStatusChanged, descriptorPath = runtimePath() }: BridgeOptions) {
   const token = randomBytes(32).toString('hex')
-  const expected = Buffer.from(`Bearer ${token}`)
   let closing = false
   let lastSeen = 0
   let lastActivity = 0
@@ -67,8 +66,7 @@ export async function startBridge({ dispatcher, onChanged, onStatusChanged, desc
     }
     const run = async () => {
       if (closing) return send(503, { error: 'Budget Terminal is shutting down.' })
-      const actual = Buffer.from(request.headers.authorization ?? '')
-      if (request.headers.origin !== undefined || request.headers.host !== `127.0.0.1:${port}` || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+      if (!isLocalRequest(request, port) || !hasBearerToken(request, token)) {
         request.resume()
         return send(403, { error: 'Unauthorized Budget Terminal request.' })
       }
@@ -80,21 +78,11 @@ export async function startBridge({ dispatcher, onChanged, onStatusChanged, desc
         request.resume()
         return send(415, { error: 'Expected application/json.' })
       }
-      const maximum = 2 * 1024 * 1024
-      if (Number(request.headers['content-length'] ?? 0) > maximum) {
-        request.resume()
-        return send(413, { error: 'Request body too large.' })
-      }
-      const chunks: Buffer[] = []
-      let length = 0
-      for await (const chunk of request.iterator({ destroyOnReturn: false })) {
-        length += chunk.length
-        if (length > maximum) { request.resume(); send(413, { error: 'Request body too large.' }); return }
-        chunks.push(chunk)
-      }
+      const body = await readBody(request, 2 * 1024 * 1024)
+      if (!body) return send(413, { error: 'Request body too large.' })
       let call: { name: string; arguments: unknown }
       try {
-        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+        const parsed: unknown = JSON.parse(body.toString('utf8'))
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
           Object.keys(parsed).some((key) => !['name', 'arguments'].includes(key)) ||
           typeof (parsed as { name?: unknown }).name !== 'string') throw new Error('Malformed call')
@@ -118,7 +106,7 @@ export async function startBridge({ dispatcher, onChanged, onStatusChanged, desc
         const result = await dispatcher.invoke(call.name, call.arguments, 'external', controller.signal, progress)
         if (validated.operation in mutationDomains && !failed(result)) {
           const domain = mutationDomains[validated.operation as keyof typeof mutationDomains]
-          onChanged(domain === 'settings' ? ['settings'] : [domain, 'settings'])
+          onChanged(changedDomains(domain))
         }
         send(200, result)
       } catch (error) { const details = errorDetails(error); send(500, { ...details, error: details.message }) }
@@ -135,33 +123,16 @@ export async function startBridge({ dispatcher, onChanged, onStatusChanged, desc
   })
   server.requestTimeout = 10_000
   server.headersTimeout = 10_000
-  const port = await new Promise<number>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      server.removeListener('error', reject)
-      resolve((server.address() as { port: number }).port)
-    })
-  })
+  const port = await listenOnLoopback(server)
   server.on('error', () => { closing = true; status.available = false; status.error = 'The local MCP bridge stopped accepting requests.'; publishStatus() })
   try {
-    const directory = dirname(descriptorPath)
-    await mkdir(directory, { recursive: true, mode: 0o700 })
-    if (process.platform === 'win32') {
-      const execute = promisify(execFile)
-      const { stdout } = await execute('whoami.exe', ['/user', '/fo', 'csv', '/nh'], { windowsHide: true })
-      const sid = stdout.match(/S-1-[\d-]+/)?.[0]
-      if (!sid) throw new Error('Could not identify the runtime descriptor owner.')
-      await execute('icacls.exe', [directory, '/inheritance:r', '/grant:r', `*${sid}:(OI)(CI)F`], { windowsHide: true })
-    } else await chmod(directory, 0o700)
+    await preparePrivateDirectory(dirname(descriptorPath))
     await dispatcher.initialize()
-    const temporary = `${descriptorPath}.${process.pid}.tmp`
-    await writeFile(temporary, JSON.stringify({ version: BRIDGE_VERSION, port, token, pid: process.pid }), { mode: 0o600 })
-    await rename(temporary, descriptorPath)
+    await writeRuntimeDescriptor(descriptorPath, { version: BRIDGE_VERSION, port, token, pid: process.pid })
   } catch (error) {
     closing = true
     clearTimeout(statusTimer)
     server.close()
-    await rm(`${descriptorPath}.${process.pid}.tmp`, { force: true })
     throw error
   }
   let stopped: Promise<void> | undefined

@@ -1,8 +1,10 @@
 import {
   SERVICE_OPERATIONS,
   SERVICE_OPERATION_NAMES,
+  changedDomains,
   type ServiceOperationName,
   type ServiceOperationSpec,
+  type ServiceTransport,
 } from '../shared/operationCatalog.js'
 import { serviceReadKey } from '../shared/serviceReadKey.js'
 import { describeError, err, failed } from '../shared/envelope.js'
@@ -44,12 +46,11 @@ import { runWithPriority } from './yahoo/client.js'
 import { mcpExecution } from './mcpContext.js'
 import { withSourceEnvelope } from './sourceHealth.js'
 import { publishSavedDataChanged } from './savedDataEvents.js'
-import { finnhubQuotes } from './finnhubQuotes.js'
 import { getApiUsageSnapshot } from './apiUsage.js'
 import { configureCache, getCacheStatus } from './cacheControl.js'
 import { getHeatmapProgress } from './heatmap.js'
 import { rawMarketServices } from './provider.js'
-import { refreshStocksQuote } from './yahoo/stocks.js'
+import { liveQuoteFeed, refreshStocksQuote } from './market/index.js'
 import { getArticles, saveArticles } from './articlesStore.js'
 import { getBitcoin } from './bitcoin.js'
 import { getEth } from './eth.js'
@@ -72,8 +73,6 @@ import { getSemiconductors } from './semiconductors.js'
 import { getVst } from './vst.js'
 import { getSp500, getSp500Breadth } from './sp500.js'
 
-export type RegisterRoute = <Request>(channel: string, run: (request: Request) => unknown) => void
-
 export interface MainDispatchHost {
   readAppMetrics?: () => Promise<Envelope<AppMetrics>> | Envelope<AppMetrics>
   marketApiKeys?: {
@@ -84,23 +83,22 @@ export interface MainDispatchHost {
     status: () => Promise<Envelope<BrowserState>>
     research: (request: unknown) => Promise<Envelope<BrowserResult>>
   }
-  onSavedDataChanged?: (domains: SavedDataDomain[], portfolioMetadataOnly?: boolean) => void
+  onSavedDataChanged?: (domains: SavedDataDomain[], portfolioMetadataOnly?: boolean, mutation?: string) => void
   onFinnhubCredentialsChanged?: () => void
   /** Optional handler overrides for deterministic offline probes. */
   handlers?: Partial<Record<ServiceOperationName, (request: unknown) => unknown>>
 }
 
-export interface MobileServiceRoute {
-  readonly operation: ServiceOperationName
+/** One operation as a client reaches it. */
+export interface ServiceRoute {
   readonly spec: ServiceOperationSpec
-  readonly run: (request: unknown) => unknown
+  readonly run: (request?: unknown) => unknown
 }
 
 export interface MainDispatcher {
   invoke(operation: ServiceOperationName, request?: unknown): unknown
-  registerDesktop(registerRoute: RegisterRoute): void
-  createMobileServiceRoutes(): Map<string, MobileServiceRoute>
-  createServiceMap(filter?: (operation: ServiceOperationName, spec: ServiceOperationSpec) => boolean): Map<ServiceOperationName, (request: unknown) => unknown>
+  /** The operations a transport may offer. IPC, MCP and phones all serve exactly these functions. */
+  routes(transport: ServiceTransport): Map<ServiceOperationName, ServiceRoute>
 }
 
 interface FocusMarketData {
@@ -150,7 +148,7 @@ const defaultReadAppMetrics = (): Envelope<AppMetrics> =>
   failed(emptyAppMetrics, 'App metrics require the Electron main process.', 'Electron app metrics')
 
 function buildHandlers(host: MainDispatchHost): Record<ServiceOperationName, (request: unknown) => unknown> {
-  const onFinnhubChanged = host.onFinnhubCredentialsChanged ?? (() => finnhubQuotes.credentialsChanged())
+  const onFinnhubChanged = host.onFinnhubCredentialsChanged ?? (() => liveQuoteFeed().credentialsChanged())
   const readAppMetrics = host.readAppMetrics ?? defaultReadAppMetrics
 
   const base: Record<ServiceOperationName, (request: unknown) => unknown> = {
@@ -326,9 +324,10 @@ export function createMainDispatcher(
         return result.then((value) => {
           const envelope = value as { meta?: { freshness?: string } } | undefined
           if (envelope?.meta?.freshness !== 'failed') {
+            const mutation = String((request as { type?: string } | undefined)?.type)
             const portfolioMetadataOnly = domain === 'portfolio'
-              && ['rename', 'reorder', 'setChartsWatchlists'].includes(String((request as { type?: string } | undefined)?.type))
-            publishChanged(domain === 'settings' ? ['settings'] : [domain, 'settings'], portfolioMetadataOnly)
+              && ['rename', 'reorder', 'setChartsWatchlists'].includes(mutation)
+            publishChanged(changedDomains(domain), portfolioMetadataOnly, mutation)
           }
           return value
         })
@@ -345,28 +344,11 @@ export function createMainDispatcher(
 
   return {
     invoke: runOperation,
-    registerDesktop(registerRoute) {
+    routes(transport) {
+      const routes = new Map<ServiceOperationName, ServiceRoute>()
       for (const operation of SERVICE_OPERATION_NAMES) {
         const spec = SERVICE_OPERATIONS[operation]
-        if (!spec.transports.desktop) continue
-        registerRoute(spec.channel, (request: unknown) => runOperation(operation, request))
-      }
-    },
-    createMobileServiceRoutes() {
-      const routes = new Map<string, MobileServiceRoute>()
-      for (const operation of SERVICE_OPERATION_NAMES) {
-        const spec = SERVICE_OPERATIONS[operation]
-        if (!spec.transports.mobile) continue
-        routes.set(spec.channel, { operation, spec, run: (request) => runOperation(operation, request) })
-      }
-      return routes
-    },
-    createServiceMap(filter) {
-      const routes = new Map<ServiceOperationName, (request: unknown) => unknown>()
-      for (const operation of SERVICE_OPERATION_NAMES) {
-        const spec = SERVICE_OPERATIONS[operation]
-        if (filter && !filter(operation, spec)) continue
-        routes.set(operation, (request) => runOperation(operation, request))
+        if (spec.transports[transport]) routes.set(operation, { spec, run: request => runOperation(operation, request) })
       }
       return routes
     },

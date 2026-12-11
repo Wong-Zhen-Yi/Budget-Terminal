@@ -33,7 +33,7 @@ import { localIsoSeconds } from '../shared/crypto.js'
 import { describeError, err } from '../shared/envelope.js'
 import { cache, TTL } from './cache.js'
 import { observeSource } from './sourceHealth.js'
-import { getQuote } from './yahoo/quotes.js'
+import { getQuote } from './market/index.js'
 
 export const OIL_SOURCE = 'Oil physical fundamentals'
 

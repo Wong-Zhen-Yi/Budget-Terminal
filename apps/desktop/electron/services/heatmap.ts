@@ -31,9 +31,9 @@ import { cache, TTL } from './cache.js'
 import { getIndexSectors } from './sectors.js'
 import { getIssuerEtfHoldings } from './etf/holdings.js'
 import { getSp500SectorMap, resolveSector } from './etf/sectorMap.js'
-import { fetchSparkCloses, yahooSymbol, type SparkSeries } from './yahoo/spark.js'
+import { exchangeSymbol, getBulkCloses, getPerpetualQuote } from './market/index.js'
+import type { SparkSeries } from './yahoo/spark.js'
 import { equityMarket } from '../shared/equityMarkets.js'
-import { hyperliquidEquities } from './hyperliquidEquities.js'
 import { captureSources } from './sourceHealth.js'
 
 export const HEATMAP_SOURCE = 'Issuer holdings + Yahoo Finance'
@@ -71,7 +71,7 @@ export function emptyHeatmapPayload(etf: HeatmapEtfKey): HeatmapPayload {
 const dependencies = {
   holdings: getIssuerEtfHoldings,
   sectors: getSp500SectorMap,
-  prices: fetchSparkCloses,
+  prices: getBulkCloses,
   classifications: getIndexSectors,
 }
 
@@ -79,7 +79,7 @@ export async function fetchHeatmap(etf: HeatmapEtfKey, force: boolean,
   deps: {
     holdings: typeof getIssuerEtfHoldings
     sectors: typeof getSp500SectorMap
-    prices: typeof fetchSparkCloses
+    prices: typeof getBulkCloses
     classifications?: typeof getIndexSectors
   } = dependencies,
   onProgress?: (payload: HeatmapPayload) => void): Promise<HeatmapFetchResult> {
@@ -147,7 +147,7 @@ export async function fetchHeatmap(etf: HeatmapEtfKey, force: boolean,
   // Yahoo uses hyphens for share classes; preserve issuer tile symbols.
   const byPriceSymbol = new Map<string, string[]>()
   for (const seed of seeds) {
-    const key = yahooSymbol(seed.symbol)
+    const key = exchangeSymbol(seed.symbol)
     byPriceSymbol.set(key, [...(byPriceSymbol.get(key) ?? []), seed.symbol])
   }
 
@@ -219,7 +219,7 @@ export async function overlayHeatmapPrices(payload: HeatmapPayload, force = fals
   const sources = new Set<string>()
   const holdings = await Promise.all(payload.holdings.map(async row => {
     if (!equityMarket(row.symbol)) return row
-    const quote = await captureSources(() => hyperliquidEquities.getQuote(row.symbol, force))
+    const quote = await captureSources(() => getPerpetualQuote(row.symbol, force))
       .then(({ value, snapshot }) => snapshot?.stale ? undefined : value, () => undefined)
     if (!quote?.source) return row
     sources.add(quote.source)

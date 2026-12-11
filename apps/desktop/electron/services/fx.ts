@@ -1,6 +1,6 @@
 import type { FxPayload } from '../shared/contract.js'
 import { cache, TTL } from './cache.js'
-import { getQuote } from './yahoo/quotes.js'
+import { getQuote } from './market/index.js'
 import { sourceSnapshot } from './sourceHealth.js'
 
 /**

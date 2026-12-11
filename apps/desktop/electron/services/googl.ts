@@ -6,7 +6,7 @@ import type { GooglBlock, GooglEarnings, GooglPayload, GooglRequest } from '../s
 import { describeError, err } from '../shared/envelope.js'
 import { cache, TTL, type TtlCache } from './cache.js'
 import { fetchSecFilingSnapshot, fetchSecText } from './secEdgar.js'
-import { getStocks } from './yahoo/stocks.js'
+import { getStocks } from './market/index.js'
 
 export const GOOGL_SOURCE = 'GOOGL market providers · SEC EDGAR'
 

@@ -6,13 +6,8 @@ import { HOMEBUILDER_CATALOG, HOMEBUILDER_REVIEW_DATE } from '../shared/homebuil
 import { finite } from '../shared/homebuilders.js'
 import type { HomebuilderCompany, HomebuilderMarket, HomebuilderProfile, HomebuilderRow, HomebuildersPayload, HomebuildersRequest } from '../shared/homebuilders.js'
 import { cache, TTL, type TtlCache } from './cache.js'
-import { paced, yahoo } from './yahoo/client.js'
-import { getYahooSeries } from './yahoo/series.js'
-import { createBulkQuoteLoader } from './yahoo/bulkQuotes.js'
-import { withYahooSummary } from './yahoo/requests.js'
+import { createQuoteCatalog, getPreferredQuoteOverlay, getQuote, getStockSeries, hasLiveQuoteRoute, requireCompanySummary } from './market/index.js'
 import { fetchPortfolioNews } from './yahoo/newsPage.js'
-import { getPreferredQuoteOverlay, getQuote } from './yahoo/quotes.js'
-import { hasLiveQuoteRoute } from './quoteRouter.js'
 
 const SOURCE = 'Yahoo Finance; company and ETF issuer catalog'
 const DAY = 86_400_000
@@ -31,13 +26,13 @@ function timestamp(value: unknown): number | null {
 }
 
 /** Every catalog row's quote comes from one shared bulk request rather than one each. */
-const catalogQuote = createBulkQuoteLoader(HOMEBUILDER_CATALOG.map(company => company.symbol))
+const catalogQuote = createQuoteCatalog(HOMEBUILDER_CATALOG.map(company => company.symbol))
 
 const defaults: HomebuilderFetchers = {
   async market(symbol, force) {
     const [quote, series] = await Promise.allSettled([
       catalogQuote(symbol, force),
-      getYahooSeries({ symbol, start: new Date(Date.now() - 400 * DAY), interval: '1d', force }),
+      getStockSeries({ symbol, start: new Date(Date.now() - 400 * DAY), interval: '1d', force }),
     ])
     const warnings: string[] = []
     const raw = quote.status === 'fulfilled' ? object(quote.value) : {}
@@ -65,7 +60,7 @@ const defaults: HomebuilderFetchers = {
       priceSource: mark?.source ?? 'Yahoo Finance', changeBasis: mark?.changeBasis ?? 'previous-close' }, warnings }
   },
   async profile(symbol) {
-    const raw = await withYahooSummary(symbol, () => paced(() => yahoo.quoteSummary(symbol, { modules: ['assetProfile', 'summaryDetail', 'defaultKeyStatistics', 'financialData', 'calendarEvents'] })))
+    const raw = await requireCompanySummary(symbol, ['assetProfile', 'summaryDetail', 'defaultKeyStatistics', 'financialData', 'calendarEvents'])
     const profile = object(raw.assetProfile)
     const detail = object(raw.summaryDetail)
     const statistics = object(raw.defaultKeyStatistics)

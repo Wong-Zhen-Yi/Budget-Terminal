@@ -20,7 +20,7 @@ import { FRESHNESS } from '../../shared/freshness.js'
 import { fetchEtfHtml, getEtfDirectory } from './directory.js'
 import { resolveEtfSnapshot } from './snapshot.js'
 import { cache } from '../cache.js'
-import { paced, yahoo } from '../yahoo/client.js'
+import { getCompanySummary } from '../market/index.js'
 import { decodeCsv, parseCsv, parseCsvRecords } from './csv.js'
 import { firstHeadingOrTitle, headingText, parseTables, textOf, type HtmlTable } from './html.js'
 import { parseXlsxRows } from './xlsx.js'
@@ -781,15 +781,10 @@ function sectorWeights(entries: Array<Record<string, unknown>> | undefined): Etf
 
 /**
  * The one Yahoo call the loader makes, shared by the enrichment pass and the fallback.
- *
- * The modules list stays inline: `quoteSummary` is overloaded on the literal array, so
- * hoisting it behind a named type erases every field back to `{}`.
  */
 function fundSummary(ticker: string) {
   return resolveEtfSnapshot(`etf-yahoo-summary:v1:${ticker}`, HOLDINGS_TTL_MS, () =>
-    paced(() => yahoo.quoteSummary(ticker, {
-      modules: ['topHoldings', 'fundProfile', 'price', 'summaryDetail', 'defaultKeyStatistics'],
-    })),
+    getCompanySummary(ticker, ['topHoldings', 'fundProfile', 'price', 'summaryDetail', 'defaultKeyStatistics']),
   ).catch(() => null)
 }
 

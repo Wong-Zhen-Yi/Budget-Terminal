@@ -52,6 +52,7 @@ const manualOnly = name => name.endsWith('-live') || name.startsWith('maintenanc
 const RULES = [
   [/^launchers\/|^scripts\/(launch|install|ensure-electron|runtime|linux-sandbox|update|bootstrap|dev\.cjs|demo-session|verify-desktop-build)|^package(-lock)?\.json$/, ['npm:probe:launcher']],
   [/^apps\/desktop\/(mcp\/|electron\/mcp\/)|^plugins\/|electron\/shared\/(contract|operationCatalog|createApi)\.ts$|electron\/(ipc\/serviceHandlers|services\/dispatcher|services\/mobileRoutes)\.ts$|src\/api\/client\.ts$/, ['operations', 'npm:build:mcp', 'npm:probe:mcp']],
+  [/electron\/shared\/(contracts\/|contract\.ts|operationCatalog\.ts)|electron\/services\/(savedDataEvents|serviceEvents|dispatcher)\.ts$/, ['contracts']],
   [/agents|^scripts\/check-private-agent-data|\.githooks\//i, ['npm:probe:agent-privacy']],
   [/src\/api\//, ['reads']],
   [/src\/api\/(prefetch|reads|useRead|startupInputs|warmQueue|startupScheduler|queryPersistence|queries|progressiveQuery|snapshotResult)\.ts$|src\/App\.tsx$|electron\/shared\/navigation\.ts$|src\/stores\/dataHealth/, ['loading', 'readiness-ui', 'navigation']],
@@ -62,7 +63,9 @@ const RULES = [
   [/electron\/(main|services\/(mobileHost|mobileHttp|mobileDirect|telegramHost|launchOnStartup|linuxAutostart|linuxBackgroundService))\.ts$|electron\/shared\/backgroundMode\.ts$|^scripts\/launch(\.cjs|-windows\.ps1)$/, ['background-mode', 'background-mode-ui', 'launch-on-startup']],
   // Low-resource idle mode touches the shell, mobile host, quote stream and startup scheduler.
   [/[iI]dleMode|electron\/services\/mobile(Http|Host|Routes)\.ts$|src\/mobile\/(client|main)\.ts$|src\/api\/startupScheduler\.ts$|electron\/ipc\/handlers\.ts$|electron\/main\.ts$|electron\/services\/cloudSyncHost\.ts$/, ['idle-mode', 'idle-mode-ui']],
-  [/electron\/services\/(finnhub|yahoo\/quotes|hyperliquid|quoteRouter)/, ['finnhub', 'hyperliquid-equities', 'stocks']],
+  [/electron\/services\/(finnhub|yahoo\/(quotes|chart|chartsPage|stocks|series)\.ts|hyperliquid|market\/|crypto)/, ['finnhub', 'hyperliquid-equities', 'stocks', 'charts', 'crypto']],
+  [/electron\/(services|ipc)\//, ['market-data']],
+  [/electron\/(headless\/|services\/(core|localHttp|operationRequests|dispatcher|dataSession)\.ts|shared\/(contracts\/|operationCatalog\.ts))/, ['headless']],
   [/electron\/services\/(ollamaClient|localAgentSetup)\.ts$/, ['cli-agents', 'local-agent-setup']],
   [/electron\/services\/(grokClient|cliAgentClient|claudeCodeClient|codexClient)\.ts$/, ['cli-agents']],
   [/electron\/services\/(portfolioStore|settingsStore|cardsStore|articlesStore|dataSession|mcpContext|ownerOnlyFile)\.ts$|electron\/shared\/canonical\.ts$/, ['store', 'articles', 'backup', 'cloud-sync']],
