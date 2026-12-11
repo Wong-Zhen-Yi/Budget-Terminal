@@ -7,6 +7,8 @@ export interface LineSeries {
   values: Array<number | null>
   color: string
   dashed?: boolean
+  /** Draw thin and dim, so another series stands out. */
+  faded?: boolean
   label: string
 }
 
@@ -210,7 +212,8 @@ export function LineChart({
             d={entry.d}
             fill="none"
             stroke={entry.color}
-            strokeWidth={2}
+            strokeWidth={entry.faded ? 1.25 : 2}
+            strokeOpacity={entry.faded ? 0.55 : undefined}
             strokeDasharray={entry.dashed ? '6 4' : undefined}
             vectorEffect="non-scaling-stroke"
           />

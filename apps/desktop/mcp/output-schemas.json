@@ -34432,6 +34432,7 @@
       "AlgoId": {
         "type": "string",
         "enum": [
+          "hold",
           "sma",
           "ema",
           "macd",
@@ -34483,6 +34484,9 @@
       "Record<AlgoId,AlgoStance>": {
         "type": "object",
         "properties": {
+          "hold": {
+            "$ref": "#/definitions/AlgoStance"
+          },
           "sma": {
             "$ref": "#/definitions/AlgoStance"
           },
@@ -34497,6 +34501,7 @@
           }
         },
         "required": [
+          "hold",
           "sma",
           "ema",
           "macd",

@@ -214,10 +214,10 @@
   [data-terminal-mobile] .backtest-workspace > section:first-child { min-height: 240px; }
   [data-terminal-mobile] .backtest-workspace > section:first-child > .overflow-auto { max-height: 255px; }
   [data-terminal-mobile] .algos-page { display: flex; flex-direction: column; height: auto; min-height: 100%; overflow: auto; }
-  [data-terminal-mobile] .algos-scoreboard { grid-template-columns: 1fr; }
-  [data-terminal-mobile] .algos-chart { min-height: 220px; }
+  [data-terminal-mobile] .algos-charts { display: flex; flex: 1 0 auto; flex-direction: column; }
+  [data-terminal-mobile] .algos-leaderboard { flex: none; max-height: none; }
+  [data-terminal-mobile] .algos-chart { flex: 1 0 auto; min-height: 220px; }
   [data-terminal-mobile] .algos-toolbar { flex-wrap: wrap; }
-  [data-terminal-mobile] .algos-reference { margin-left: 0; }
 
   [data-terminal-mobile] .etf-workspace { overflow-y: auto; }
   [data-terminal-mobile] .etf-workspace-header { padding: 11px 12px; }

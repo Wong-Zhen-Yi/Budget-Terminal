@@ -1,19 +1,56 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { ALGO_IDS, ALGO_RANGES, type AlgoId, type AlgoRange } from '@shared/contract'
-import { ALGO_LABELS, windowAlgos, type AlgoWindowStrategy } from '@shared/algos'
+import { ALGOS, windowAlgos, type AlgoWindowStrategy } from '@shared/algos'
 import { useAlgos } from '@/api/algosQueries'
 import { LineChart, type LineSeries } from '@/components/charts/LineChart'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
-import { useAlgosPage } from '@/stores/algos'
+import { useAlgosPage, type AlgoSort } from '@/stores/algos'
 import '@/styles/algos.css'
 
 const MAX_POINTS = 480
-const SERIES_COLOR: Record<AlgoId, string> = {
-  sma: 'var(--color-up)',
-  ema: 'var(--color-accent)',
-  macd: 'var(--color-warn)',
-  bollinger: 'var(--color-text)',
+/** Algos take these in `ALGO_IDS` order, so adding one at the end recolours nothing. */
+const ALGO_COLORS = [
+  'var(--color-up)', 'var(--color-accent)', 'var(--color-warn)', 'var(--color-text)',
+  '#9d7ce0', '#55c2d9', '#d96fa7', '#8bc34a',
+]
+
+const BENCHMARK: AlgoId = 'hold'
+const RULE_IDS: readonly AlgoId[] = ALGO_IDS.filter((id) => id !== BENCHMARK)
+
+function algoColor(id: AlgoId): string {
+  return id === BENCHMARK ? 'var(--color-text-muted)' : ALGO_COLORS[RULE_IDS.indexOf(id) % ALGO_COLORS.length]
+}
+
+const COLUMNS: Array<{ key: AlgoSort; label: string }> = [
+  { key: 'returnPct', label: 'Return' },
+  { key: 'sharpe', label: 'Sharpe' },
+  { key: 'maxDrawdownPct', label: 'Max drawdown' },
+  { key: 'winRatePct', label: 'Win days' },
+  { key: 'trades', label: 'Trades' },
+]
+
+interface AlgoRow {
+  id: AlgoId
+  entry: AlgoWindowStrategy | undefined
+  /** Return above or below buy and hold, in percentage points. */
+  excess: number | null
+}
+
+function sortValue({ id, entry }: AlgoRow, sort: AlgoSort): number | string | null {
+  if (sort === 'label') return ALGOS[id].label
+  if (!entry) return null
+  return sort === 'trades' ? entry.markers.length : entry.metrics[sort]
+}
+
+function sortRows(rows: readonly AlgoRow[], sort: AlgoSort, descending: boolean): AlgoRow[] {
+  return [...rows].sort((left, right) => {
+    const a = sortValue(left, sort)
+    const b = sortValue(right, sort)
+    if (a == null || b == null) return Number(a == null) - Number(b == null)
+    const order = typeof a === 'string' || typeof b === 'string' ? String(a).localeCompare(String(b)) : a - b
+    return descending ? -order : order
+  })
 }
 
 function money(value: number | null): string {
@@ -26,9 +63,19 @@ function signedPercent(value: number | null, digits = 1): string {
   return `${value > 0 ? '+' : ''}${value.toFixed(digits)}%`
 }
 
+function signedPoints(value: number | null): string {
+  const text = signedPercent(value)
+  return text === '—' ? text : text.replace('%', ' pts')
+}
+
 function plain(value: number | null, digits = 2): string {
   if (value == null || !Number.isFinite(value)) return '—'
   return value.toFixed(digits)
+}
+
+function toneClass(value: number | null | undefined): string | undefined {
+  if (value == null || !Number.isFinite(value) || value === 0) return undefined
+  return value > 0 ? 'algos-buy' : 'algos-sell'
 }
 
 function stanceLabel(stance: string): string {
@@ -87,11 +134,23 @@ export function AlgosPage({
   const strategy = useAlgosPage((state) => state.strategy)
   const setSymbol = useAlgosPage((state) => state.setSymbol)
   const setRange = useAlgosPage((state) => state.setRange)
-  const setStrategy = useAlgosPage((state) => state.setStrategy)
+  const hidden = useAlgosPage((state) => state.hidden)
+  const sort = useAlgosPage((state) => state.sort)
+  const descending = useAlgosPage((state) => state.descending)
   const query = useAlgos(symbol)
   const payload = query.data?.data
   const view = useMemo(() => payload ? windowAlgos(payload, range) : null, [payload, range])
   const selected = view?.strategies.find((entry) => entry.id === strategy) ?? view?.strategies[0]
+  const selectedId = selected?.id ?? strategy
+  const rows = useMemo(() => {
+    const benchmark = view?.strategies.find((entry) => entry.id === BENCHMARK)?.metrics.returnPct ?? null
+    const all = ALGO_IDS.map((id): AlgoRow => {
+      const entry = view?.strategies.find((candidate) => candidate.id === id)
+      const result = entry?.metrics.returnPct ?? null
+      return { id, entry, excess: id === BENCHMARK || result == null || benchmark == null ? null : result - benchmark }
+    })
+    return sortRows(all, sort, descending)
+  }, [view, sort, descending])
 
   useEffect(() => {
     onStatusChange([{ label: 'Algos', envelope: query.data, error: query.error, loading: query.isFetching }], '')
@@ -101,21 +160,26 @@ export function AlgosPage({
     if (!view) return null
     const indexes = keptIndexes(view.labels.length, [])
     const series: LineSeries[] = [
-      { label: 'Buy & hold', values: pick(view.buyHold, indexes), color: 'var(--color-text-muted)', dashed: true },
-      ...view.strategies.map((entry) => ({
-        label: entry.label,
-        values: pick(entry.equity, indexes),
-        color: SERIES_COLOR[entry.id],
-      })),
+      ...view.strategies
+        .filter((entry) => !hidden.includes(entry.id))
+        // The selected algo is drawn last, on top of the rest.
+        .sort((left, right) => Number(left.id === selectedId) - Number(right.id === selectedId))
+        .map((entry) => ({
+          label: entry.label,
+          values: pick(entry.equity, indexes),
+          color: algoColor(entry.id),
+          dashed: entry.id === BENCHMARK,
+          faded: entry.id !== selectedId && entry.id !== BENCHMARK,
+        })),
     ]
     return { labels: pick(view.labels, indexes), series }
-  }, [view])
+  }, [view, hidden, selectedId])
 
   const detail = useMemo(() => {
     if (!view || !selected) return null
     const indexes = keptIndexes(view.labels.length, selected.markers.map((marker) => marker.index))
     const placed = new Map(indexes.map((index, position) => [index, position]))
-    const priceScale = selected.id !== 'macd'
+    const priceScale = ALGOS[selected.id].scale === 'price'
     const series: LineSeries[] = priceScale
       ? [
           { label: 'Close', values: pick(view.closes, indexes), color: 'var(--color-text-muted)' },
@@ -153,96 +217,138 @@ export function AlgosPage({
           ))}
         </div>
         <p className="algos-note">Sell earns the inverse of the next session. Flat earns nothing.</p>
-        <p className="algos-reference">
-          Buy & hold {money(view?.buyHoldMetrics.finalValue ?? null)}
-          {' · '}
-          {signedPercent(view?.buyHoldMetrics.returnPct ?? null)}
-          {' · Sharpe '}
-          {plain(view?.buyHoldMetrics.sharpe ?? null)}
-        </p>
       </div>
 
-      <div className="algos-scoreboard">
-        {ALGO_IDS.map((id) => {
-          const card = view?.strategies.find((entry) => entry.id === id)
-          return (
-            <ScoreCard
-              key={id}
-              card={card}
-              label={ALGO_LABELS[id]}
-              pressed={id === (selected?.id ?? strategy)}
-              onSelect={() => setStrategy(id)}
-            />
-          )
-        })}
+      <div className="algos-charts">
+        <section className="algos-chart" aria-label="Equity curves">
+          <header>
+            <h2>$10,000 equity</h2>
+            <div className="algos-legend">
+              {(equity?.series ?? []).filter((entry) => !entry.faded).map((entry) => (
+                <span key={entry.label}><i style={{ background: entry.color }} />{entry.label}</span>
+              ))}
+            </div>
+          </header>
+          <LineChart
+            labels={equity?.labels ?? []}
+            series={equity?.series ?? []}
+            format={(value) => money(value)}
+            baseline="auto"
+            empty="No daily closes"
+          />
+        </section>
+
+        <section className="algos-chart" aria-label="Selected strategy">
+          <header>
+            <h2>{ALGOS[selectedId]?.label}</h2>
+            <div className="algos-legend">
+              {(detail?.series ?? []).map((entry) => (
+                <span key={entry.label}><i style={{ background: entry.color }} />{entry.label}</span>
+              ))}
+            </div>
+          </header>
+          <LineChart
+            labels={detail?.labels ?? []}
+            series={detail?.series ?? []}
+            markers={detail?.markers ?? []}
+            format={(value) => ALGOS[selectedId].scale === 'own' ? plain(value, 2) : money(value)}
+            baseline="auto"
+            empty="No daily closes"
+          />
+        </section>
       </div>
 
-      <section className="algos-chart" aria-label="Equity curves">
-        <header>
-          <h2>$10,000 equity</h2>
-          <div className="algos-legend">
-            <span><i style={{ background: 'var(--color-text-muted)' }} />Buy & hold</span>
-            {ALGO_IDS.map((id) => (
-              <span key={id}><i style={{ background: SERIES_COLOR[id] }} />{ALGO_LABELS[id]}</span>
-            ))}
-          </div>
-        </header>
-        <LineChart
-          labels={equity?.labels ?? []}
-          series={equity?.series ?? []}
-          format={(value) => money(value)}
-          baseline="auto"
-          empty="No daily closes"
-        />
-      </section>
-
-      <section className="algos-chart" aria-label="Selected strategy">
-        <header>
-          <h2>{selected?.label ?? ALGO_LABELS[strategy]}</h2>
-          <div className="algos-legend">
-            {(detail?.series ?? []).map((entry) => (
-              <span key={entry.label}><i style={{ background: entry.color }} />{entry.label}</span>
-            ))}
-          </div>
-        </header>
-        <LineChart
-          labels={detail?.labels ?? []}
-          series={detail?.series ?? []}
-          markers={detail?.markers ?? []}
-          format={(value) => selected?.id === 'macd' ? plain(value, 2) : money(value)}
-          baseline="auto"
-          empty="No daily closes"
-        />
-      </section>
+      <Leaderboard rows={rows} selectedId={selectedId} />
     </section>
   )
 }
 
-function ScoreCard({
-  card,
-  label,
-  pressed,
-  onSelect,
-}: {
-  card: AlgoWindowStrategy | undefined
-  label: string
-  pressed: boolean
-  onSelect: () => void
-}) {
-  const stance = card?.stance ?? 'flat'
-  return (
-    <button type="button" className="algos-card" aria-pressed={pressed} onClick={onSelect}>
-      <strong>{label}</strong>
-      <span className={`algos-stance algos-${stance}`}>{card ? stanceLabel(stance) : '—'}</span>
-      <b>{money(card?.metrics.finalValue ?? null)}</b>
-      <span>{signedPercent(card?.metrics.returnPct ?? null)}</span>
-      <small>
-        Sharpe {plain(card?.metrics.sharpe ?? null)}
-        {' · DD '}
-        {signedPercent(card?.metrics.maxDrawdownPct ?? null)}
-        {' · Win '}
-        {card?.metrics.winRatePct == null ? '—' : `${card.metrics.winRatePct.toFixed(0)}%`}
-      </small>
+function Leaderboard({ rows, selectedId }: { rows: AlgoRow[]; selectedId: AlgoId }) {
+  const hidden = useAlgosPage((state) => state.hidden)
+  const sort = useAlgosPage((state) => state.sort)
+  const descending = useAlgosPage((state) => state.descending)
+  const setStrategy = useAlgosPage((state) => state.setStrategy)
+  const toggleHidden = useAlgosPage((state) => state.toggleHidden)
+  const setAllHidden = useAlgosPage((state) => state.setAllHidden)
+  const sortBy = useAlgosPage((state) => state.sortBy)
+  const shown = ALGO_IDS.filter((id) => !hidden.includes(id)).length
+  const ariaSort = (key: AlgoSort) => sort !== key ? 'none' : descending ? 'descending' : 'ascending'
+  const sortButton = (key: AlgoSort, label: string) => (
+    <button type="button" onClick={() => sortBy(key)}>
+      {label}
+      <span aria-hidden="true">{sort === key ? (descending ? ' ▾' : ' ▴') : ''}</span>
     </button>
+  )
+
+  return (
+    <div className="algos-leaderboard">
+      <table>
+        <thead>
+          <tr>
+            <th className="algos-name" aria-sort={ariaSort('label')}>
+              <div>
+                <input
+                  type="checkbox"
+                  aria-label="Show every algo on the equity chart"
+                  checked={shown === ALGO_IDS.length}
+                  ref={(element) => { if (element) element.indeterminate = shown > 0 && shown < ALGO_IDS.length }}
+                  onChange={() => setAllHidden(shown === ALGO_IDS.length)}
+                />
+                {sortButton('label', 'Algo')}
+              </div>
+            </th>
+            <th className="algos-signal">Signal</th>
+            <th className="algos-rule">Rule</th>
+            <th>$10,000 became</th>
+            {COLUMNS.slice(0, 1).map((column) => (
+              <th key={column.key} aria-sort={ariaSort(column.key)}>{sortButton(column.key, column.label)}</th>
+            ))}
+            <th>vs hold</th>
+            {COLUMNS.slice(1).map((column) => (
+              <th key={column.key} aria-sort={ariaSort(column.key)}>{sortButton(column.key, column.label)}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ id, entry, excess }) => {
+            const { label, rule } = ALGOS[id]
+            const metrics = entry?.metrics
+            const stance = entry?.stance ?? 'flat'
+            return (
+              <tr
+                key={id}
+                data-algo={id}
+                data-selected={id === selectedId || undefined}
+                onClick={() => setStrategy(id)}
+              >
+                <td className="algos-name">
+                  <div>
+                    <input
+                      type="checkbox"
+                      aria-label={`Show ${label} on the equity chart`}
+                      checked={!hidden.includes(id)}
+                      style={{ accentColor: algoColor(id) }}
+                      onClick={(event) => event.stopPropagation()}
+                      onChange={() => toggleHidden(id)}
+                    />
+                    <i style={{ background: algoColor(id) }} />
+                    <button type="button" aria-pressed={id === selectedId}>{label}</button>
+                  </div>
+                </td>
+                <td className={`algos-signal algos-stance algos-${stance}`}>{entry ? stanceLabel(stance) : '—'}</td>
+                <td className="algos-rule" title={rule}>{rule}</td>
+                <td>{money(metrics?.finalValue ?? null)}</td>
+                <td className={toneClass(metrics?.returnPct)}>{signedPercent(metrics?.returnPct ?? null)}</td>
+                <td className={toneClass(excess)}>{id === BENCHMARK ? '—' : signedPoints(excess)}</td>
+                <td>{plain(metrics?.sharpe ?? null)}</td>
+                <td>{signedPercent(metrics?.maxDrawdownPct ?? null)}</td>
+                <td>{metrics?.winRatePct == null ? '—' : `${metrics.winRatePct.toFixed(0)}%`}</td>
+                <td>{entry ? entry.markers.length : '—'}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
   )
 }

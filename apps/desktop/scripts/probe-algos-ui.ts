@@ -40,9 +40,18 @@ try {
         const page = document.querySelector('.algos-page')
         check(page && page.scrollHeight <= page.clientHeight + 2, 'Algos page scrolls')
         check(page.scrollWidth <= page.clientWidth + 2, 'Algos page overflows sideways')
+        check(document.querySelectorAll('.algos-chart svg').length === 2, 'A chart is missing')
         for (const chart of document.querySelectorAll('.algos-chart svg')) {
           check(chart.getBoundingClientRect().height >= 60, 'A chart collapsed')
         }
+        const board = document.querySelector('.algos-leaderboard')
+        const body = board.querySelector('tbody')
+        const original = body.children.length
+        for (let index = 0; index < 30; index += 1) body.append(body.children[index % original].cloneNode(true))
+        check(page.scrollHeight <= page.clientHeight + 2, 'Thirty more algos make the page scroll')
+        check(board.scrollHeight > board.clientHeight, 'A long leaderboard does not scroll')
+        check(board.getBoundingClientRect().height < page.clientHeight / 2, 'A long leaderboard squeezes the charts')
+        while (body.children.length > original) body.lastChild.remove()
         check(![...document.querySelectorAll('button')].some(button => /refresh/i.test(button.textContent)), 'Algos has a refresh button')
       }
       const host = createRoot(document.getElementById('root'))
@@ -54,11 +63,28 @@ try {
         check(calls === 1, 'Warm task did not load algos')
         render(); await settle()
         check(calls === 1, 'First visit re-fetched warmed algos')
-        check(text().includes('SMA 20/50') && text().includes('EMA 8/21') && text().includes('MACD 12/26/9') && text().includes('Bollinger 20/2'), 'Scoreboard missing a bot')
+        check(text().includes('Buy & hold') && text().includes('SMA 20/50') && text().includes('EMA 8/21') && text().includes('MACD 12/26/9') && text().includes('Bollinger 20/2'), 'Leaderboard missing an algo')
         check(text().includes('$10,000 equity'), 'Equity chart missing')
         check(/Buy|Sell|Flat/.test(text()), 'Current stance missing')
-        document.querySelectorAll('.algos-card')[1].click(); await settle()
-        check(document.querySelectorAll('.algos-card')[1].getAttribute('aria-pressed') === 'true', 'EMA card did not select')
+        const row = id => document.querySelector('tr[data-algo="' + id + '"]')
+        const returns = () => [...document.querySelectorAll('tr[data-algo]')].map(entry => Number.parseFloat(entry.cells[4].textContent))
+        const header = label => [...document.querySelectorAll('.algos-leaderboard th button')].find(button => button.textContent.startsWith(label))
+        const lines = () => document.querySelector('[aria-label="Equity curves"] svg').querySelectorAll('path').length
+        const ordered = descending => returns().every((value, index, all) => !index || (descending ? all[index - 1] >= value : all[index - 1] <= value))
+        check(ordered(true), 'Leaderboard is not ranked by return')
+        header('Return').click(); await settle()
+        check(ordered(false), 'Return header did not reverse the ranking')
+        header('Return').click(); await settle()
+        check(row('hold').cells[5].textContent === '—', 'Buy and hold is compared with itself')
+        check(/pts$/.test(row('sma').cells[5].textContent), 'SMA is not compared with buy and hold')
+        check(lines() === 5, 'An algo is missing from the equity chart')
+        row('hold').querySelector('input').click(); await settle()
+        check(lines() === 4 && !row('hold').dataset.selected, 'The checkbox did not hide one line')
+        row('hold').querySelector('input').click(); await settle()
+        row('hold').click(); await settle()
+        check(row('hold').dataset.selected && text().includes('Close'), 'Buy and hold did not select')
+        row('ema').querySelector('button').click(); await settle()
+        check(row('ema').dataset.selected, 'EMA row did not select')
         check(text().includes('EMA 8'), 'EMA overlays missing')
         document.querySelector('[aria-label="Range"] button').click(); await settle()
         check(calls === 1, 'Range change fetched again')
@@ -70,7 +96,7 @@ try {
         check(calls === 2, 'Symbol change did not load the new book')
         check(document.querySelector('[aria-label="Symbol"]').value === 'MSFT', 'Symbol field did not follow the saved symbol')
         window.checkLayout()
-        return 'PASS: warmed algos, scoreboard, strategy switch, range slice and symbol change'
+        return 'PASS: warmed algos, ranked leaderboard, show and hide, strategy switch, range slice and symbol change'
       }
     ` },
     bundle: true, jsx: 'automatic', write: false, format: 'iife', outfile: join(scratch, 'renderer.js'),
