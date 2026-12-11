@@ -2,7 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvo
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { AUTOMATIC_BACKUP_FILENAME, EXPORT_SAVED_DATA_TITLE, IMPORT_SAVED_DATA_TITLE } from '../services/automaticBackup.js'
-import type { Envelope, MaintenanceAction, MaintenanceResult, StoredDataVerification, WindowAction } from '../shared/contract.js'
+import type { Envelope, LocalModelSearch, MaintenanceAction, MaintenanceResult, StoredDataVerification, WindowAction } from '../shared/contract.js'
 import { CHANNELS } from '../shared/contract.js'
 import { ok } from '../shared/envelope.js'
 import { yahooProvider } from '../services/provider.js'
@@ -14,7 +14,7 @@ import { cancelMcpCall, configureMcp, getMcpStatus, testMcpConnection } from '..
 import { publishSavedDataChanged, subscribeSavedDataChanged } from '../services/savedDataEvents.js'
 import { articleFilename } from '../shared/articles.js'
 import { articlePdfRequestSchema, writeArticlePdfs } from '../services/articlePdf.js'
-import { agentsCommand, agentsImage, agentsStatus, closeAgents, refreshLocalAgentRuntime } from '../services/agentsHost.js'
+import { agentsCommand, agentsImage, agentsStatus, closeAgents, refreshLocalAgentRuntime, chooseLocalModel } from '../services/agentsHost.js'
 import type { AgentsCommand } from '../shared/agents.js'
 import { rendererCacheFlushed } from '../services/rendererCacheShutdown.js'
 import { notificationsStatus, notificationsCommand, onNotificationClick } from '../services/notificationsHost.js'
@@ -26,7 +26,7 @@ import { liveStatusEvents } from '../services/liveStatusEvents.js'
 import { marketApiKeys } from '../services/marketApiKeysHost.js'
 import { appUpdateStatus, checkForUpdates, restartToUpdate } from '../services/appUpdates.js'
 import { configureLaunchOnStartup, launchOnStartupStatus } from '../services/launchOnStartup.js'
-import { configureLocalAgent, localAgentStatus, setLocalAgentSettled } from '../services/localAgentSetup.js'
+import { localRuntime } from '../services/localRuntime/runtime.js'
 import { broadcastMobile, configureMobileAccess, mobileAccessStatus, mobileIdle } from '../services/mobileHost.js'
 
 /** A phone that made a call within this window keeps Finnhub on its foreground schedule. */
@@ -103,16 +103,26 @@ export function registerIpcHandlers(
   handle(CHANNELS.configureMobileAccess, (_event, value) => configureMobileAccess(value))
   handle(CHANNELS.launchOnStartupStatus, () => launchOnStartupStatus())
   handle(CHANNELS.configureLaunchOnStartup, (_event, enabled: unknown) => configureLaunchOnStartup(enabled))
-  setLocalAgentSettled(() => {
+  const localAgentChanged = () => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(CHANNELS.localAgentChanged)
+    }
+  }
+  localRuntime.listen({ chosen: chooseLocalModel, memory: () => { liveStatusEvents.changed('agents'); localAgentChanged() }, changed: () => {
     void (async () => {
       try { await refreshLocalAgentRuntime() } catch { /* Agents keeps its current session. */ }
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(CHANNELS.localAgentChanged)
-      }
+      localAgentChanged()
     })()
+  } })
+  localRuntime.setFileChooser(async () => {
+    const parent = BrowserWindow.getFocusedWindow()
+    const options = { title: 'Add model file', properties: ['openFile' as const], filters: [{ name: 'GGUF model', extensions: ['gguf'] }] }
+    const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
+    return result.canceled ? null : result.filePaths[0] ?? null
   })
-  handle(CHANNELS.localAgentStatus, () => localAgentStatus())
-  handle(CHANNELS.configureLocalAgent, (_event, action: unknown) => configureLocalAgent(action))
+  handle(CHANNELS.localAgentStatus, () => localRuntime.status())
+  handle(CHANNELS.configureLocalAgent, (_event, command: unknown) => localRuntime.configure(command))
+  handle(CHANNELS.searchLocalModels, (_event, request: LocalModelSearch) => localRuntime.search(request))
   handle(CHANNELS.launchMobileWindow, async (event, viewport: unknown) => {
     const parent = BrowserWindow.fromWebContents(event.sender)
     if (!parent || !isMobileViewportId(viewport)) throw new Error('Choose a supported mobile viewport size.')

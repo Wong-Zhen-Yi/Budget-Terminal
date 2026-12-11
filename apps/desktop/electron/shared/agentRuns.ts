@@ -56,16 +56,16 @@ export function agentFailureReason(error: unknown): string {
   if (error instanceof TelegramError) return error.message.slice(0, 300)
   if (agentArgumentsRejected(error)) return 'The tool rejected these arguments. The agent can retry with corrected arguments.'
   const text = error instanceof Error ? error.message : String(error)
-  // Keep the fixed Ollama status lines the local client already wrote (including HTTP codes it formats).
-  // They name Install / Download / Check again without provider payloads; the generic fallback hid why a local run stopped.
+  // Keep the fixed local model status lines the local client already wrote (including HTTP codes it formats).
+  // They name the next step without provider payloads; the generic fallback hid why a local run stopped.
   // Check before "stopped" / "without an answer" categories so local wording is not rewritten.
-  if (/\bOllama\b/.test(text) && !/https?:\/\/|api[_-]?key|token|authorization|bearer\s+\S+/i.test(text)) {
+  if (/\blocal model\b/i.test(text) && !/https?:\/\/|api[_-]?key|token|authorization|bearer\s+\S+/i.test(text)) {
     return text.replace(/\s+/g, ' ').trim().slice(0, 300)
   }
   if (/run reached its .*minute limit/i.test(text)) return 'The run reached its time limit.'
   if (/80-tool limit/i.test(text)) return 'The run reached its tool limit.'
   if (/without (an answer|a response)/i.test(text)) return 'The provider completed without an answer.'
-  if (/sign.in|unauthori[sz]ed|authentication|\b401\b|api.?key|credential/i.test(text)) return 'Sign in to Claude Code or Codex again in Agents, or start Ollama, then continue research.'
+  if (/sign.in|unauthori[sz]ed|authentication|\b401\b|api.?key|credential/i.test(text)) return 'Sign in to Claude Code or Codex again in Agents, or choose a local model, then continue research.'
   if (/429|rate.?limit|quota|allowance|usage.?limit/i.test(text)) return 'The CLI plan rate or usage limit was reached.'
   if (/permission|denied|forbidden|\b403\b/i.test(text)) return 'Access was denied. Review local permissions.'
   if (/timed? ?out|timeout|deadline/i.test(text)) return 'The research request timed out.'
@@ -74,8 +74,8 @@ export function agentFailureReason(error: unknown): string {
     const code = text.match(/process exited \(code (-?\d+)/i)?.[1]
     return code ? `The agent runtime disconnected (exit code ${code}).` : 'The connection was interrupted.'
   }
-  if (/\b50[0234]\b|temporar|unavailable|overloaded/i.test(text)) return 'Claude Code, Codex, Grok or Ollama is temporarily unavailable.'
-  return 'The request failed. Continue research or check the Claude Code, Codex, Grok or Ollama connection.'
+  if (/\b50[0234]\b|temporar|unavailable|overloaded/i.test(text)) return 'Claude Code, Codex, Grok or the local model is temporarily unavailable.'
+  return 'The request failed. Continue research or check the Claude Code, Codex, Grok or the local model connection.'
 }
 
 export function transientResearchFailure(error: unknown): boolean {

@@ -160,7 +160,7 @@ try {
     const fixture = (method, request = {}) => {
       request ??= {} // Native player teardown accepts null instead of a request object.
       if (method === 'localAgentStatus' || method === 'configureLocalAgent') {
-        return { supported: true, gpu: 'ready', installed: true, running: true, model: 'qwen3:8b', recommended: 'qwen3:8b', phase: 'idle', progress: '', summary: 'Ready. Qwen3 8B is on this computer. Select Use local model on the Agents page.' }
+        return { gpu: 'ready', gpuName: 'Fixture GPU', engineInstalled: true, engineVersion: 'b12969', models: [], job: null, memory: null, summary: 'Ready on Fixture GPU.' }
       }
       if (method === 'mobileAccessStatus' || method === 'configureMobileAccess') {
         if (method === 'configureMobileAccess') mobileEnabled = request === true

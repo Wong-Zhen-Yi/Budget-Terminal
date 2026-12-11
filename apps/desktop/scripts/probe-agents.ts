@@ -7,7 +7,8 @@ import { AgentsService, agentTools } from '../electron/services/agents.js'
 import { CliAgentClient } from '../electron/services/cliAgentClient.js'
 import { CodexAccount, CodexAgent } from '../electron/services/codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient } from '../electron/services/claudeCodeClient.js'
-import { OllamaAccount, OllamaClient } from '../electron/services/ollamaClient.js'
+import { LocalModelAccount, LocalModelClient } from '../electron/services/localModelClient.js'
+import { LocalRuntime } from '../electron/services/localRuntime/runtime.js'
 import { GrokAccount, GrokClient } from '../electron/services/grokClient.js'
 import { catalog, connectionTool } from '../mcp/catalog.js'
 import type { AgentTransport } from '../electron/services/agentTransport.js'
@@ -18,17 +19,17 @@ import { formatAgentDuration } from '../electron/shared/agentRuns.js'
 import { AGENT_CANDLESTICK_MAX_CANDLES, AGENT_CANDLESTICK_MAX_LENGTH, AGENT_PIE_MAX_LENGTH, parseAgentCandlestick, parseAgentPie } from '../electron/shared/agentCharts.js'
 
 const directory = await mkdtemp(join(tmpdir(), 'budget-agents-'))
-/** Live checks use this computer's own signed-in Codex, Claude Code and Grok CLIs, and local Ollama when it is serving a model. */
+/** Live checks use this computer's own signed-in Codex, Claude Code and Grok CLIs, and a local model when one is set up. */
 async function liveCli() {
   const codex = new CodexAccount()
   const claude = new ClaudeCodeAccount()
   const grok = new GrokAccount()
-  const ollama = new OllamaAccount()
+  const local = new LocalModelAccount(new LocalRuntime())
   return (receive: (packet: any) => void, disconnected: (error: string) => void) => new CliAgentClient({
     codex: (forward, lost) => new CodexAgent(codex, directory, forward, lost),
     'claude-code': (forward, lost) => new ClaudeCodeClient(claude, join(directory, 'claude-code'), forward, lost),
     grok: (forward, lost) => new GrokClient(grok, join(directory, 'grok'), forward, lost),
-    ollama: (forward, lost) => new OllamaClient(ollama, forward, lost),
+    local: (forward, lost) => new LocalModelClient(local, forward, lost),
   }, receive, disconnected)
 }
 const previous = { APPDATA: process.env.APPDATA, LOCALAPPDATA: process.env.LOCALAPPDATA }
@@ -128,7 +129,7 @@ try {
   ]) assert.equal(parseAgentCandlestick(invalid), null, `Reject invalid candlestick: ${invalid.slice(0, 100)}`)
   console.log('PASS: native pie and candlestick parsing, OHLC bounds, UTC dates, chronological uniqueness, finite numbers and bounded payloads')
   assert.equal(calls.length, 0, 'Constructing a service or reading its snapshot never runs inference; the desktop host starts the connection')
-  await assert.rejects(() => service.command({ type: 'send', text: 'hello' }), /Connect Claude Code, Codex, Grok or Ollama/)
+  await assert.rejects(() => service.command({ type: 'send', text: 'hello' }), /Connect Claude Code, Codex, Grok or a local model/)
   await assert.rejects(() => service.command({ type: 'autonomy', enabled: true, objective: 'test', intervalMinutes: 1 }), /too_small|Too small/)
   await service.command({ type: 'connect' })
   assert(service.snapshot().connected)
@@ -283,7 +284,7 @@ try {
   assert(closes > 0)
   authenticated = false
   await service.command({ type: 'connect' })
-  assert(service.snapshot().error.includes('Sign in to Claude Code (claude, then /login), Codex (codex login) or Grok (grok login), or start Ollama'))
+  assert(service.snapshot().error.includes('Sign in to Claude Code (claude, then /login), Codex (codex login) or Grok (grok login), or download a local model'))
   await service.command({ type: 'newChat' })
   assert.equal(service.snapshot().messages.length, 0)
   assert.equal(service.snapshot().autonomy, false)

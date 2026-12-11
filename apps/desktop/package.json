@@ -46,6 +46,7 @@
     "probe:agents": "tsx scripts/probe-agents.ts",
     "probe:agent-recovery": "tsx scripts/probe-agent-recovery.ts",
     "probe:cli-agents": "tsx scripts/probe-cli-agents.ts",
+    "probe:local-runtime": "tsx scripts/probe-local-runtime.ts",
     "probe:agent-images": "tsx scripts/probe-agent-images.ts",
     "probe:agent-charts": "tsx scripts/probe-agent-charts.ts",
     "probe:agents-workspace": "tsx scripts/probe-agents-workspace.ts",

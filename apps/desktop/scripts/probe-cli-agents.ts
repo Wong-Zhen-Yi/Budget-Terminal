@@ -7,11 +7,11 @@ import { AgentsService } from '../electron/services/agents.js'
 import { CliAgentClient, cliAgentModels, compareModelVersions } from '../electron/services/cliAgentClient.js'
 import { CodexAccount, CodexAgent, findCodex } from '../electron/services/codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient, claudeCodeArguments, claudeCodeEnvironment, claudeCodeModels, claudeCodeToolResult, findClaude } from '../electron/services/claudeCodeClient.js'
-import { OllamaAccount, OllamaClient, filterOllamaTools, findOllama, ollamaEndpoint, ollamaNoModel, ollamaServeEnvironment, suitableOllamaModel, type OllamaCandidate } from '../electron/services/ollamaClient.js'
+import { LocalModelAccount, LocalModelClient, filterLocalTools, localEfforts } from '../electron/services/localModelClient.js'
+import { localNoModel, type LocalModel } from '../electron/services/localRuntime/runtime.js'
 import { GrokAccount, GrokClient, findGrok, grokDisplayName, grokEnvironment, grokModelCatalog, grokPermissionAllowed } from '../electron/services/grokClient.js'
 import { agentFailureReason } from '../electron/shared/agentRuns.js'
 import { gpusFromPci, hasDiscreteGpu, parseWindowsDisplayDrivers, pciDeviceName, readLinuxGpus } from '../electron/services/discreteGpu.js'
-import { createServer, type Server, type ServerResponse } from 'node:http'
 import { ok } from '../electron/shared/envelope.js'
 import type { Operation } from '../mcp/operations.js'
 
@@ -251,13 +251,13 @@ try {
   // Both CLIs through the real Agents service.
   const evidence: unknown[] = []
   const routes = new Map<Operation, (request: unknown) => unknown>([['portfolio', request => { evidence.push(request); return ok({ portfolios: [], evidenceTail: 'CLI_EVIDENCE' }, 'fixture') }]])
-  const offlineOllama = () => new OllamaAccount({ locate: () => null, fetch: async () => { throw new TypeError('fetch failed') } })
+  const noLocal = () => new LocalModelAccount({ ready: async () => ({ installed: false, models: [] }), acquire: async () => { throw new Error('unused') }, request: async () => { throw new Error('unused') }, window: () => 0, grow: async () => null })
   const accounts = { codex: new CodexAccount(codexCommand), claude: new ClaudeCodeAccount(claudeCommand), grok: new GrokAccount(grokCommand) }
-  const factory = (codex = accounts.codex, claude = accounts.claude, ollama = offlineOllama(), grok = accounts.grok) => (receive: (packet: any) => void, disconnected: (error: string) => void) => new CliAgentClient({
+  const factory = (codex = accounts.codex, claude = accounts.claude, local = noLocal(), grok = accounts.grok) => (receive: (packet: any) => void, disconnected: (error: string) => void) => new CliAgentClient({
     codex: (forward, lost) => new CodexAgent(codex, directory, forward, lost),
     'claude-code': (forward, lost) => new ClaudeCodeClient(claude, join(directory, 'claude-code'), forward, lost),
     grok: (forward, lost) => new GrokClient(grok, join(directory, 'grok'), forward, lost),
-    ollama: (forward, lost) => new OllamaClient(ollama, forward, lost),
+    local: (forward, lost) => new LocalModelClient(local, forward, lost),
   }, receive, disconnected)
   const service = new AgentsService({ cwd: directory, routes, clientFactory: factory() })
   await service.command({ type: 'connect' })
@@ -360,55 +360,27 @@ try {
 
   // One CLI is enough; with neither, the error says how to sign in.
   process.env.FAKE_CLAUDE_SIGNED_OUT = '1'
-  const codexOnly = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(codexCommand), new ClaudeCodeAccount(claudeCommand), offlineOllama(), new GrokAccount(() => null)) })
+  const codexOnly = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(codexCommand), new ClaudeCodeAccount(claudeCommand), noLocal(), new GrokAccount(() => null)) })
   await codexOnly.command({ type: 'connect' })
   assert(codexOnly.snapshot().connected, codexOnly.snapshot().error)
   assert.deepEqual(codexOnly.snapshot().models.map(model => model.id), ['codex/gpt-6-luna'])
   assert.equal(codexOnly.snapshot().model, 'codex/gpt-6-luna')
   codexOnly.close()
   delete process.env.FAKE_CLAUDE_SIGNED_OUT
-  const neither = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), offlineOllama(), new GrokAccount(() => null)) })
+  const neither = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), noLocal(), new GrokAccount(() => null)) })
   await neither.command({ type: 'connect' })
   assert.equal(neither.snapshot().connected, false)
-  assert.match(neither.snapshot().error, /None of Claude Code, Codex, Grok or Ollama is ready\. Claude Code was not found.*Codex was not found.*Grok was not found.*Ollama was not found/)
+  assert.match(neither.snapshot().error, /None of Claude Code, Codex, Grok or a local model is ready\. Claude Code was not found.*Codex was not found.*Grok was not found.*local model runtime is not installed/)
   neither.close()
   console.log('PASS: Agents connect with either CLI alone and explain how to sign in when none is ready')
 
-  const candidate = (name: string, family: string, parameterSize: string, capabilities: string[], contextLength: number | null = 32768): OllamaCandidate => ({ name, family, parameterSize, capabilities, contextLength })
-  assert.equal(suitableOllamaModel([
-    candidate('llama3.1:70b', 'llama', '70.6B', ['completion', 'tools']),
-    candidate('qwen3:14b', 'qwen3', '14.8B', ['completion', 'tools']),
-    candidate('qwen3:8b', 'qwen3', '8.2B', ['completion', 'tools']),
-    candidate('llama3.2:3b', 'llama', '3.2B', ['completion', 'tools'], 2048),
-    candidate('nomic-embed-text', 'nomic-bert', '137M', ['embedding']),
-  ])?.name, 'qwen3:8b', 'The suitable local model is the smallest tool-capable model in the 7B–14B band')
-  assert.equal(suitableOllamaModel([
-    candidate('qwen3-vl:8b', 'qwen3vl', '8.2B', ['completion', 'tools', 'vision']),
-    candidate('qwen3:8b', 'qwen3', '8.2B', ['completion', 'tools']),
-  ])?.name, 'qwen3:8b', 'A text twin beats a same-size vision model for Agents tools')
-  assert.equal(suitableOllamaModel([candidate('qwen3-vl:8b', 'qwen3vl', '8.2B', ['completion', 'tools', 'vision'])])?.name, 'qwen3-vl:8b', 'A vision model is still used when it is the only tool-capable install')
-  assert.equal(suitableOllamaModel([candidate('llama3.2:3b', 'llama', '3.2B', ['completion', 'tools'])])?.name, 'llama3.2:3b')
-  assert.equal(suitableOllamaModel([candidate('nomic-embed-text', 'nomic-bert', '137M', ['embedding'])]), null)
-  assert.deepEqual(filterOllamaTools([
+  assert.deepEqual(filterLocalTools([
     { name: 'terminal_show_page' }, { name: 'budget_terminal_portfolio_briefing' }, { name: 'budget_terminal_options' }, { name: 'terminal_trackers' },
-  ]).map(tool => tool.name), ['terminal_show_page', 'budget_terminal_portfolio_briefing'], 'Ollama keeps everyday tools and drops the rest of the catalog')
-  assert.equal(agentFailureReason(new Error(ollamaNoModel)), ollamaNoModel, 'Ollama setup failures stay readable in run details')
-  assert.equal(agentFailureReason(new Error('Ollama returned HTTP 500.')), 'Ollama returned HTTP 500.')
-  assert.equal(agentFailureReason(new Error('Ollama stopped responding. Select Check again.')), 'Ollama stopped responding. Select Check again.')
-  assert.equal(agentFailureReason(new Error('Ollama completed without an answer.')), 'Ollama completed without an answer.')
-  assert.equal(ollamaEndpoint({}).origin, 'http://127.0.0.1:11434')
-  assert.equal(ollamaEndpoint({ OLLAMA_HOST: '127.0.0.1:11435' }).origin, 'http://127.0.0.1:11435')
-  assert.equal(ollamaEndpoint({ OLLAMA_HOST: 'http://10.1.2.3:11434' }).origin, 'http://127.0.0.1:11434', 'A non-loopback Ollama host is ignored')
-  assert.equal(ollamaEndpoint({ OLLAMA_HOST: 'https://127.0.0.1:11434' }).protocol, 'http:')
-  const serveEnv = ollamaServeEnvironment(new URL('http://127.0.0.1:11435/'), { OLLAMA_KEEP_ALIVE: '-1', OLLAMA_HOST: 'http://10.1.2.3:11434', PATH: '/usr/bin', ANTHROPIC_API_KEY: 'secret', OPENAI_API_KEY: 'secret' })
-  assert.equal(serveEnv.OLLAMA_HOST, '127.0.0.1:11435')
-  assert.equal(serveEnv.OLLAMA_KEEP_ALIVE, '0', 'A server Budget Terminal starts does not keep models loaded')
-  assert.equal(serveEnv.PATH, '/usr/bin')
-  assert.equal(serveEnv.ANTHROPIC_API_KEY, undefined)
-  assert.equal(serveEnv.OPENAI_API_KEY, undefined)
-  assert.equal(findOllama({ platform: 'linux', environment: { PATH: '', HOME: '/home/me' }, exists: file => file === '/home/me/.local/bin/ollama' }), '/home/me/.local/bin/ollama')
-  assert.equal(findOllama({ platform: 'win32', environment: { PATH: '', LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', BUDGET_TERMINAL_OLLAMA_PATH: 'D:\\ollama.exe' }, exists: file => file === 'D:\\ollama.exe' }), 'D:\\ollama.exe')
-  assert.equal(findOllama({ platform: 'linux', environment: { PATH: '' }, exists: () => false }), null)
+  ]).map(tool => tool.name), ['terminal_show_page', 'budget_terminal_portfolio_briefing'], 'Local models keep everyday tools and drop the rest of the catalog')
+  for (const text of [localNoModel, 'The local model returned HTTP 500.', 'The local model completed without an answer.']) assert.equal(agentFailureReason(new Error(text)), text, 'Local model failures stay readable in run details')
+  assert.deepEqual(localEfforts({ thinking: false, efforts: [], overrides: {} }), { modes: ['off'], initial: 'off' })
+  assert.deepEqual(localEfforts({ thinking: true, efforts: ['low', 'high', 'xhigh'], overrides: { medium: 'high' } }), { modes: ['low', 'high', 'xhigh'], initial: 'high' }, 'A model without medium starts on the level Hermes sends instead')
+  assert.equal(localEfforts({ thinking: true, efforts: [], overrides: {} }).initial, 'medium')
   const discrete = (name: string, vendorId?: string) => hasDiscreteGpu([{ name, vendorId }])
   assert.equal(discrete('NVIDIA GeForce RTX 4070', '10de'), true)
   assert.equal(discrete('', '10de'), true, 'An unnamed NVIDIA adapter is still a discrete GPU')
@@ -448,184 +420,100 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
   await writeFile(join(sysfs, '0000:01:00.0', 'unrelated'), 'skip')
   assert.equal(hasDiscreteGpu(await readLinuxGpus(sysfs, pciIds)), true)
   assert.equal(hasDiscreteGpu(await readLinuxGpus(join(sysfs, '0000:00:02.0'), '')), false, 'A directory that is not a PCI tree yields no discrete GPU')
-  console.log('PASS: Ollama model choice, loopback-only endpoint, binary discovery and discrete GPU requirement on Windows and Linux')
+  console.log('PASS: local model tools and thinking levels, and the discrete GPU requirement on Windows and Linux')
 
-  const chats: { model?: string; think?: boolean; keep_alive?: unknown; tools?: { function: { name: string } }[]; authorization?: string; host?: string; local?: boolean; webResearch?: boolean; everydayCatalog?: boolean; fullCatalog?: boolean; portfolioFirst?: boolean }[] = []
-  const unloads: { model?: string; keep_alive?: unknown; prompt?: unknown; stream?: unknown }[] = []
-  let stallChat = false
-  let holdUnloads = false
-  const parked: { chat: ServerResponse | null; unload: (() => void) | null } = { chat: null, unload: null }
-  const server: Server = createServer((req, res) => {
-    const chunks: Buffer[] = []
-    req.on('data', chunk => chunks.push(chunk))
-    req.on('end', () => {
-      const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}
-      if (req.url === '/api/tags') {
-        res.end(JSON.stringify({ models: [
-          { name: 'llama3.1:70b', details: { family: 'llama', parameter_size: '70.6B' } },
-          { name: 'qwen3:8b', details: { family: 'qwen3', parameter_size: '8.2B' } },
-          { name: 'nomic-embed-text', details: { family: 'nomic-bert', parameter_size: '137M' } },
-        ] }))
-        return
-      }
-      if (req.url === '/api/show') {
-        const embed = body.model === 'nomic-embed-text'
-        res.end(JSON.stringify({ capabilities: embed ? ['embedding'] : ['completion', 'tools', 'thinking'], model_info: { 'qwen3.context_length': 32768 } }))
-        return
-      }
-      if (req.url === '/api/generate') {
-        unloads.push({ model: body.model, keep_alive: body.keep_alive, prompt: body.prompt, stream: body.stream })
-        if (holdUnloads) { parked.unload = () => res.end('{}'); return }
-        res.end('{}')
-        return
-      }
-      if (req.url === '/api/chat') {
-        const prompt = JSON.stringify(body.messages ?? [])
-        chats.push({
-          model: body.model, think: body.think, keep_alive: body.keep_alive, tools: body.tools, authorization: req.headers.authorization, host: req.headers.host,
-          local: prompt.includes('local Ollama model'), webResearch: prompt.includes('Live public web research is available'),
-          everydayCatalog: prompt.includes('everyday Budget Terminal tools'), fullCatalog: prompt.includes('full validated Budget Terminal MCP tool catalog'),
-          portfolioFirst: prompt.includes('budget_terminal_portfolio with request {}') && prompt.includes('portfolio_briefing'),
-        })
-        if (stallChat) { parked.chat = res; return }
-        const answer = JSON.stringify(body).includes('CLI_EVIDENCE')
-        const lines = answer
-          ? [{ message: { role: 'assistant', content: 'Evidence CLI_EVIDENCE confirmed.' }, done: false }, { done: true }]
-          : [
-            { message: { role: 'assistant', content: 'Checking the portfolio.' }, done: false },
-            { message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'budget_terminal_portfolio', arguments: { request: {} } } }] }, done: false },
-            { done: true },
-          ]
-        res.writeHead(200, { 'content-type': 'application/x-ndjson' })
-        for (const line of lines) res.write(`${JSON.stringify(line)}\n`)
-        res.end()
-        return
-      }
-      res.writeHead(404).end()
-    })
-  })
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
-  const port = (server.address() as { port: number }).port
-  try {
-    const rtx = async () => ({ devices: [{ name: 'NVIDIA GeForce RTX 4070', vendorId: '10de' }], failed: false })
-    let up = false
-    const starts: string[] = []
-    const coldFetch: typeof fetch = async (input, init) => {
-      if (!up) throw new TypeError('fetch failed')
-      return fetch(input, init)
-    }
-    const cold = new OllamaAccount({
-      locate: () => '/usr/bin/ollama',
-      endpoint: () => new URL(`http://127.0.0.1:${port}/`),
-      gpus: rtx,
-      fetch: coldFetch,
-      serve: async binary => { starts.push(binary); up = true },
-    })
-    assert.deepEqual(await cold.status(), { installed: true, signedIn: true, local: true })
-    assert.deepEqual(starts, ['/usr/bin/ollama'], 'A stopped Ollama server is started without user input')
-    assert.equal(chats.length, 0, 'Starting Ollama does not run a model')
-    assert.equal(unloads.length, 0, 'Starting Ollama does not load a model')
-    cold.forget()
-    assert.deepEqual(await cold.status(), { installed: true, signedIn: true, local: true })
-    assert.equal(starts.length, 1, 'A server that is already up is not started again')
-    let integratedStarts = 0
-    const noGpu = await new OllamaAccount({
-      locate: () => '/usr/bin/ollama',
-      gpus: async () => ({ devices: [{ name: 'Intel(R) UHD Graphics 770', vendorId: '8086' }], failed: false }),
-      fetch: async () => { throw new TypeError('fetch failed') },
-      serve: async () => { integratedStarts++ },
-    }).status()
-    assert.equal(integratedStarts, 0, 'Integrated graphics do not start Ollama')
-    assert.match(noGpu.error ?? '', /needs a discrete GPU/)
-    let missingStarts = 0
-    const missing = await new OllamaAccount({
-      locate: () => null,
-      gpus: rtx,
-      fetch: async () => { throw new TypeError('fetch failed') },
-      serve: async () => { missingStarts++ },
-    }).status()
-    assert.deepEqual(missing, { installed: false, signedIn: false, local: true })
-    assert.equal(missingStarts, 0, 'A missing binary is not started')
-    const ollama = new OllamaAccount({ locate: () => null, endpoint: () => new URL(`http://127.0.0.1:${port}/`), gpus: rtx })
-    assert.deepEqual(await ollama.status(), { installed: true, signedIn: true, local: true })
-    const integrated = new OllamaAccount({ locate: () => '/usr/bin/ollama', endpoint: () => new URL(`http://127.0.0.1:${port}/`), gpus: async () => ({ devices: [{ name: 'Intel(R) UHD Graphics 770', vendorId: '8086' }], failed: false }) })
-    const blocked = await integrated.status()
-    assert.equal(blocked.installed, true)
-    assert.equal(blocked.signedIn, false)
-    assert.match(blocked.error ?? '', /needs a discrete GPU/)
-    const unreadable = await new OllamaAccount({ locate: () => '/usr/bin/ollama', endpoint: () => new URL(`http://127.0.0.1:${port}/`), gpus: async () => ({ devices: [], failed: true }) }).status()
-    assert.match(unreadable.error ?? '', /could not be read/)
-    const local = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), ollama, new GrokAccount(() => null)) })
-    await local.command({ type: 'connect' })
-    assert.equal(local.snapshot().error, '')
-    assert.deepEqual(local.snapshot().models.map(model => [model.id, model.name]), [['ollama/qwen3:8b', 'Qwen3 8.2B · Ollama']])
-    assert.equal(local.snapshot().model, 'ollama/qwen3:8b', 'With only Ollama ready, Agents start on the suitable local model')
-    assert.equal(chats.length, 0, 'Connecting does not run inference')
-    assert.equal(unloads.length, 0, 'Connecting does not load a model')
-    const callsBefore = evidence.length
-    await local.command({ type: 'send', text: 'Review my portfolio' })
-    await wait(() => !local.snapshot().busy, 'the Ollama run')
-    assert.equal(local.snapshot().error, '', local.snapshot().error)
-    assert.equal(local.snapshot().messages.filter(message => message.role === 'assistant').at(-1)?.text, 'Evidence CLI_EVIDENCE confirmed.')
-    assert.deepEqual(evidence.slice(callsBefore), [{}])
-    assert.equal(chats[0]?.model, 'qwen3:8b')
-    assert.equal(chats[0]?.think, false)
-    assert.equal(chats[0]?.keep_alive, '2m')
-    assert.equal(chats.length, 2, 'A tool call and the answer stay in one turn')
-    assert.equal(unloads.length, 1, 'The model is unloaded once the reply finishes')
-    assert.equal(unloads[0]?.model, 'qwen3:8b')
-    assert.equal(unloads[0]?.keep_alive, 0)
-    assert.equal(unloads[0]?.stream, false, 'Unload waits for a finished response instead of a stream')
-    assert.equal(unloads[0]?.prompt, undefined, 'Unloading does not send a prompt')
-    assert.equal(chats[0]?.authorization, undefined, 'No API key is sent to Ollama')
-    assert.match(chats[0]?.host ?? '', /^127\.0\.0\.1:/)
-    assert(chats[0]?.tools?.some(tool => tool.function.name === 'terminal_show_page'), 'Budget Terminal tools are offered as functions')
-    assert(chats[0]?.tools?.some(tool => tool.function.name === 'budget_terminal_portfolio_briefing'), 'Everyday portfolio research stays loaded for Ollama')
-    assert(!chats[0]?.tools?.some(tool => tool.function.name === 'budget_terminal_options'), 'Ollama does not receive the full MCP catalog')
-    assert(chats[0]?.tools && chats[0].tools.length <= 30, 'Ollama keeps a small everyday tool list')
-    assert.equal(chats[0]?.local, true, 'The local model is told it has no web search')
-    assert.equal(chats[0]?.webResearch, false, 'Ollama is not told that live web research is available')
-    assert.equal(chats[0]?.everydayCatalog, true, 'Ollama is told it has the everyday tool list, not the full catalog')
-    assert.equal(chats[0]?.fullCatalog, false, 'Ollama is not told it has the full MCP catalog')
-    assert.equal(chats[0]?.portfolioFirst, true, 'Ollama is told to read portfolio before portfolio_briefing')
-    await local.command({ type: 'configure', model: 'ollama/qwen3:8b', thinking: 'on' })
-    await local.command({ type: 'send', text: 'Think first' })
-    await wait(() => !local.snapshot().busy && chats.some(chat => chat.think === true), 'the thinking Ollama run')
-    assert.equal(local.snapshot().error, '')
-    assert.equal(unloads.length, 2, 'Each finished reply unloads the model')
-    assert.equal(unloads[1]?.keep_alive, 0)
-    local.close()
-    const vision = new OllamaClient(ollama, () => {}, () => {})
-    await vision.start()
-    await vision.request('account/read', {})
-    const thread = await vision.request('thread/start', { model: 'qwen3:8b', baseInstructions: 'Be brief.', dynamicTools: [] })
-    await assert.rejects(() => vision.request('turn/start', { threadId: thread.thread?.id, input: [{ type: 'text', text: 'Look' }, { type: 'image', url: 'data:image/png;base64,aaaa' }] }), /text only/)
-    vision.close()
-    stallChat = true
-    holdUnloads = true
-    const stopped = new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), ollama, new GrokAccount(() => null)) })
-    await stopped.command({ type: 'connect' })
-    const chatsBefore = chats.length
-    const unloadsBefore = unloads.length
-    const held = stopped.command({ type: 'send', text: 'Hold this reply' })
-    await wait(() => chats.length === chatsBefore + 1, 'the stalled Ollama chat')
-    await stopped.command({ type: 'stop' })
-    await held
-    await wait(() => unloads.length === unloadsBefore + 1, 'the unload after Stop')
-    parked.chat?.end()
-    stallChat = false
-    await stopped.command({ type: 'connect' })
-    await stopped.command({ type: 'send', text: 'CLI_EVIDENCE after stop' })
-    await new Promise(resolve => setTimeout(resolve, 80))
-    assert.equal(chats.length, chatsBefore + 1, 'The next reply waits until the stopped turn finishes unloading')
-    assert(parked.unload, 'The unload from Stop is still in flight')
-    parked.unload()
-    await wait(() => chats.length === chatsBefore + 2 && !stopped.snapshot().busy, 'the reply after Stop')
-    assert.equal(stopped.snapshot().error, '')
-    stopped.close()
-    holdUnloads = false
-    console.log('PASS: Ollama starts itself without inference, calls a Budget Terminal tool, streams the answer, unloads the model and stays on loopback')
-  } finally { await new Promise<void>(resolve => server.close(() => resolve())) }
+  // A local model, against a stand-in for the private llama.cpp server.
+  const chats: any[] = []
+  let stall = false
+  let reply: 'normal' | 'full' | 'down' = 'normal'
+  let held = 0
+  let grown = 0
+  let window = 65_536
+  const sse = (events: unknown[]) => new Response(events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n', { status: 200 })
+  const model: LocalModel = { id: 'Qwen3.5-9B-Q4_K_M', name: 'Qwen3.5 9B', vision: false, thinking: true, efforts: [], overrides: {}, window }
+  const runtime = {
+    ready: async () => ({ installed: true, models: [model, { ...model, id: 'Other-27B', name: 'Other 27B', vision: true }] }),
+    acquire: async () => { held++; let released = false; return () => { if (!released) { released = true; held-- } } },
+    request: async (route: string, init?: { body?: any; signal?: AbortSignal }) => {
+      assert.equal(route, '/v1/chat/completions')
+      assert(held > 0, 'The model is held while it is asked')
+      const body = structuredClone(init?.body)
+      chats.push(body)
+      if (reply === 'down') throw new TypeError('fetch failed')
+      if (!body.stream) return Response.json({ choices: [{ message: { content: 'SUMMARY_OF_EARLIER' } }] })
+      if (reply === 'full') { reply = 'normal'; return Response.json({ error: { type: 'exceed_context_size_error' } }, { status: 400 }) }
+      if (stall) return new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('stopped', 'AbortError'))))
+      if (JSON.stringify(body.messages).includes('CLI_EVIDENCE')) return sse([{ choices: [{ delta: { content: 'Evidence CLI_' } }] }, { choices: [{ delta: { content: 'EVIDENCE confirmed.' } }] }, { choices: [], usage: { total_tokens: 900 }, timings: { predicted_per_second: 40 } }])
+      return sse([{ choices: [{ delta: { reasoning_content: 'Thinking' } }] }, { choices: [{ delta: { tool_calls: [{ index: 0, id: 'call-1', function: { name: 'budget_terminal_portfolio', arguments: '{"request":' } }] } }] }, { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"{}"}' } }] } }] }])
+    },
+    window: () => window,
+    grow: async () => { grown++; return null },
+  }
+  const only = (account = new LocalModelAccount(runtime)) => new AgentsService({ cwd: directory, routes, clientFactory: factory(new CodexAccount(() => null), new ClaudeCodeAccount(() => null), account, new GrokAccount(() => null)) })
+  const local = only()
+  await local.command({ type: 'connect' })
+  assert.equal(local.snapshot().error, '')
+  assert.deepEqual(local.snapshot().models.map(entry => [entry.id, entry.name]), [['local/Qwen3.5-9B-Q4_K_M', 'Qwen3.5 9B · Local model'], ['local/Other-27B', 'Other 27B · Local model']], 'Every downloaded local model is offered')
+  assert.equal(chats.length, 0, 'Connecting does not run inference')
+  assert.equal(held, 0, 'Connecting does not load a model')
+  const callsBefore = evidence.length
+  await local.command({ type: 'send', text: 'Review my portfolio' })
+  await wait(() => !local.snapshot().busy, 'the local model run')
+  assert.equal(local.snapshot().error, '', local.snapshot().error)
+  assert.equal(local.snapshot().messages.filter(message => message.role === 'assistant').at(-1)?.text, 'Evidence CLI_EVIDENCE confirmed.')
+  assert.deepEqual(evidence.slice(callsBefore), [{}], 'A tool request sent as text is read as an object')
+  assert.equal(chats.length, 2, 'A tool call and the answer stay in one turn')
+  assert.equal(held, 0, 'The model is released when the reply ends')
+  assert.equal(chats[0].reasoning_effort, 'medium')
+  assert.equal(chats[1].messages.at(-1).tool_call_id, 'call-1')
+  const told = JSON.stringify(chats[0].messages)
+  const offered = chats[0].tools.map((tool: any) => tool.function.name)
+  assert(offered.includes('budget_terminal_portfolio_briefing') && offered.includes('terminal_show_page') && !offered.includes('budget_terminal_options') && offered.length <= 30, 'A local model gets a small everyday tool list')
+  assert(told.includes('local model') && told.includes('everyday Budget Terminal tools') && !told.includes('Live public web research is available') && !told.includes('full validated Budget Terminal MCP tool catalog'))
+  await local.command({ type: 'configure', model: 'local/Qwen3.5-9B-Q4_K_M', thinking: 'off' })
+  await local.command({ type: 'send', text: 'CLI_EVIDENCE directly' })
+  await wait(() => !local.snapshot().busy, 'the direct run')
+  assert.equal(chats.at(-1).reasoning_effort, 'none')
+  // A full context is first grown, then summarized, and the reply is tried again.
+  reply = 'full'
+  await local.command({ type: 'send', text: 'One more question' })
+  await wait(() => !local.snapshot().busy, 'the run that filled the context')
+  assert.equal(local.snapshot().error, '')
+  assert.equal(grown, 1)
+  assert(JSON.stringify(chats.at(-1).messages).includes('SUMMARY_OF_EARLIER') && JSON.stringify(chats.at(-1).messages).includes('One more question'), 'Older messages are summarized and the question is kept')
+  window = 1_000
+  await local.command({ type: 'send', text: 'CLI_EVIDENCE again' })
+  await wait(() => !local.snapshot().busy, 'the run near the limit')
+  assert.equal(grown > 1, true, 'A nearly full context is dealt with before it overflows')
+  window = 65_536
+  stall = true
+  const stalled = local.command({ type: 'send', text: 'Hold this reply' })
+  const before = chats.length
+  await wait(() => chats.length > before, 'the stalled reply')
+  await local.command({ type: 'stop' })
+  await stalled
+  assert.equal(held, 0, 'Stop releases the model')
+  stall = false
+  await local.command({ type: 'connect' })
+  reply = 'down'
+  await local.command({ type: 'send', text: 'Are you there' })
+  await wait(() => !local.snapshot().busy, 'the failed run')
+  assert.match(local.snapshot().error, /local model stopped responding/)
+  assert.equal(held, 0)
+  reply = 'normal'
+  local.close()
+  const vision = new LocalModelClient(new LocalModelAccount(runtime), () => {}, () => {})
+  await vision.request('account/read', {})
+  const start = async (id: string, url: string) => { const thread = await vision.request('thread/start', { model: id, dynamicTools: [] }); return vision.request('turn/start', { threadId: thread.thread?.id, input: [{ type: 'image', url }] }) }
+  await assert.rejects(start('Qwen3.5-9B-Q4_K_M', 'data:image/png;base64,aaaa'), /text only/)
+  await assert.rejects(start('Other-27B', 'data:image/webp;base64,aaaa'), /PNG and JPEG/, 'The engine ignores WebP silently, so it is refused')
+  vision.close()
+  const blocked = only(new LocalModelAccount({ ...runtime, ready: async () => ({ installed: false, models: [], error: 'A local model needs a compatible GPU.' }) }))
+  await blocked.command({ type: 'connect' })
+  assert.equal(blocked.snapshot().connected, false)
+  assert.match(blocked.snapshot().error, /needs a compatible GPU/)
+  blocked.close()
+  console.log('PASS: local models list, call a Budget Terminal tool, stream the answer, make room in a full context, stop, and stay blocked without a compatible GPU')
 } finally {
   process.env.FAKE_CLI_LOG = saved.log
   if (saved.key === undefined) delete process.env.ANTHROPIC_API_KEY

@@ -166,15 +166,26 @@ try {
       idleSwitch.click(); await wait(80)
       check(idleSwitch.getAttribute('aria-checked') === 'true' && window.fixtureIdle.enabled && window.fixtureIdle.timeoutMinutes === 12, 'Idle mode did not turn back on with its saved timeout')
       const localRow = () => card('labs').querySelector('.local-agent-setup')
-      const localButton = name => [...localRow().querySelectorAll('button')].find(button => button.textContent === name)
-      check(visible(localRow()) && localRow().textContent.includes('Ollama is not installed.') && localButton('Install Ollama') && !localButton('Install Ollama').disabled && !localButton('Download model'),
-        'Local agent setup must offer Install Ollama when Ollama is missing')
-      localButton('Install Ollama').click(); await wait(80)
-      check(window.fixtureLocalAgentActions.at(-1) === 'install' && window.fixtureLocalAgent.installed && localButton('Download model') && !localButton('Download model').disabled,
-        'Install Ollama must be requested from Labs and then offer Download model')
-      localButton('Download model').click(); await wait(80)
-      check(window.fixtureLocalAgent.model === 'qwen3:8b' && localRow().textContent.includes('Ready') && !localButton('Install Ollama') && !localButton('Download model'),
-        'Download model must leave the local agent ready')
+      const localButton = name => [...localRow().querySelectorAll('button')].find(button => button.textContent === name || button.getAttribute('aria-label') === name)
+      check(visible(localRow()) && localRow().textContent.includes('runtime is not installed') && localButton('Install runtime') && !localButton('Install runtime').disabled, 'Local agent setup must offer Install runtime')
+      check(localButton('Use Fixture 9B in Agents').disabled && !localButton('Delete Fixture 9B'), 'A model needs the runtime before it is used, and a file from Hermes cannot be deleted')
+      check(localButton('Download Fixture 27B') && !localButton('Download Fixture 99B') && localRow().textContent.includes('Too big for this computer'), 'Only models that fit can be downloaded, and the rest say why')
+      localButton('Install runtime').click(); await wait(80)
+      check(window.fixtureLocalAgentActions.at(-1).type === 'install' && !localButton('Install runtime') && !localButton('Use Fixture 9B in Agents').disabled, 'Install runtime must be requested from Labs')
+      localButton('Download Fixture 27B').click(); await wait(80)
+      check(localRow().textContent.includes('Downloading Fixture 27B') && localButton('Pause') && localButton('Use Fixture 9B in Agents').disabled, 'A download must show progress and can be paused')
+      localButton('Pause').click(); await wait(80)
+      check(localButton('Resume') && localRow().textContent.includes('Paused'), 'A paused download can be resumed')
+      localButton('Cancel').click(); await wait(80)
+      check(!localButton('Resume') && localButton('Download Fixture 27B'), 'A cancelled download is offered again')
+      localButton('Use Fixture 9B in Agents').click(); await wait(80)
+      check(window.fixtureLocalAgentActions.at(-1).type === 'use' && window.fixtureLocalAgentActions.at(-1).id === 'fixture-9b', 'Use must choose that model')
+      check(localButton('Unload model') && !localButton('Unload model').disabled, 'A loaded model can be unloaded')
+      localButton('Unload model').click(); await wait(80)
+      check(window.fixtureLocalAgentActions.at(-1).type === 'unload' && !localButton('Unload model'), 'Unload model must free the GPU')
+      window.fixtureLocalAgent = { ...window.fixtureLocalAgent, gpu: 'missing', models: [], summary: 'A local model needs a compatible GPU.' }
+      localButton('Check again').click(); await wait(80)
+      check(localRow().textContent.includes('needs a compatible GPU') && !localButton('Install runtime') && !localButton('Add model file') && !localRow().querySelector('details'), 'Without a compatible GPU nothing can be installed or downloaded')
       // The main process pushes idle state; the page pauses animations and the clock while idle.
       window.fixtureIdleListener({ ...window.fixtureIdle, desktopIdle: true, appIdle: true }); await wait(40)
       check(document.documentElement.hasAttribute('data-idle'), 'Idle state must reach the page')
@@ -184,7 +195,7 @@ try {
       check(visible(card('labs')), 'Search must find idle mode in Labs')
       await setSearch('autostart')
       check(visible(card('labs')), 'Search must find launch on startup in Labs')
-      await setSearch('ollama')
+      await setSearch('hugging face')
       check(visible(card('labs')), 'Search must find the local agent in Labs')
       await setSearch('')
       useSettingsNavigation.getState().openDiagnostics(); await wait(80)
@@ -471,7 +482,9 @@ try {
     window.syncCommands = []
     window.fixtureLaunchOnStartup = { supported: true, enabled: false }
     window.fixtureLocalAgentActions = []
-    window.fixtureLocalAgent = { supported: true, gpu: 'ready', installed: false, running: false, model: null, recommended: 'qwen3:8b', phase: 'idle', progress: '', summary: 'Ollama is not installed.' }
+const localModel = (id, name, rest) => ({ id, name, description: 'Fixture model', installed: false, bytes: 5e9, fit: 'gpu', window: 65536, recommended: false, removable: false, ...rest })
+    window.fixtureLocalAgent = { gpu: 'ready', gpuName: 'Fixture GPU', engineInstalled: false, engineVersion: 'b12969', job: null, memory: null, summary: 'The local model runtime is not installed.', models: [
+      localModel('fixture-9b', 'Fixture 9B', { installed: true }), localModel('fixture-27b', 'Fixture 27B', { fit: 'ram' }), localModel('fixture-99b', 'Fixture 99B', { fit: 'too-big', window: null, problem: 'Needs about 99 GB of memory.' })] }
     window.fixtureIdle = { enabled: true, timeoutMinutes: 5, desktopIdle: false, appIdle: false, lastDesktopActivity: 0, lastMobileActivity: 0, desktopIdleSince: 0, saved: true }
     window.fixtureIdleActivity = 0
     window.fixtureSync = { url: 'https://fixture.convex.cloud', configured: true, signedIn: false, encryptionAvailable: true, state: 'disconnected', pending: false }
@@ -508,12 +521,18 @@ try {
         return { ...window.fixtureLaunchOnStartup }
       },
       localAgentStatus: async () => ({ ...window.fixtureLocalAgent }),
-      configureLocalAgent: async action => {
-        window.fixtureLocalAgentActions.push(action)
-        if (action === 'install') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, installed: true, running: true, summary: 'Ollama is running. Select Download model to add Qwen3 8B.' }
-        if (action === 'pull') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, installed: true, running: true, model: 'qwen3:8b', summary: 'Ready. Qwen3 8B is on this computer. Select Use local model on the Agents page.' }
+      configureLocalAgent: async command => {
+        window.fixtureLocalAgentActions.push(command)
+        const job = window.fixtureLocalAgent.job
+        if (command.type === 'install') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, engineInstalled: true, summary: 'Ready on Fixture GPU.' }
+        if (command.type === 'download') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, job: { kind: 'model', label: 'Downloading Fixture 27B', done: 1e9, total: 5e9, paused: false } }
+        if (command.type === 'pause') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, job: { ...job, paused: true } }
+        if (command.type === 'use') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, memory: 'idle' }
+        if (command.type === 'unload') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, memory: null }
+        if (command.type === 'cancel') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, job: null }
         return { ...window.fixtureLocalAgent }
       },
+      searchLocalModels: async () => ({ repos: [], files: [] }),
       onLocalAgentChanged: () => () => {},
       marketApiKeys: async () => envelope({ configured: { ...window.fixtureKeys }, encryptionAvailable: true }),
       mutateMarketApiKeys: async request => {

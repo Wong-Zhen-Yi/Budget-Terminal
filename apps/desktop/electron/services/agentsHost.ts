@@ -16,7 +16,8 @@ import type { AgentPacket } from './agentTransport.js'
 import { CliAgentClient } from './cliAgentClient.js'
 import { CodexAccount, CodexAgent } from './codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient } from './claudeCodeClient.js'
-import { OllamaAccount, OllamaClient } from './ollamaClient.js'
+import { LocalModelAccount, LocalModelClient } from './localModelClient.js'
+import { localRuntime } from './localRuntime/runtime.js'
 import { GrokAccount, GrokClient } from './grokClient.js'
 import { AgentWorkspace } from './agentWorkspace.js'
 import { AgentImageStore } from './agentImageStore.js'
@@ -40,20 +41,20 @@ let viewedTelegramChat: string | null = null
 const label = () => agentRuntimeLabel(service?.snapshot().model)
 
 /**
- * Agents run on the user's own CLIs and on local Ollama.
- * Budget Terminal checks whether each CLI is installed and signed in. When Ollama is installed
- * on a computer with a discrete GPU, it starts `ollama serve` if that server is not already up.
+ * Agents run on the user's own CLIs and on local models.
+ * Budget Terminal checks whether each CLI is installed and signed in. Local models need a compatible
+ * GPU; their server starts with the first prompt sent to one.
  * Connecting lists models and does not load one. It never reads, stores or forwards credentials
  * and never signs in for the user.
  */
 const codexAccount = new CodexAccount()
 const claudeAccount = new ClaudeCodeAccount()
-const ollamaAccount = new OllamaAccount()
+const localAccount = new LocalModelAccount(localRuntime)
 const grokAccount = new GrokAccount()
 let cliState: CliAgentsState = {}
 async function refreshCli(refresh = false) {
-  const [codex, claudeCode, grok, ollama] = await Promise.all([codexAccount.status(refresh), claudeAccount.status(refresh), grokAccount.status(refresh), ollamaAccount.status(refresh)])
-  cliState = { codex, claudeCode, grok, ollama }
+  const [codex, claudeCode, grok, local] = await Promise.all([codexAccount.status(refresh), claudeAccount.status(refresh), grokAccount.status(refresh), localAccount.status(refresh)])
+  cliState = { codex, claudeCode, grok, local }
   return cliState
 }
 /** Every Agents worker (chat, trackers, Telegram) uses whichever runtime is ready. */
@@ -64,7 +65,7 @@ function transport(receive: (packet: AgentPacket) => void, disconnected: (error:
     codex: (forward, lost) => new CodexAgent(codexAccount, cwd, forward, lost),
     'claude-code': (forward, lost) => new ClaudeCodeClient(claudeAccount, join(cwd, 'claude-code'), forward, lost),
     grok: (forward, lost) => new GrokClient(grokAccount, join(cwd, 'grok'), forward, lost),
-    ollama: (forward, lost) => new OllamaClient(ollamaAccount, forward, lost),
+    local: (forward, lost) => new LocalModelClient(localAccount, forward, lost),
   }, receive, disconnected)
 }
 
@@ -133,7 +134,7 @@ export async function mobileTelegram(command?: MobileTelegramCommand): Promise<M
   return { bot: await telegramProfile(), telegram: telegramAgent().snapshot(), error }
 }
 function snapshot() {
-  return { ...agent().snapshot(), cli: structuredClone(cliState), telegram: telegramAgent().snapshot(),
+  return { ...agent().snapshot(), cli: { ...structuredClone(cliState), ...(cliState.local ? { local: { ...cliState.local, memory: localRuntime.memory } } : {}) }, telegram: telegramAgent().snapshot(),
     telegramHistory: telegramHistorySnapshot(telegramWorkspace(), viewedTelegramChat, !!remote?.snapshot().busy) }
 }
 async function checkTracker(tracker: AgentTracker, signal: AbortSignal) {
@@ -226,6 +227,10 @@ async function executeAgentsCommand(command: AgentsCommand) {
     } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'Telegram settings failed.', 'Telegram') }
     finally { telegramChanging = false }
   }
+  if (command?.type === 'unloadLocalModel') {
+    try { await localRuntime.unloadNow(); return ok(snapshot(), 'Local model') }
+    catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'The local model did not unload. Try again.', 'Local model') }
+  }
   if (command?.type === 'cliCheck') {
     // Re-read both CLIs' sign-in state, for example after `codex login` or `claude` /login in a terminal.
     try {
@@ -234,7 +239,7 @@ async function executeAgentsCommand(command: AgentsCommand) {
       if (!state.connected && !state.busy) await agent().command({ type: 'connect' }).catch(() => {})
       const current = snapshot()
       return current.error ? failed(current, current.error, `${label()} agent`) : ok(current, `${label()} agent`)
-    } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'Could not re-check Claude Code, Codex, Grok or Ollama. Sign in or start Ollama, then try Check again.', `${label()} agent`) }
+    } catch (error) { return failed(snapshot(), error instanceof Error ? error.message : 'Could not re-check Claude Code, Codex, Grok or the local model. Sign in or choose a local model, then try Check again.', `${label()} agent`) }
   }
   // Connect re-reads each CLI's sign-in, so a sign-in made while the app runs is picked up.
   if (command?.type === 'connect' && !agent().snapshot().connected && !agent().snapshot().busy) await refreshCli(true).catch(() => {})
@@ -246,24 +251,33 @@ export async function agentsImage(id: string) {
   try { return ok(await agent().image(id), 'Private chat image') }
   catch { return failed(null, 'The saved chat image is unavailable. Reopen its chat or attach the image again.', 'Private chat image') }
 }
-/** Re-read Ollama after Settings installs it or downloads the model, and connect when Agents is idle. */
+/** Re-read local models after Settings installs, downloads or removes one, and connect when Agents is idle. */
 export async function refreshLocalAgentRuntime(): Promise<void> {
-  ollamaAccount.forget()
+  localAccount.forget()
   const cli = await refreshCli(true)
   try {
     const session = agent()
     const snap = session.snapshot()
     if (snap.busy || snap.autonomy) return
-    const listed = snap.models.some(model => model.id.startsWith('ollama/'))
-    if (snap.connected && cli.ollama?.signedIn && !listed) session.disconnect()
+    const listed = snap.models.filter(model => model.id.startsWith('local/')).map(model => model.id.slice(6)).sort().join('\n')
+    const present = cli.local?.signedIn ? localAccount.catalog().map(model => model.model).sort().join('\n') : ''
+    if (snap.connected && listed !== present) session.disconnect()
     if (!session.snapshot().connected) await session.command({ type: 'connect' })
   } catch { /* Agents keeps its current session. The next Check again reports a failure. */ }
+}
+/** Switch Agents to a local model the user chose in Settings. */
+export async function chooseLocalModel(id: string): Promise<void> {
+  await refreshLocalAgentRuntime()
+  const snap = agent().snapshot()
+  if (snap.busy || snap.autonomy) throw new Error('The local model is ready. Stop the agent to switch to it.')
+  await agent().command({ type: 'configure', model: `local/${id}`, thinking: null })
 }
 export async function flushAgents() {
   lifecycle++
   await stopTelegram()
   service?.close()
   await workspace?.close()
+  await localRuntime.close()
 }
 export function closeAgents() {
   lifecycle++

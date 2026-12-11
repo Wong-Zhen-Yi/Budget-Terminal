@@ -162,7 +162,7 @@ try {
           await startAgents()
           const missingLogin = await trusted.webContents.executeJavaScript('window.api.agentsStatus()')
           assert.equal(missingLogin.meta.freshness, 'failed', 'Startup failure stays visible in readiness')
-          assert.match(missingLogin.data.error, /start Ollama with a pulled model/)
+          assert.match(missingLogin.data.error, /download a local model/)
           assert.equal(missingLogin.data.busy, false)
           assert.equal(globalThis.codexFixture.turns, 0)
           console.log('PASS: automatic CLI agent startup, single connection attempt, connected New chat, no inference, Stop without reconnect and visible sign-in failure')
@@ -226,23 +226,19 @@ try {
     plugins: [{ name: 'fixture-cli-transport', setup(builder) {
       // Exercise the real host/IPC lifecycle without using any CLI account. The CLI accounts are
       // stubbed too, so the probe never runs the user's own codex or claude binaries.
-      builder.onLoad({ filter: /[\\/](?:codexClient|claudeCodeClient|ollamaClient|grokClient)\.ts$/ }, () => ({ loader: 'ts', contents: `
+      builder.onLoad({ filter: /[\\/](?:codexClient|claudeCodeClient|localModelClient|grokClient)\.ts$/ }, () => ({ loader: 'ts', contents: `
         class Account { status() { return Promise.resolve({ installed: false, signedIn: false }) } forget() {} command() { return null } listed() { return [] } }
         export class CodexAccount extends Account {}
         export class ClaudeCodeAccount extends Account {}
-        export class OllamaAccount extends Account {}
+        export class LocalModelAccount extends Account {}
         export class GrokAccount extends Account {}
         export class CodexAgent {}
         export class ClaudeCodeClient {}
-        export class OllamaClient {}
+        export class LocalModelClient {}
         export class GrokClient {}
-        export function findOllama() { return null }
-        export function launchOllamaServe() { return Promise.resolve() }
-        export function ollamaEndpoint() { return new URL('http://127.0.0.1:11434/') }
-        export const ollamaGpuUnreadable = 'Graphics hardware could not be read.'
-        export const ollamaNeedsGpu = 'Ollama needs a discrete GPU.'
-        export const ollamaNoModel = 'Ollama has no suitable model.'
-        export const ollamaNotRunning = 'Ollama is not running.'
+      ` }))
+      builder.onLoad({ filter: /[\\/]localRuntime[\\/]runtime\.ts$/ }, () => ({ loader: 'ts', contents: `
+        export const localRuntime = { listen() {}, setFileChooser() {}, close() { return Promise.resolve() }, status() { return Promise.resolve(null) } }
       ` }))
       builder.onLoad({ filter: /[\\/]cliAgentClient\.ts$/ }, () => ({ loader: 'ts', contents: `
         globalThis.codexFixture = { starts: 0, closes: 0, turns: 0, threads: 0, authenticated: true }

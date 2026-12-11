@@ -294,6 +294,7 @@ export const SHELL_INVOKE_CHANNELS = {
   configureLaunchOnStartup: { channel: CHANNELS.configureLaunchOnStartup, arity: 1 },
   localAgentStatus: { channel: CHANNELS.localAgentStatus, arity: 0 },
   configureLocalAgent: { channel: CHANNELS.configureLocalAgent, arity: 1 },
+  searchLocalModels: { channel: CHANNELS.searchLocalModels, arity: 1 },
   idleModeStatus: { channel: CHANNELS.idleModeStatus, arity: 0 },
   configureIdleMode: { channel: CHANNELS.configureIdleMode, arity: 1 },
   idleActivity: { channel: CHANNELS.idleActivity, arity: 0 },
