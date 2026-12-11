@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 
+import { ALGO_IDS } from '../electron/shared/contract.js'
 import type { AlgoBar, AlgosPayload } from '../electron/shared/contract.js'
 import {
   ALGO_INITIAL_CAPITAL,
   bollingerStrategy,
   ema,
+  emptyAlgosPayload,
   emaStrategy,
   macdStrategy,
   rollingMean,
@@ -63,13 +65,18 @@ const book = payload([10, 11])
 const opened = windowAlgos(book, 'Max')
 const shortBook = opened.strategies.find((entry) => entry.id === 'sma')
 assert.ok(shortBook)
-assert.equal(opened.buyHold.at(-1), 11_000)
+const pickAlgo = (id: string) => (entry: { id: string }) => entry.id === id
+const holdBook = opened.strategies.find(pickAlgo('hold'))
+assert.ok(holdBook)
+assert.equal(holdBook.equity.at(-1), 11_000, 'buy and hold earns the market return')
+assert.equal(holdBook.stance, 'buy')
+assert.equal(holdBook.markers.length, 0, 'buy and hold never trades')
 assert.ok(Math.abs((shortBook.equity.at(-1) ?? 0) - 9_000) < 1e-8, 'a short earns the inverse of the up day')
 assert.equal(shortBook.stance, 'sell')
 
 const flat = windowAlgos(payload([10, 10, 10]), 'Max')
-assert.equal(flat.buyHoldMetrics.sharpe, 0)
-assert.equal(flat.strategies[0]?.metrics.sharpe, 0)
+assert.equal(flat.strategies.find(pickAlgo('hold'))?.metrics.sharpe, 0)
+assert.equal(flat.strategies.find(pickAlgo('sma'))?.metrics.sharpe, 0)
 
 const held = payload([10, 10, 10, 12])
 held.strategies = held.strategies.map((entry) => ({ ...entry, signal: [1, 1, 1, 1] }))
@@ -85,12 +92,18 @@ const yearBars: AlgoBar[] = [
 const year = windowAlgos({ ...runAlgos(yearBars), symbol: 'TEST' }, '1Y')
 assert.equal(year.labels[0], '2023-06-15')
 assert.equal(year.startIndex, 2)
-const priorSignal = runAlgos(yearBars).strategies[0]?.signal[1] ?? 0
+const priorSignal = runAlgos(yearBars).strategies.find(pickAlgo('sma'))?.signal[1] ?? 0
 const expected = ALGO_INITIAL_CAPITAL * (1 + ((12 / 11 - 1) * priorSignal))
-assert.ok(Math.abs((year.strategies[0]?.equity[0] ?? 0) - expected) < 1e-6, 'the first day of a window uses the prior signal')
+assert.ok(Math.abs((year.strategies.find(pickAlgo('sma'))?.equity[0] ?? 0) - expected) < 1e-6, 'the first day of a window uses the prior signal')
+
+const yearHold = year.strategies.find(pickAlgo('hold'))?.equity.at(-1) ?? 0
+assert.ok(Math.abs(yearHold - ALGO_INITIAL_CAPITAL * 20 / 11) < 1e-6, 'windowed buy and hold compounds from the close before the cut')
 
 const full = runAlgos(bars([10, 12, 11, 13, 9]))
-assert.equal(full.latest.sma, full.strategies[0]?.signal.at(-1) === 1 ? 'buy' : full.strategies[0]?.signal.at(-1) === -1 ? 'sell' : 'flat')
+const stances = { 1: 'buy', [-1]: 'sell', 0: 'flat' } as Record<number, string>
+assert.deepEqual(full.strategies.map((entry) => entry.id), [...ALGO_IDS], 'every algo id runs once, in order')
+for (const entry of full.strategies) assert.equal(full.latest[entry.id], stances[entry.signal.at(-1) ?? 0])
+assert.ok(emptyAlgosPayload('TEST').strategies.every((entry) => entry.signal.length === 0))
 assert.ok(full.strategies.every((entry) => entry.signal.length === full.bars.length))
 
-console.log('PASS: SMA, EMA, MACD and Bollinger signals, short equity and windowed prior signal')
+console.log('PASS: buy and hold, SMA, EMA, MACD and Bollinger signals, short equity and windowed prior signal')

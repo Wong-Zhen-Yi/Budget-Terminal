@@ -540,7 +540,7 @@ Use `budget_terminal_sp500` with `request.part = "incorporation"` for the direct
 
 ## Algos
 
-`budget_terminal_algos` runs four daily rule bots for one symbol: SMA 20/50, EMA 8/21, MACD 12/26/9 and Bollinger bands (20 sessions, 2 sample standard deviations). Pass `{ "request": { "symbol": "AAPL" } }`. `latest` is the last bar: `buy` is long, `sell` is short (the book earns the inverse of the next session's move), and `flat` earns nothing. `bars` are daily closes. Each strategy's `signal` lines up with those bars: `1` long, `-1` short, `0` flat. Equity from $10,000 is the cumulative product of `1 + close-to-close return × previous signal`. The page preloads the saved symbol at startup. Use screenshot `request.page: "algos"`. Reconnect MCP clients after rebuilding.
+`budget_terminal_algos` runs five daily algos for one symbol: buy and hold (`hold`, always long, the benchmark for the rest), SMA 20/50, EMA 8/21, MACD 12/26/9 and Bollinger bands (20 sessions, 2 sample standard deviations). Pass `{ "request": { "symbol": "AAPL" } }`. `latest` is the last bar: `buy` is long, `sell` is short (the book earns the inverse of the next session's move), and `flat` earns nothing. `bars` are daily closes. Each strategy's `signal` lines up with those bars: `1` long, `-1` short, `0` flat. Equity from $10,000 is the cumulative product of `1 + close-to-close return × previous signal`. The page preloads the saved symbol at startup. Use screenshot `request.page: "algos"`. Reconnect MCP clients after rebuilding.
 
 ## Memory Focus
 

@@ -1,3 +1,4 @@
+import { ALGO_IDS } from './contract.js'
 import type {
   AlgoBar,
   AlgoId,
@@ -11,13 +12,6 @@ import type {
 
 export const ALGO_INITIAL_CAPITAL = 10_000
 const TRADING_DAYS = 252
-
-export const ALGO_LABELS: Record<AlgoId, string> = {
-  sma: 'SMA 20/50',
-  ema: 'EMA 8/21',
-  macd: 'MACD 12/26/9',
-  bollinger: 'Bollinger 20/2',
-}
 
 /** pandas `ewm(span, adjust=False)`: the first close seeds the average. */
 export function ema(values: readonly number[], span: number): number[] {
@@ -142,61 +136,84 @@ export function bollingerStrategy(closes: readonly number[], window = 20, numStd
   return { mid, upper, lower, signal }
 }
 
-function strategy(
-  id: AlgoId,
-  signal: number[],
-  overlays: AlgoOverlay[],
-  holdFlat = false,
-): AlgoStrategySeries {
-  return { id, label: ALGO_LABELS[id], signal, overlays, markers: markersFor(signal, holdFlat) }
+export interface AlgoDefinition {
+  label: string
+  /** The rule in a few words, for the leaderboard. */
+  rule: string
+  /** `own` when the overlays are not prices, so they replace the close on the chart. */
+  scale: 'price' | 'own'
+  /** Also mark the first position taken from flat. */
+  marksEntry?: boolean
+  run: (closes: readonly number[]) => { signal: number[]; overlays: AlgoOverlay[] }
+}
+
+/** Every algo the page and MCP run. A new one needs an id in `ALGO_IDS` and an entry here. */
+export const ALGOS: Record<AlgoId, AlgoDefinition> = {
+  hold: {
+    label: 'Buy & hold',
+    rule: 'Always long',
+    scale: 'price',
+    run: (closes) => ({ signal: closes.map(() => 1), overlays: [] }),
+  },
+  sma: {
+    label: 'SMA 20/50',
+    rule: 'Long while the 20-day average is above the 50-day, else short',
+    scale: 'price',
+    run: (closes) => {
+      const { short, long, signal } = smaStrategy(closes)
+      return { signal, overlays: [{ name: 'SMA 20', values: short }, { name: 'SMA 50', values: long }] }
+    },
+  },
+  ema: {
+    label: 'EMA 8/21',
+    rule: 'Long while the 8-day average is above the 21-day, else short',
+    scale: 'price',
+    run: (closes) => {
+      const { short, long, signal } = emaStrategy(closes)
+      return { signal, overlays: [{ name: 'EMA 8', values: short }, { name: 'EMA 21', values: long }] }
+    },
+  },
+  macd: {
+    label: 'MACD 12/26/9',
+    rule: 'Long while MACD is above its signal line, else short',
+    scale: 'own',
+    run: (closes) => {
+      const { line, signalLine, signal } = macdStrategy(closes)
+      return { signal, overlays: [{ name: 'MACD', values: line }, { name: 'Signal', values: signalLine }] }
+    },
+  },
+  bollinger: {
+    label: 'Bollinger 20/2',
+    rule: 'Long below the lower band, short above the upper, held between',
+    scale: 'price',
+    marksEntry: true,
+    run: (closes) => {
+      const { mid, upper, lower, signal } = bollingerStrategy(closes)
+      return {
+        signal,
+        overlays: [{ name: 'SMA 20', values: mid }, { name: 'Upper', values: upper }, { name: 'Lower', values: lower }],
+      }
+    },
+  },
 }
 
 export function runAlgos(bars: readonly AlgoBar[]): AlgosPayload {
   const closes = bars.map((bar) => bar.close)
-  const sma = smaStrategy(closes)
-  const emaResult = emaStrategy(closes)
-  const macd = macdStrategy(closes)
-  const bands = bollingerStrategy(closes)
-  const strategies: AlgoStrategySeries[] = [
-    strategy('sma', sma.signal, [
-      { name: 'SMA 20', values: sma.short },
-      { name: 'SMA 50', values: sma.long },
-    ]),
-    strategy('ema', emaResult.signal, [
-      { name: 'EMA 8', values: emaResult.short },
-      { name: 'EMA 21', values: emaResult.long },
-    ]),
-    strategy('macd', macd.signal, [
-      { name: 'MACD', values: macd.line },
-      { name: 'Signal', values: macd.signalLine },
-    ]),
-    strategy('bollinger', bands.signal, [
-      { name: 'SMA 20', values: bands.mid },
-      { name: 'Upper', values: bands.upper },
-      { name: 'Lower', values: bands.lower },
-    ], true),
-  ]
+  const strategies: AlgoStrategySeries[] = ALGO_IDS.map((id) => {
+    const { label, marksEntry = false, run } = ALGOS[id]
+    const { signal, overlays } = run(closes)
+    return { id, label, signal, overlays, markers: markersFor(signal, marksEntry) }
+  })
   return {
     symbol: '',
     bars: bars.map((bar) => ({ time: bar.time, close: bar.close })),
     strategies,
-    latest: {
-      sma: stanceOf(sma.signal.at(-1)),
-      ema: stanceOf(emaResult.signal.at(-1)),
-      macd: stanceOf(macd.signal.at(-1)),
-      bollinger: stanceOf(bands.signal.at(-1)),
-    },
+    latest: Object.fromEntries(strategies.map((entry) => [entry.id, stanceOf(entry.signal.at(-1))])) as Record<AlgoId, AlgoStance>,
   }
 }
 
 export function emptyAlgosPayload(symbol = ''): AlgosPayload {
-  const strategies = (['sma', 'ema', 'macd', 'bollinger'] as const).map((id) => strategy(id, [], [], id === 'bollinger'))
-  return {
-    symbol,
-    bars: [],
-    strategies,
-    latest: { sma: 'flat', ema: 'flat', macd: 'flat', bollinger: 'flat' },
-  }
+  return { ...runAlgos([]), symbol }
 }
 
 export interface AlgoMetrics {
@@ -223,8 +240,6 @@ export interface AlgoWindow {
   startIndex: number
   labels: string[]
   closes: number[]
-  buyHold: number[]
-  buyHoldMetrics: AlgoMetrics
   strategies: AlgoWindowStrategy[]
 }
 
@@ -281,15 +296,11 @@ export function windowAlgos(payload: AlgosPayload, range: AlgoRange): AlgoWindow
   const labels = slice.map((bar) => new Date(bar.time * 1000).toISOString().slice(0, 10))
   const closes = slice.map((bar) => bar.close)
   const marketReturns: number[] = []
-  const buyHold: number[] = []
-  let marketEquity = ALGO_INITIAL_CAPITAL
   for (let offset = 0; offset < slice.length; offset += 1) {
     const index = startIndex + offset
     const previousClose = index === 0 ? 0 : payload.bars[index - 1].close
     const marketReturn = index === 0 || previousClose === 0 ? 0 : payload.bars[index].close / previousClose - 1
     marketReturns.push(marketReturn)
-    marketEquity *= 1 + marketReturn
-    buyHold.push(marketEquity)
   }
   const strategies = payload.strategies.map((entry) => {
     const strategyReturns: number[] = []
@@ -324,8 +335,6 @@ export function windowAlgos(payload: AlgosPayload, range: AlgoRange): AlgoWindow
     startIndex,
     labels,
     closes,
-    buyHold,
-    buyHoldMetrics: score(buyHold, marketReturns, marketReturns.map(() => true)),
     strategies,
   }
 }

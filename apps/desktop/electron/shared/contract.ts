@@ -3288,7 +3288,8 @@ export interface BacktestPriceSeries {
 
 /* ---------------------------------------------------------------- algos page */
 
-export const ALGO_IDS = ['sma', 'ema', 'macd', 'bollinger'] as const
+/** Add new algos at the end: chart colours follow this order. Each id needs an `ALGOS` entry in algos.ts. */
+export const ALGO_IDS = ['hold', 'sma', 'ema', 'macd', 'bollinger'] as const
 export type AlgoId = (typeof ALGO_IDS)[number]
 export const ALGO_RANGES = ['1Y', '3Y', '5Y', 'Max'] as const
 export type AlgoRange = (typeof ALGO_RANGES)[number]
