@@ -1,5 +1,8 @@
 import { createRoot } from 'react-dom/client'
 import TerminalRoot from './TerminalRoot'
+import { preloadPages } from './lib/lazyPages'
+import { chartWindowSymbol } from './lib/chartWindow'
+import { isMobileTerminal } from './mobile/client'
 import { useDataHealth } from './stores/dataHealth'
 
 window.addEventListener('error', event => window.api.reportDiagnostics({ kind: 'error', line: event.lineno, column: event.colno }))
@@ -20,4 +23,7 @@ const stopPageDiagnostics = useDataHealth.subscribe((state, previous) => {
 })
 if (import.meta.hot) import.meta.hot.dispose(() => { stopPageDiagnostics(); clearTimeout(pagesTimer) })
 
-createRoot(document.getElementById('root')!).render(<TerminalRoot />)
+const render = () => createRoot(document.getElementById('root')!).render(<TerminalRoot />)
+// The main window has every page's code before it renders, so no page ever waits for it.
+if (isMobileTerminal() || chartWindowSymbol()) render()
+else void preloadPages().then(render)

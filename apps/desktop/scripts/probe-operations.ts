@@ -249,7 +249,7 @@ try {
     async command => ({ configured: true, botUsername: command ? 'updated' : 'fixture', linked: true, mobileEnabled: true, message: 'ok' }) as never,
     {
       dispatcher: mobileDispatcher,
-      readPageProgress: key => ok({ progressKey: key }, 'progress'),
+      readPageProgress: key => ok({ progressKey: key }, 'progress', { fetchedAt: 1_700_000_000_000 }),
       getHeatmapProgress: etf => ({ etf, progress: true }),
       verifyStoredData: async () => true,
       notificationsStatus: async () => ok({
@@ -298,6 +298,11 @@ try {
   // Progress, verify, notifications redaction, PDF export lock & limits, telegram, backup
   assert.deepEqual((await mobile(CHANNELS.pageProgress, ['k1']) as { data: { progressKey: string } }).data, { progressKey: 'k1' })
   assert.equal(await mobile(CHANNELS.pageProgress, ['']), null)
+  const batch = await mobile('mobile:progress', [[{ key: 'k1' }, { key: 'k2' }]]) as Array<{ key: string; preview: { data: unknown } }>
+  assert.deepEqual(batch.map(entry => [entry.key, entry.preview.data]), [['k1', { progressKey: 'k1' }], ['k2', { progressKey: 'k2' }]])
+  assert.deepEqual(await mobile('mobile:progress', [[{ key: 'k1', since: 1_700_000_000_000 }]]), [], 'Unchanged previews are not sent again')
+  assert.equal((await mobile('mobile:progress', [[{ key: 'k1', since: 1 }]]) as unknown[]).length, 1, 'Changed previews are sent')
+  await assert.rejects(() => mobile('mobile:progress', [[{ key: '' }]]), (error: unknown) => error instanceof MobileRequestError && error.status === 400)
   assert.deepEqual(await mobile(CHANNELS.heatmapProgress, ['spy']), { etf: 'SPY', progress: true })
   assert.equal(await mobile(CHANNELS.heatmapProgress, ['x'.repeat(60)]), null)
   assert.equal((await mobile(CHANNELS.verifyStoredData, [{ kind: 'portfolio', expected: {} }]) as { data: boolean }).data, true)

@@ -358,8 +358,8 @@ try {
             await waitFor(visible('.options-views'), 'Options views must mount')
             assert.equal(await run('new Set([...document.querySelectorAll(".options-views button")].map(el => el.offsetTop)).size === 1'), true,
               'Options view buttons must stay in one row')
-            await waitFor('(() => { const hint = [...document.querySelectorAll("[data-page-id=options] p")].find(p => p.textContent.startsWith("Enter a ticker")); const strip = hint?.parentElement.querySelector(".mobile-tab-strip"); return hint && strip && hint.getBoundingClientRect().top - strip.getBoundingClientRect().bottom < 40 })()',
-              'Before a ticker loads, the Options hint must sit under its controls')
+            await waitFor('(() => { const hint = document.querySelector("[data-page-id=options] .options-summary-empty + p"); const strip = hint?.parentElement.querySelector(".mobile-tab-strip"); return hint && strip && hint.getBoundingClientRect().top - strip.getBoundingClientRect().bottom < 40 })()',
+              'An empty Options summary must sit under its controls')
             // Controls are finger-sized, and a heading that repeats the page name in the header is hidden.
             await selectPage('technical-screen')
             await waitFor(visible('.technical-scan-toolbar'), 'Technical Indicators must mount')

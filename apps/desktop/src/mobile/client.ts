@@ -3,6 +3,8 @@ import { createApi, type Subscribe } from '@shared/createApi'
 import { CHANNELS, type DesktopApi } from '@shared/contract'
 import { articleFilename } from '@shared/articles'
 import { ok } from '@shared/envelope'
+import { MOBILE_PROGRESS_BATCH } from '@shared/mobileAccess'
+import type { Envelope } from '@shared/contract'
 import type { MobileTelegram, MobileTelegramCommand } from '@shared/telegram'
 
 export const isMobileTerminal = () => document.documentElement.hasAttribute('data-terminal-mobile')
@@ -52,8 +54,11 @@ async function sendRequest(channel: string, args: unknown[]) {
   // also works on the direct HTTP link, where Safari has few connections per host.
   if (response.status === 202) {
     const { id } = await response.json() as { id: string }
+    // Check soon at first: most answers the computer did not send at once follow shortly.
+    let delay = 250
     do {
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      await new Promise(resolve => setTimeout(resolve, delay))
+      delay = Math.min(delay * 2, 2000)
       response = await fetch(`/api/results/${id}`, { headers: { 'x-budget-terminal': 'mobile' } })
       if (response.status === 202) await response.text()
     } while (response.status === 202)
@@ -82,6 +87,43 @@ async function request(channel: string, args: unknown[]) {
     backgroundRequests--
     startWaitingRequests()
   }
+}
+
+const PROGRESS_INTERVAL_MS = 1000
+
+/**
+ * Startup loads dozens of pages at once and each asks for its partial results twice a second.
+ * Over a phone's few connections those questions crowd out the answers, so ask for all of them
+ * in one request a second, and not while the phone page is hidden.
+ */
+export function createProgressReader(send: (entries: Array<{ key: string; since?: number }>) => Promise<Array<{ key: string; preview: Envelope<unknown> }>>,
+  hidden = () => document.visibilityState === 'hidden') {
+  const waiting = new Map<string, Array<(preview: Envelope<unknown> | null) => void>>()
+  const seen = new Map<string, number>()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const flush = async () => {
+    const batch = [...waiting].slice(0, MOBILE_PROGRESS_BATCH)
+    for (const [key] of batch) waiting.delete(key)
+    const previews = new Map<string, Envelope<unknown>>()
+    if (!hidden()) {
+      try {
+        for (const { key, preview } of await send(batch.map(([key]) => ({ key, since: seen.get(key) })))) {
+          previews.set(key, preview)
+          seen.delete(key)
+          seen.set(key, preview.meta.fetchedAt)
+          if (seen.size > 200) seen.delete(seen.keys().next().value!)
+        }
+      } catch { /* The completed request owns error reporting. */ }
+    }
+    for (const [key, listeners] of batch) for (const listener of listeners) listener(previews.get(key) ?? null)
+    timer = waiting.size ? setTimeout(() => void flush(), PROGRESS_INTERVAL_MS) : undefined
+  }
+  return (key: string) => new Promise<Envelope<unknown> | null>(resolve => {
+    const listeners = waiting.get(key)
+    if (listeners) listeners.push(resolve)
+    else waiting.set(key, [resolve])
+    timer ??= setTimeout(() => void flush(), PROGRESS_INTERVAL_MS)
+  })
 }
 
 /** Read Telegram setup, or run one setup command on the computer and read the result. */
@@ -189,6 +231,7 @@ export function createMobileApi(): DesktopApi {
   const api = createApi(async (channel, ...args) => (await request(channel, args)).json(), subscribe, 'linux')
   return {
     ...api,
+    pageProgress: createProgressReader(async entries => (await request('mobile:progress', [entries])).json()),
     diagnosticsInitial: async () => false,
     reportDiagnostics: () => {},
     reportFirstRender: () => {},

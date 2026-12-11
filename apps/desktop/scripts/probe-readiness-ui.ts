@@ -57,6 +57,7 @@ try {
     import { createRoot } from 'react-dom/client'
     import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
     import { App } from './src/App'
+    import { preloadPages } from './src/lib/lazyPages'
     import { buildTasks } from './src/api/prefetch'
     import { applyEquityMarketUpdate } from './src/api/equityStream'
     import { reads } from './src/api/reads'
@@ -317,6 +318,8 @@ try {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, refetchOnWindowFocus: false, gcTime: QUERY_IDLE_MS } } })
         const memory = manageQueryMemory(client, { deferUntilStartup: true, maxBytes: 8192, maxQueries: 20, readScale: window.api.queryCacheMemoryScale })
         client.getQueryCache().subscribe(({query}) => registerSnapshot(query.state.data, queryFreshness(query.queryKey)))
+        // As in main.tsx: the desktop window has every page's code before it renders.
+        await preloadPages()
         const rendered = createRoot(element)
         rendered.render(<QueryClientProvider client={client}><App /></QueryClientProvider>)
         const deadline = Date.now() + 15000
