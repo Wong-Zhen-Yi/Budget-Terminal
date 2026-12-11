@@ -16,6 +16,7 @@
     "probe:reads": "tsx scripts/probe-reads.ts --offline",
     "probe:anthropic-ui": "tsx scripts/probe-anthropic-ui.ts",
     "probe:finnhub": "tsx scripts/probe-finnhub.ts",
+    "probe:contracts": "tsx scripts/probe-contracts.ts",
     "probe:controller": "tsx scripts/probe-controller.ts",
     "probe:cloud-oauth": "tsx scripts/probe-cloud-oauth.ts",
     "probe:auth-ui": "tsx scripts/probe-readiness-ui.ts --auth-only",

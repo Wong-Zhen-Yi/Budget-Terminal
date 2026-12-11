@@ -93,3 +93,22 @@ Both therefore need the Electron app to be open.
 
 Smaller ones: Robinhood and Capitol Trades need Chromium's network stack, and PDFs, screenshots
 and the shared browser need a window. Those stay desktop-only.
+
+## The contract
+
+`electron/shared/contracts/` is what any client may rely on. It imports no React, Electron or
+Node code; `npm run probe:contracts` checks that.
+
+| File | Holds |
+| --- | --- |
+| `operations.ts` | `ServiceRequest<Name>`, `ServiceResponse<Name>` and `ServiceContract`, derived from `DesktopApi` so there is one definition of each type |
+| `events.ts` | `ServiceEvent`, and the mapping from saved-data notices to events |
+| `index.ts` | The public entry. Also re-exports `Envelope<T>` and the operation catalog |
+
+The events are `portfolio.updated`, `watchlist.updated`, `personalFinance.updated`,
+`cards.updated`, `articles.updated` and `settings.updated`. An event says *what* changed and
+carries no records; the client reads again. `services/serviceEvents.ts` publishes them from the
+existing saved-data notices, whose desktop payload is unchanged.
+
+Charts watchlists are stored in `portfolio.json`, so an edit to that file or an import raises
+both `portfolio.updated` and `watchlist.updated`.

@@ -52,6 +52,7 @@ const manualOnly = name => name.endsWith('-live') || name.startsWith('maintenanc
 const RULES = [
   [/^launchers\/|^scripts\/(launch|install|ensure-electron|runtime|linux-sandbox|update|bootstrap|dev\.cjs|demo-session|verify-desktop-build)|^package(-lock)?\.json$/, ['npm:probe:launcher']],
   [/^apps\/desktop\/(mcp\/|electron\/mcp\/)|^plugins\/|electron\/shared\/(contract|operationCatalog|createApi)\.ts$|electron\/(ipc\/serviceHandlers|services\/dispatcher|services\/mobileRoutes)\.ts$|src\/api\/client\.ts$/, ['operations', 'npm:build:mcp', 'npm:probe:mcp']],
+  [/electron\/shared\/(contracts\/|contract\.ts|operationCatalog\.ts)|electron\/services\/(savedDataEvents|serviceEvents|dispatcher)\.ts$/, ['contracts']],
   [/agents|^scripts\/check-private-agent-data|\.githooks\//i, ['npm:probe:agent-privacy']],
   [/src\/api\//, ['reads']],
   [/src\/api\/(prefetch|reads|useRead|startupInputs|warmQueue|startupScheduler|queryPersistence|queries|progressiveQuery|snapshotResult)\.ts$|src\/App\.tsx$|electron\/shared\/navigation\.ts$|src\/stores\/dataHealth/, ['loading', 'readiness-ui', 'navigation']],

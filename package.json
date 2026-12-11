@@ -26,6 +26,7 @@
     "probe:convex-auth-live": "npm run --workspace budget-terminal-desktop probe:convex-auth-live --",
     "probe:auth-acceptance": "npm run --workspace budget-terminal-desktop probe:auth-acceptance --",
     "probe:finnhub": "npm run --workspace budget-terminal-desktop probe:finnhub --",
+    "probe:contracts": "npm run --workspace budget-terminal-desktop probe:contracts",
     "probe:controller": "npm run --workspace budget-terminal-desktop probe:controller",
     "setup:linux": "node scripts/install-linux-launcher.cjs",
     "setup:windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-windows-app.ps1",

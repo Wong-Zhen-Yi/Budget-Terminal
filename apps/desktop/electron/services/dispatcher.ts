@@ -84,7 +84,7 @@ export interface MainDispatchHost {
     status: () => Promise<Envelope<BrowserState>>
     research: (request: unknown) => Promise<Envelope<BrowserResult>>
   }
-  onSavedDataChanged?: (domains: SavedDataDomain[], portfolioMetadataOnly?: boolean) => void
+  onSavedDataChanged?: (domains: SavedDataDomain[], portfolioMetadataOnly?: boolean, mutation?: string) => void
   onFinnhubCredentialsChanged?: () => void
   /** Optional handler overrides for deterministic offline probes. */
   handlers?: Partial<Record<ServiceOperationName, (request: unknown) => unknown>>
@@ -326,9 +326,10 @@ export function createMainDispatcher(
         return result.then((value) => {
           const envelope = value as { meta?: { freshness?: string } } | undefined
           if (envelope?.meta?.freshness !== 'failed') {
+            const mutation = String((request as { type?: string } | undefined)?.type)
             const portfolioMetadataOnly = domain === 'portfolio'
-              && ['rename', 'reorder', 'setChartsWatchlists'].includes(String((request as { type?: string } | undefined)?.type))
-            publishChanged(domain === 'settings' ? ['settings'] : [domain, 'settings'], portfolioMetadataOnly)
+              && ['rename', 'reorder', 'setChartsWatchlists'].includes(mutation)
+            publishChanged(domain === 'settings' ? ['settings'] : [domain, 'settings'], portfolioMetadataOnly, mutation)
           }
           return value
         })
