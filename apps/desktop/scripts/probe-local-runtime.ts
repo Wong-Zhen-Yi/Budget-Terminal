@@ -7,7 +7,7 @@ import path from 'node:path'
 import { mock } from 'node:test'
 import { catalogEntries, catalogFit, catalogPlan, recommendedEntry } from '../electron/services/localRuntime/catalog.js'
 import { allowedDownloadHost, downloadFile, partialPath } from '../electron/services/localRuntime/download.js'
-import { ENGINE_TAG, engineArtifacts, engineEnvironment } from '../electron/services/localRuntime/engine.js'
+import { ENGINE_TAG, engineArtifacts, engineEnvironment, hermesEngine, installedEngine } from '../electron/services/localRuntime/engine.js'
 import { Hardware, cudaLoads, linuxRam, parseEngineDevices, parseNvidiaSmi } from '../electron/services/localRuntime/hardware.js'
 import { fitToFreeMemory, launchKeys, nextWindow, planLaunch, refused, type HardwareBudget, type LaunchPlan, type ModelProfile } from '../electron/services/localRuntime/planner.js'
 import { IDLE_UNLOAD_MS, LocalRuntime, displayName, localNeedsGpu, type RuntimeOptions } from '../electron/services/localRuntime/runtime.js'
@@ -93,6 +93,28 @@ try {
   for (const url of ['http://huggingface.co/a', 'https://huggingface.co.evil.test/a', 'https://user:pw@github.com/a', 'https://evil.test/a', 'https://github.com:8443/a']) assert(!allowedDownloadHost(url), url)
   for (const backend of ['cuda', 'vulkan', 'metal'] as const) for (const target of [['linux', 'x64'], ['linux', 'arm64'], ['win32', 'x64'], ['win32', 'arm64'], ['darwin', 'arm64']] as const) {
     for (const artifact of engineArtifacts(backend, target[0], target[1]) ?? []) assert(allowedDownloadHost(artifact.url) && /^[0-9a-f]{64}$/.test(artifact.sha256), artifact.url)
+  }
+  // Hermes' identical engine is used in place; any other build, target or tampered record is not.
+  {
+    const tools = path.join(directory, 'hermes-tools')
+    const entry = `llamacpp-cuda-${ENGINE_TAG.slice(1)}-linux-x64`
+    await mkdir(path.join(tools, entry), { recursive: true })
+    await writeFile(path.join(tools, entry, 'llama-server'), '')
+    const row = { entry, target: 'linux-x64', version: ENGINE_TAG.slice(1), artifacts: engineArtifacts('cuda', 'linux', 'x64')!.map(artifact => artifact.sha256).reverse() }
+    const facts = (value: object) => writeFile(path.join(tools, 'facts.json'), JSON.stringify({ schema: 1, packages: { 'llamacpp-cuda': { ...row, ...value } } }))
+    await facts({})
+    assert.equal(hermesEngine('cuda', tools, 'linux', 'x64'), path.join(tools, entry, 'llama-server'))
+    if (process.platform === 'linux' && process.arch === 'x64') assert.equal(installedEngine(path.join(directory, 'own'), 'cuda', tools), path.join(tools, entry, 'llama-server'), 'Install finds Hermes\' runtime')
+    assert.equal(hermesEngine('cuda', tools, 'linux', 'arm64'), null, 'Another target')
+    assert.equal(hermesEngine('vulkan', tools, 'linux', 'x64'), null, 'Another backend')
+    for (const change of [{ version: '1' }, { artifacts: row.artifacts.slice(1) }, { artifacts: [...row.artifacts.slice(1), '0'.repeat(64)] }, { entry: '../x' }, { target: 'win32-x64' }]) {
+      await facts(change)
+      assert.equal(hermesEngine('cuda', tools, 'linux', 'x64'), null, JSON.stringify(change))
+    }
+    await writeFile(path.join(tools, 'facts.json'), 'not json')
+    assert.equal(hermesEngine('cuda', tools, 'linux', 'x64'), null)
+    assert.equal(hermesEngine('cuda', path.join(directory, 'no-hermes'), 'linux', 'x64'), null)
+    console.log('PASS: the runtime Hermes installed is reused when it is the same build')
   }
   const bytes = Buffer.from('local model bytes '.repeat(1000))
   const sha = createHash('sha256').update(bytes).digest('hex')
@@ -250,7 +272,7 @@ require('http').createServer((req, res) => {
     const port = argv[argv.indexOf('--port') + 1]
     assert.equal((await fetch(`http://127.0.0.1:${port}/models`)).status, 401, 'Other programs are refused')
     const { pid } = JSON.parse(await readFile(path.join(own, 'server.json'), 'utf8'))
-    await cleanOrphans(runRoot, engineRoot)
+    await cleanOrphans(runRoot, [engineRoot])
     process.kill(pid, 0)
     await server.stop()
     assert.throws(() => process.kill(pid, 0), 'The server stops with the app')
