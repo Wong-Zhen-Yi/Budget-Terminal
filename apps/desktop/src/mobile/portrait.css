@@ -325,6 +325,11 @@
   [data-terminal-mobile] .settings-tabs { order: 0; flex: none; width: 100%; }
   [data-terminal-mobile] .settings-tabs button { min-height: 44px; }
   [data-terminal-mobile] .settings-toolbar .settings-search { height: 40px; }
+  /* Search fills the row after the update button; the button keeps its full label instead of sliding under the field. */
+  [data-terminal-mobile] .settings-toolbar-actions { flex-wrap: wrap; }
+  [data-terminal-mobile] .settings-toolbar-actions > .settings-search { flex: 1 1 160px; width: auto; }
+  [data-terminal-mobile] .settings-update-group { flex: 0 1 auto; max-width: 100%; }
+  [data-terminal-mobile] .settings-toolbar .settings-update { height: 40px; }
   [data-terminal-mobile] .settings-group-heading { min-width: 0; }
 }
 
