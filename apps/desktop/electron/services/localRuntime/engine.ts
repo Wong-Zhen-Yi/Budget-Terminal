@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { chmod, copyFile, mkdir, mkdtemp, open, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { downloadFile, type DownloadOptions } from './download.js'
@@ -40,10 +41,35 @@ export function engineArtifacts(backend: EngineBackend, platform: NodeJS.Platfor
 const serverName = process.platform === 'win32' ? 'llama-server.exe' : 'llama-server'
 const engineDir = (root: string, backend: EngineBackend) => path.join(root, 'engine', `${backend}-${ENGINE_TAG}`)
 
-/** The installed llama-server, or null. The marker is written only after the program started once. */
-export function installedEngine(root: string, backend: EngineBackend): string | null {
+/** Hermes Agent's tool store, where its package manager unpacks llama.cpp. */
+export const hermesTools = () => path.join(process.env.HERMES_HOME || path.join(homedir(), '.hermes'), 'tools')
+
+/**
+ * The llama-server Hermes already installed, when it is this exact build: Hermes records each package in its store's
+ * facts.json with the checksums of the files it unpacked, and those must be the ones pinned here. It is used in place
+ * and never changed, moved or deleted.
+ */
+export function hermesEngine(backend: EngineBackend, tools: string = hermesTools(), platform: NodeJS.Platform = process.platform, arch: string = process.arch): string | null {
+  const artifacts = engineArtifacts(backend, platform, arch)
+  if (!artifacts) return null
+  try {
+    const facts = JSON.parse(readFileSync(path.join(tools, 'facts.json'), 'utf8').replace(/^\uFEFF/, '')) as { packages?: Record<string, { entry?: unknown; target?: unknown; version?: unknown; artifacts?: unknown }> }
+    const row = facts.packages?.[`llamacpp-${backend}`]
+    if (!row || row.target !== `${platform}-${arch}` || `b${String(row.version)}` !== ENGINE_TAG) return null
+    if (typeof row.entry !== 'string' || !/^[\w.+-]+$/.test(row.entry) || !Array.isArray(row.artifacts)) return null
+    const wanted = artifacts.map(artifact => artifact.sha256).sort()
+    const have = row.artifacts.map(String).sort()
+    if (wanted.length !== have.length || wanted.some((sha, index) => sha !== have[index])) return null
+    const binary = path.join(tools, row.entry, platform === 'win32' ? 'llama-server.exe' : 'llama-server')
+    return existsSync(binary) ? binary : null
+  } catch { return null }
+}
+
+/** The installed llama-server, or null: this app's own copy, else the identical build Hermes installed. The marker is written only after the program started once. */
+export function installedEngine(root: string, backend: EngineBackend, tools: string = hermesTools()): string | null {
   const binary = path.join(engineDir(root, backend), serverName)
-  return existsSync(binary) && existsSync(path.join(engineDir(root, backend), '.ready')) ? binary : null
+  if (existsSync(binary) && existsSync(path.join(engineDir(root, backend), '.ready'))) return binary
+  return hermesEngine(backend, tools)
 }
 
 /** Credentials never reach the engine. It talks only to this app. */

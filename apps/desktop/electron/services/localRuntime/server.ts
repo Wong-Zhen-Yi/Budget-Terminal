@@ -46,13 +46,15 @@ async function executable(pid: number): Promise<string> {
 }
 
 /** Stop servers left behind by an app that crashed. A server whose owner is still running is never touched. */
-export async function cleanOrphans(runRoot: string, engineRoot: string): Promise<void> {
+export async function cleanOrphans(runRoot: string, engineRoots: readonly string[]): Promise<void> {
   for (const entry of await readdir(runRoot).catch(() => [] as string[])) {
     const owner = Number(entry)
     if (!owner || owner === process.pid || alive(owner)) continue
     const directory = path.join(runRoot, entry)
     const { pid } = JSON.parse(await readFile(path.join(directory, 'server.json'), 'utf8').catch(() => '{}')) as { pid?: number }
-    if (pid && alive(pid) && (await executable(pid)).startsWith(engineRoot)) killTree(pid, 'SIGKILL')
+    // Only servers this app started are listed here, so a Hermes engine running for Hermes is never stopped.
+    const program = pid && alive(pid) ? await executable(pid) : ''
+    if (program && engineRoots.some(root => program.startsWith(root + path.sep))) killTree(pid!, 'SIGKILL')
     await rm(directory, { recursive: true, force: true }).catch(() => undefined)
   }
 }

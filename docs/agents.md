@@ -32,7 +32,7 @@ Local models run the way [Hermes Agent](https://github.com/NousResearch/hermes-a
 
 Open **Settings → Labs → Local agent**:
 
-1. **Install runtime** downloads llama.cpp build b12969, the one Hermes pins, and checks it against the same checksums.
+1. **Install runtime** downloads llama.cpp build b12969, the one Hermes pins, and checks it against the same checksums. If Hermes already installed that exact build (its `~/.hermes/tools/facts.json`, or `$HERMES_HOME/tools`, lists the same checksums for this GPU backend and platform), Budget Terminal uses Hermes' copy in place and downloads nothing. It never changes, moves or deletes Hermes' files.
 2. **Download a model** lists Hermes' catalog. Each model shows whether it fits the GPU, spills into system RAM (slower), or is too big. You can also search Hugging Face, or use **Add model file** to link a `.gguf` file you already have. Downloads can be paused and resumed, including after a restart.
 3. **Use** starts the model, asks it one test question and switches Agents to it.
 

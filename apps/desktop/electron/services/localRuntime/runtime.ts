@@ -5,7 +5,7 @@ import path from 'node:path'
 import type { LocalAgentCommand, LocalAgentJob, LocalAgentSetupStatus, LocalModelFit, LocalModelRow, LocalModelSearch, LocalModelSearchResult } from '../../shared/contract.js'
 import { assetName, catalogEntries, catalogFit, catalogPlan, engineBuild, entryForModel, recommendedEntry, refreshCatalog, variantModelId, variantOf, type CatalogAsset, type CatalogEntry } from './catalog.js'
 import { downloadFile, partialPath, type DownloadFile } from './download.js'
-import { ENGINE_TAG, engineArtifacts, installEngine, installedEngine } from './engine.js'
+import { ENGINE_TAG, engineArtifacts, hermesTools, installEngine, installedEngine } from './engine.js'
 import { isServable, modelIdFromFile, readGgufHeader, splitParts, supportsThinking, supportsTools } from './gguf.js'
 import { Hardware, type GpuSupport } from './hardware.js'
 import { REPO, hubFiles, searchHub } from './huggingFace.js'
@@ -131,7 +131,7 @@ export class LocalRuntime {
   }
 
   async ready(): Promise<{ installed: boolean; models: LocalModel[]; error?: string }> {
-    this.cleaned ??= cleanOrphans(this.runRoot, path.join(this.root, 'engine')).catch(() => undefined)
+    this.cleaned ??= cleanOrphans(this.runRoot, [path.join(this.root, 'engine'), hermesTools()]).catch(() => undefined)
     const blocked = await this.blocked()
     if (blocked) return { installed: false, models: [], error: blocked }
     if (!this.engine(await this.hardware.gpu())) return { installed: false, models: [] }
