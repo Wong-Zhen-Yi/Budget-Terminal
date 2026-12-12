@@ -373,6 +373,9 @@
   }
   [data-terminal-mobile] .settings-row-move button:disabled { opacity: .4; }
 
+  /* The return bins take the touch height above, so their list grows instead of stacking each bin over the next. */
+  [data-terminal-mobile] .ipo-bins { block-size: auto; }
+
   /* Positions size to their rows, so the sideways scrollbar sits under the last one. */
   [data-terminal-mobile] .portfolio-workspace > .terminal-panel:has(table) { flex: none; min-height: 0; }
 

@@ -170,8 +170,11 @@ const scan = String.raw`(() => {
   const visible = element => {
     const style = getComputedStyle(element)
     const box = element.getBoundingClientRect()
-    return style.visibility !== 'hidden' && style.display !== 'none' && box.width > 0 && box.height > 0
+    // A closed <details> keeps laying out its body for measurement, but nothing in it is shown.
+    const shut = element.parentElement?.closest('details:not([open])')
+    return style.visibility !== 'hidden' && style.display !== 'none' && box.width > 0 && box.height > 0 && !(shut && !element.closest('summary'))
   }
+  const clamped = style => style.textOverflow === 'ellipsis' || (style.webkitLineClamp && style.webkitLineClamp !== 'none')
   const issues = []
   const doc = document.documentElement
   if (doc.scrollHeight > innerHeight + 1) issues.push({ kind: 'page-scroll', detail: 'page scrolls vertically: ' + doc.scrollHeight + 'px of ' + innerHeight + 'px' })
@@ -183,23 +186,44 @@ const scan = String.raw`(() => {
     if (/(auto|scroll)/.test(style.overflowX + style.overflowY)) scrollers.add(element)
     const box = element.getBoundingClientRect()
     const inScroller = () => { for (let node = element.parentElement; node; node = node.parentElement) if (scrollers.has(node)) return true; return false }
-    if ((element.matches('button, input, select, a, [role=button], [role=tab]')) && (box.right > innerWidth + 1 || box.left < -1) && !inScroller())
-      issues.push({ kind: 'control-offscreen', detail: path(element) + ' "' + (element.textContent || element.getAttribute('aria-label') || '').trim().slice(0, 40) + '" spans ' + Math.round(box.left) + '..' + Math.round(box.right) + 'px' })
+    const control = element.matches('button, input, select, textarea, a, [role=button], [role=tab]')
+    const label = () => (element.textContent || element.getAttribute('aria-label') || element.getAttribute('placeholder') || '').trim().slice(0, 40)
+    if (control && (box.right > innerWidth + 1 || box.left < -1) && !inScroller())
+      issues.push({ kind: 'control-offscreen', detail: path(element) + ' "' + label() + '" spans ' + Math.round(box.left) + '..' + Math.round(box.right) + 'px' })
+    // A control another element paints over (a field sliding across a button, say) cannot be tapped.
+    // Only the part left visible by every clipping ancestor counts, so rows scrolled out of a list are skipped.
+    // Chart and map marks overlap by design, and the chart library's logo sits under its own overlay.
+    if (control && style.pointerEvents !== 'none' && !element.closest('svg, .leaflet-pane') && element.id !== 'tv-attr-logo') {
+      let left = Math.max(box.left, 0), top = Math.max(box.top, 0), right = Math.min(box.right, innerWidth), bottom = Math.min(box.bottom, innerHeight)
+      for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+        if (!/(hidden|clip|auto|scroll)/.test(getComputedStyle(node).overflowX + getComputedStyle(node).overflowY)) continue
+        const clip = node.getBoundingClientRect()
+        left = Math.max(left, clip.left); top = Math.max(top, clip.top); right = Math.min(right, clip.right); bottom = Math.min(bottom, clip.bottom)
+      }
+      if (right - left >= 8 && bottom - top >= 8) {
+        const points = [[(left + right) / 2, (top + bottom) / 2], [left + 3, (top + bottom) / 2], [right - 3, (top + bottom) / 2]]
+        const covers = points.map(([x, y]) => document.elementFromPoint(x, y)).filter(hit => hit && !element.contains(hit) && !hit.contains(element) && !hit.closest('label')?.contains(element))
+        if (covers.length) issues.push({ kind: 'control-covered', detail: path(element) + ' "' + label() + '" is under ' + path(covers[0]) })
+      }
+    }
     const ownText = [...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim())
     if (!ownText) continue
     // Screen-reader-only labels are intentionally 1×1 with overflow hidden.
     if (/(^| )(sr-only|agents-sr-only|crypto-sr-only)( |$)/.test(typeof element.className === 'string' ? element.className : '')) continue
     if (style.clipPath.includes('inset(50%)')) continue
     const clips = /(hidden|clip)/.test(style.overflowX)
-    if (clips && element.scrollWidth > element.clientWidth + 1 && style.textOverflow !== 'ellipsis')
+    if (clips && element.scrollWidth > element.clientWidth + 1 && !clamped(style))
       issues.push({ kind: 'text-clipped', detail: path(element) + ' "' + element.textContent.trim().slice(0, 40) + '" needs ' + element.scrollWidth + 'px, has ' + element.clientWidth + 'px' })
     for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
       // Content inside a scrolling area is reachable by scrolling, so the scroller is the boundary.
       if (scrollers.has(parent)) break
+      // Map markers past the edge are reached by panning the map.
+      if (parent.classList.contains('leaflet-container')) break
       const parentStyle = getComputedStyle(parent)
       if (!/(hidden|clip)/.test(parentStyle.overflowX + parentStyle.overflowY)) continue
       // Ellipsis truncation is intentional; a 1px sort chevron peeking past a header is not a layout bug.
-      if (style.textOverflow === 'ellipsis' || element.textContent.trim() === '▼') break
+      // A cell that clamps or ellipsizes its own content (an inline span inside a truncating cell) is intentional too.
+      if (clamped(style) || clamped(parentStyle) || element.textContent.trim() === '▼') break
       const outer = parent.getBoundingClientRect()
       if (box.right > outer.right + 2 || box.bottom > outer.bottom + 2)
         issues.push({ kind: 'text-cut-by-container', detail: path(element) + ' "' + element.textContent.trim().slice(0, 40) + '" extends past ' + path(parent) })
@@ -240,6 +264,8 @@ try {
   }
   for (const { width, height } of sizes) {
     await app.evaluate(`(() => { const w = ${WINDOW}; if (w.isMaximized()) w.unmaximize(); w.setContentSize(${width}, ${height}) })()`)
+    // Phones never hover: move the pointer out so a hover preview the window opened under it closes before the scan.
+    await app.evaluate(`${WINDOW}.webContents.sendInputEvent({ type: 'mouseLeave', x: -1, y: -1 })`).catch(() => undefined)
     await sleep(900)
     const [innerW, innerH] = await inPage<[number, number]>('[innerWidth, innerHeight]')
     if (innerW !== width || innerH !== height) console.log(`NOTE  asked for ${width}x${height}; the window manager or minimum window size gave ${innerW}x${innerH}`)
