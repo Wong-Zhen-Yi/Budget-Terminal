@@ -1,0 +1,1 @@
+Local models no longer fail every request with tools: tool schemas are sent to llama.cpp with their $refs inlined, since it could not resolve the percent-encoded Record<string,number> ref in the Analytics tool.

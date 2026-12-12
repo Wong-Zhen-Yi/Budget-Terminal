@@ -84,10 +84,48 @@ function objectArguments(raw: string): Record<string, unknown> {
   return result
 }
 
-function parameters(schema: unknown): Record<string, unknown> {
+/** A local `#/...` JSON pointer, percent-decoded as a URI fragment and then ~1/~0 unescaped. */
+function pointer(root: unknown, ref: string): unknown {
+  if (!ref.startsWith('#')) return undefined
+  let fragment: string
+  try { fragment = decodeURIComponent(ref.slice(1)) } catch { return undefined }
+  if (!fragment) return root
+  if (!fragment.startsWith('/')) return undefined
+  let node = root
+  for (const token of fragment.slice(1).split('/').map(part => part.replace(/~1/g, '/').replace(/~0/g, '~'))) {
+    if (!node || typeof node !== 'object' || !Object.hasOwn(node, token)) return undefined
+    node = (node as Record<string, unknown>)[token]
+  }
+  return node
+}
+
+/**
+ * Tool parameters with every `$ref` inlined. llama.cpp turns tool schemas into a grammar and does not percent-decode
+ * refs, so `#/definitions/Record%3Cstring%2Cnumber%3E` failed every request that listed the tool. A ref that cannot
+ * be resolved, or that refers to itself, becomes an open schema.
+ */
+export function parameters(schema: unknown): Record<string, unknown> {
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return { type: 'object', properties: {} }
-  const { $schema: _dropped, ...rest } = schema as Record<string, unknown>
-  return rest
+  const inline = (node: unknown, seen: readonly string[]): unknown => {
+    if (Array.isArray(node)) return node.map(item => inline(item, seen))
+    if (!node || typeof node !== 'object') return node
+    const { $ref, ...rest } = node as Record<string, unknown>
+    let base: Record<string, unknown> = {}
+    if (typeof $ref === 'string') {
+      const target = seen.includes($ref) ? undefined : pointer(schema, $ref)
+      if (target && typeof target === 'object' && !Array.isArray(target)) base = inline(target, [...seen, $ref]) as Record<string, unknown>
+    }
+    const out: Record<string, unknown> = { ...base }
+    for (const [key, value] of Object.entries(rest)) {
+      if (key === '$schema' || key === 'definitions' || key === '$defs') continue
+      // Property names are data, not keywords: a property called "definitions" stays.
+      out[key] = (key === 'properties' || key === 'patternProperties') && value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).map(([name, child]) => [name, inline(child, seen)]))
+        : inline(value, seen)
+    }
+    return out
+  }
+  return inline(schema, []) as Record<string, unknown>
 }
 
 function clip(text: string) {

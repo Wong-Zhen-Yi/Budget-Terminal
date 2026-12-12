@@ -7,13 +7,14 @@ import { AgentsService } from '../electron/services/agents.js'
 import { CliAgentClient, cliAgentModels, compareModelVersions } from '../electron/services/cliAgentClient.js'
 import { CodexAccount, CodexAgent, findCodex } from '../electron/services/codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient, claudeCodeArguments, claudeCodeEnvironment, claudeCodeModels, claudeCodeToolResult, findClaude } from '../electron/services/claudeCodeClient.js'
-import { LocalModelAccount, LocalModelClient, filterLocalTools, localEfforts } from '../electron/services/localModelClient.js'
+import { LocalModelAccount, LocalModelClient, filterLocalTools, localEfforts, parameters as localParameters } from '../electron/services/localModelClient.js'
 import { localNoModel, type LocalModel } from '../electron/services/localRuntime/runtime.js'
 import { GrokAccount, GrokClient, findGrok, grokDisplayName, grokEnvironment, grokModelCatalog, grokPermissionAllowed } from '../electron/services/grokClient.js'
 import { agentFailureReason } from '../electron/shared/agentRuns.js'
 import { gpusFromPci, hasDiscreteGpu, parseWindowsDisplayDrivers, pciDeviceName, readLinuxGpus } from '../electron/services/discreteGpu.js'
 import { ok } from '../electron/shared/envelope.js'
 import type { Operation } from '../mcp/operations.js'
+import schemas from '../mcp/schemas.json'
 
 // Offline: stand-in codex and claude CLIs run through Node. No sign-in, network or inference.
 const directory = await mkdtemp(join(tmpdir(), 'budget-cli-agents-'))
@@ -377,6 +378,17 @@ try {
   assert.deepEqual(filterLocalTools([
     { name: 'terminal_show_page' }, { name: 'budget_terminal_portfolio_briefing' }, { name: 'budget_terminal_options' }, { name: 'terminal_trackers' },
   ]).map(tool => tool.name), ['terminal_show_page', 'budget_terminal_portfolio_briefing'], 'Local models keep everyday tools and drop the rest of the catalog')
+  // llama.cpp builds a grammar from tool schemas and does not percent-decode refs such as #/definitions/Record%3Cstring%2Cnumber%3E.
+  for (const [name, schema] of Object.entries(schemas)) {
+    const sent = JSON.stringify(localParameters({ type: 'object', properties: { request: schema }, definitions: (schema as { definitions?: unknown }).definitions }))
+    assert(!sent.includes('$ref') && !sent.includes('definitions'), `Local model tool parameters for ${name} keep no $ref for llama.cpp to resolve`)
+  }
+  const analytics = localParameters(schemas.analytics) as { properties: Record<string, unknown> }
+  assert.deepEqual(analytics.properties.currentValues, { type: 'object', additionalProperties: { type: 'number' } }, 'A percent-encoded ref is inlined')
+  assert.deepEqual(analytics.properties.lookback, { type: 'string', enum: ['1y', '3y', '5y', 'max'] })
+  const looped = localParameters({ $ref: '#/definitions/Node', definitions: { Node: { type: 'object', properties: { definitions: { type: 'string' }, child: { $ref: '#/definitions/Node' } } } } }) as { properties: Record<string, unknown> }
+  assert.deepEqual(looped.properties.definitions, { type: 'string' }, 'A property named definitions is kept')
+  assert.deepEqual(looped.properties.child, {}, 'A self-reference becomes an open schema')
   for (const text of [localNoModel, 'The local model returned HTTP 500.', 'The local model completed without an answer.']) assert.equal(agentFailureReason(new Error(text)), text, 'Local model failures stay readable in run details')
   assert.deepEqual(localEfforts({ thinking: false, efforts: [], overrides: {} }), { modes: ['off'], initial: 'off' })
   assert.deepEqual(localEfforts({ thinking: true, efforts: ['low', 'high', 'xhigh'], overrides: { medium: 'high' } }), { modes: ['low', 'high', 'xhigh'], initial: 'high' }, 'A model without medium starts on the level Hermes sends instead')

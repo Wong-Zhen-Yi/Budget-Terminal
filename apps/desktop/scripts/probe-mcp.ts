@@ -228,13 +228,22 @@ try {
   assert.equal(partial.isError, false, JSON.stringify(partial))
 
   // Progress crosses Electron HTTP streaming and stdio MCP notifications.
+  // The SDK client handles notifications a microtask after responses, so a
+  // progress event that shares a stdout chunk with the result is dropped.
+  // Wait for the client to see each step before finishing, so CI load cannot
+  // coalesce them.
+  const progress: number[] = []
+  const seen = async (value: number) => {
+    const deadline = Date.now() + 5_000
+    while (!progress.includes(value) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5))
+  }
   routes.set('stocks', async () => {
     mcpProgress(1, 2)
-    await new Promise(resolve => setTimeout(resolve, 15))
+    await seen(1)
     mcpProgress(2, 2)
+    await seen(2)
     return example(outputSchemas.stocks, outputSchemas.stocks)
   })
-  const progress: number[] = []
   await client.callTool({ name: toolName('stocks'), arguments: { request: { symbol: 'TEST' } } }, undefined, { onprogress: value => progress.push(value.progress) })
   assert(progress.includes(1) && progress.includes(2), 'MCP progress notifications were lost')
   let readStarted!: () => void
