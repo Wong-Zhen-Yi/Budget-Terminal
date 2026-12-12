@@ -170,6 +170,8 @@
 
   /* Symbol entry and comparisons reflow before the charts and results. */
   [data-terminal-mobile] .stocks-price-chart { min-width: 0; height: 350px; }
+  /* Seven range and indicator toggles outgrow a 320px phone; they wrap rather than lose MFI past the edge. */
+  [data-terminal-mobile] .stocks-price-chart > header > .ml-auto { flex-wrap: wrap; }
   [data-terminal-mobile] .sd-controls { gap: 6px; }
   [data-terminal-mobile] .sd-search-form { flex: 1 1 140px; }
   [data-terminal-mobile] .sd-controls button { min-height: 36px; }
@@ -271,6 +273,8 @@
   [data-terminal-mobile] [data-page-id='vst'] .grid-cols-2 > div { overflow-wrap: anywhere; }
   [data-terminal-mobile] .hood-tabs button { min-height: 38px; }
   [data-terminal-mobile] .hood-chart-legend { flex-wrap: wrap; }
+  /* Finger-sized priority buttons outgrow the fixed narrow-window rows; the rows grow so card notes are not cut off. */
+  [data-terminal-mobile] .hood-business { grid-template-rows: minmax(240px, auto) minmax(190px, auto) auto; }
   [data-terminal-mobile] .pltr-volume { min-height: 110px; }
   [data-terminal-mobile] [data-page-id='hims'] label:has(select) { flex-wrap: wrap; }
   [data-terminal-mobile] [data-page-id='gold'] .terminal-panel .grid { min-width: 0; }
@@ -309,7 +313,13 @@
   [data-terminal-mobile] :is(.politics-panes, .politics-analysis) { min-width: 0; grid-template-columns: minmax(0, 1fr); }
   [data-terminal-mobile] .politics-panes > .terminal-panel { min-height: 315px; }
   [data-terminal-mobile] .politics-analysis { grid-auto-rows: minmax(315px, auto); }
+  /* Stacked, the donut's ring and legend need their own height; a 2fr share of the column cut off the last sectors. */
+  [data-terminal-mobile] .politics-analysis > div:last-child { grid-template-rows: minmax(260px, auto) auto; }
+  [data-terminal-mobile] .politics-analysis > div:last-child > :last-child svg { max-height: 220px; }
   [data-terminal-mobile] .youtube-search { min-height: 42px; }
+  /* The preview is a small thumbnail beside the details here, so its placeholder text sizes to fit it. */
+  [data-terminal-mobile] .youtube-image--preview .youtube-image-symbol { font-size: 14px; }
+  [data-terminal-mobile] .youtube-image--preview .youtube-image-fallback > span { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
   [data-terminal-mobile] .youtube-toolbar :is(button, select) { min-height: 38px; }
   [data-terminal-mobile] .youtube-feed-footer { height: auto; min-height: 44px; }
   /* A short screen would squeeze the feed and inspector together; the page scrolls instead. */
@@ -325,6 +335,11 @@
   [data-terminal-mobile] .settings-tabs { order: 0; flex: none; width: 100%; }
   [data-terminal-mobile] .settings-tabs button { min-height: 44px; }
   [data-terminal-mobile] .settings-toolbar .settings-search { height: 40px; }
+  /* Search fills the row after the update button; the button keeps its full label instead of sliding under the field. */
+  [data-terminal-mobile] .settings-toolbar-actions { flex-wrap: wrap; }
+  [data-terminal-mobile] .settings-toolbar-actions > .settings-search { flex: 1 1 160px; width: auto; }
+  [data-terminal-mobile] .settings-update-group { flex: 0 1 auto; max-width: 100%; }
+  [data-terminal-mobile] .settings-toolbar .settings-update { height: 40px; }
   [data-terminal-mobile] .settings-group-heading { min-width: 0; }
 }
 
