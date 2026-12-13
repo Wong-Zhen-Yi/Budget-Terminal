@@ -216,7 +216,7 @@
         <dt>Local by default</dt>
         <dd>Your portfolios, personal-finance records and notes are stored on your own computer. There is no Budget Terminal account and no hosted copy of your data.</dd>
         <dt>Cloud sync is opt-in</dt>
-        <dd>If you turn on Google cloud sync, it stores a whole snapshot of your data. It is <strong>not end-to-end encrypted</strong>, and the app says so plainly before you enable it.</dd>
+        <dd>Sync is off unless you turn it on. If you do, Budget Terminal uses <a href="https://www.convex.dev/">Convex</a> as an optional remote copy: sign in with Google in Settings and it stores a whole snapshot of your data so your devices stay in step. It is <strong>not end-to-end encrypted</strong>, and the app says so plainly before you enable it. You can also run your own Convex database instead — see the <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/convex-sync.md">Convex sync setup guide</a>.</dd>
         <dt>Phone access via Tailscale</dt>
         <dd>Optional phone access runs over your own Tailscale network, so your workspace is reachable by your devices — not published to the internet.</dd>
         <dt>Agents stay local</dt>
@@ -239,6 +239,8 @@
         <dd>The Windows installer is not code-signed yet, so SmartScreen shows a warning for an unrecognised app. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. The source and releases are public if you want to inspect or build it yourself.</dd>
         <dt>Where does the data come from? Is it real-time?</dt>
         <dd>Market panels use public providers. Data may be delayed, incomplete or unavailable, so treat it as research context rather than a trading feed.</dd>
+        <dt>Can I sync between devices?</dt>
+        <dd>Yes, optionally. Cloud sync uses Convex with Google sign-in (Settings &gt; Data &amp; storage &gt; Cloud sync) and keeps a whole-snapshot copy of your records. It is off by default and not end-to-end encrypted. Step-by-step setup, including running your own Convex database, is in the <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/convex-sync.md">Convex sync guide</a>.</dd>
         <dt>Can it trade for me?</dt>
         <dd>No. Budget Terminal does not place trades and is not connected to your broker. It is for research, tracking and records.</dd>
         <dt>Where can I ask questions?</dt>
