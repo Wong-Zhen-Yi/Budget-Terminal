@@ -87,8 +87,8 @@ import { useCloudSyncStatus } from '@/api/cloudSyncQueries'
 import { AuthPopup } from '@/components/auth/AuthPopup'
 import { PageCache } from '@/components/chrome/PageCache'
 import { NumberPrivacy } from '@/components/ui/NumberPrivacy'
-import { StatusBar, type PanelStatus } from '@/components/chrome/StatusBar'
-import { PortfolioChartsStatus } from '@/components/chrome/PortfolioChartsStatus'
+import type { PanelStatus } from '@/components/chrome/StatusBar'
+import { PortfolioChartsObserver } from '@/components/chrome/PortfolioChartsStatus'
 import { TabBar } from '@/components/chrome/TabBar'
 import { TabPicker } from '@/components/chrome/TabPicker'
 import { SymbolContextMenu } from '@/components/chrome/SymbolContextMenu'
@@ -169,14 +169,11 @@ export function App() {
   useEffect(() => {
     if (!settingsQuery.isPending || tabOverride) visit(selectedTab)
   }, [selectedTab, settingsQuery.isPending, tabOverride, visit])
-  const [panels, setPanels] = useState<PanelStatus[]>([])
-  const [sourcePath, setSourcePath] = useState('')
   const [reloadProgress, setReloadProgress] = useState<ReloadProgress | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const mobileNavigationOpen = mobile && pickerOpen && !screenshotPage
   const obscured = useObscureMode(state => state.enabled)
   const toggleObscure = useObscureMode(state => state.toggle)
-  const [notice, setNotice] = useState('')
   const reloadInFlight = useRef(false)
 
   const mutateSettings = useSettingsMutation()
@@ -186,10 +183,9 @@ export function App() {
     if (savingSidebar || !settings) return
     setSavingSidebar(true)
     try {
-      const result = await mutateSettings({ type: 'setSidebarCollapsed', value: !settings.sidebarCollapsed })
-      if (result.errors.length) setNotice(result.errors.map((error) => error.reason).join(' · '))
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not save sidebar preference.')
+      await mutateSettings({ type: 'setSidebarCollapsed', value: !settings.sidebarCollapsed })
+    } catch {
+      // Settings mutations surface their own error state.
     } finally {
       setSavingSidebar(false)
     }
@@ -199,10 +195,9 @@ export function App() {
     if (savingFavorite || !settings) return
     setSavingFavorite(true)
     try {
-      const result = await mutateSettings({ type: 'setTabFavorite', id: activeTab, favorite: !favorites.includes(activeTab) })
-      if (result.errors.length) setNotice(result.errors.map((error) => error.reason).join(' · '))
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not save favorite.')
+      await mutateSettings({ type: 'setTabFavorite', id: activeTab, favorite: !favorites.includes(activeTab) })
+    } catch {
+      // Settings mutations surface their own error state.
     } finally {
       setSavingFavorite(false)
     }
@@ -236,44 +231,19 @@ export function App() {
     if (fallback) setActiveTab(fallback.id)
   }, [visibleTabs, activeTab, screenshotPage])
 
-  // A shell notice describes what just happened on the page it happened on; leaving it
-  // up after a tab switch would mask that page's own health line.
-  useEffect(() => setNotice(''), [activeTab])
-
   // The status callback is handed to every page, so it has to keep one identity; the
   // active tab it labels health records with is read through a ref instead of a closure.
   const activeTabRef = useRef(activeTab)
   activeTabRef.current = activeTab
 
-  /**
-   * One status callback per tab, cached so each page sees a stable identity — several
-   * pages hold it in an effect's dependency list.
-   *
-   * The tab id is bound rather than read off `activeTabRef`, because a kept-alive page
-   * reports are recorded under their own page. Only the active page can update the
-   * footer; a hidden page must not overwrite the current page's status.
-   */
   const statusHandlers = useRef(new Map<string, (next: PanelStatus[], path: string) => void>())
-  const pageStatuses = useRef(new Map<string, { panels: PanelStatus[]; path: string }>())
-  useEffect(() => {
-    const saved = pageStatuses.current.get(activeTab)
-    setPanels(saved?.panels ?? [])
-    setSourcePath(saved?.path ?? '')
-  }, [activeTab])
-  // Read through a ref rather than closed over: the handlers are cached for the life of
-  // the session, so a cached one would go on calling whichever `record` existed when it
-  // was first created.
   const recordRef = useRef(record)
   recordRef.current = record
   const statusFor = useCallback((tabId: string) => {
     const cached = statusHandlers.current.get(tabId)
     if (cached) return cached
-    const handler = (next: PanelStatus[], path: string) => {
-      pageStatuses.current.set(tabId, { panels: next, path })
+    const handler = (next: PanelStatus[]) => {
       recordRef.current(tabId, next)
-      if (activeTabRef.current !== tabId) return
-      setPanels(next)
-      setSourcePath(path)
     }
     statusHandlers.current.set(tabId, handler)
     return handler
@@ -289,10 +259,7 @@ export function App() {
    * the right ticker.
    */
   const handleStocksNavigate = useCallback((tabId: string, symbol?: string) => {
-    if (!visibleTabs.some((tab) => tab.id === tabId)) {
-      setNotice('This page is hidden. Show it in Settings to open it.')
-      return
-    }
+    if (!visibleTabs.some((tab) => tab.id === tabId)) return
     if (symbol) useNavigation.getState().setSymbol(symbol)
     if (tabId === 'stocks' && symbol) setStocksSymbol(symbol)
     if (tabId === 'fundamentals' && symbol) setFundamentalsSymbol(symbol)
@@ -320,7 +287,7 @@ export function App() {
     const available = visibleTabs.some(tab => tab.id === navigation.page)
     if (available) handleStocksNavigate(navigation.page, navigation.symbol)
     void agentCommand({ type: 'navigationResult', id: navigation.id,
-      error: available ? undefined : 'This page is hidden. Show it in Settings to open it.' }).catch(error => setNotice(String(error)))
+      error: available ? undefined : 'This page is hidden. Show it in Settings to open it.' }).catch(() => undefined)
   }, [agents.data, visibleTabs, handleStocksNavigate, agentCommand])
 
   const reload = useCallback(async () => {
@@ -329,8 +296,8 @@ export function App() {
     setReloadProgress({ phase: 'mounted' })
     try {
       await warm.reload(activeTabRef.current, setReloadProgress)
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error))
+    } catch {
+      // Individual page failures are recorded in Settings data health.
     } finally {
       reloadInFlight.current = false
       setReloadProgress(null)
@@ -488,10 +455,10 @@ export function App() {
   }, [mobile, screenshotPage, authOpen, stepHistory])
 
   const visibleIds = useMemo(() => visibleTabs.map((tab) => tab.id), [visibleTabs])
-  const renderCachedPage = useCallback((tabId: string) => renderPage({
+  const renderCachedPage = useCallback((tabId: string, active: boolean) => renderPage({
     tabId,
     visibleTabs,
-    active: tabId === activeTab && !hideCurrent && !pickerOpen,
+    active,
     onStatusChange: statusFor(tabId),
     onNavigate: handleStocksNavigate,
     onSelectTab: setActiveTab,
@@ -499,7 +466,7 @@ export function App() {
     savingFavorite: savingFavorite || !settings,
     onToggleFavorite: toggleFavorite,
     obscuredPages: obscured ? settings?.obscuredTabs : undefined,
-  }), [statusFor, handleStocksNavigate, activeTab, hideCurrent, pickerOpen, favorites, savingFavorite, settings, toggleFavorite, obscured, visibleTabs])
+  }), [statusFor, handleStocksNavigate, favorites, savingFavorite, settings, toggleFavorite, obscured, visibleTabs])
 
   return (
     <div className={`terminal-shell flex h-full flex-col bg-bg ${isMac ? 'platform-mac' : ''}`}>
@@ -555,7 +522,7 @@ export function App() {
               }`}
             >
               {(!settingsQuery.isPending || tabOverride || screenshotPage) && (
-                <PageCache activeTab={activeTab} retainedTab={screenshotPage ? selectedTab : undefined} visibleIds={visibleIds} renderPage={renderCachedPage} />
+                <PageCache activeTab={activeTab} pageInteractive={!hideCurrent && !pickerOpen} retainedTab={screenshotPage ? selectedTab : undefined} visibleIds={visibleIds} renderPage={renderCachedPage} />
               )}
             </div>
 
@@ -574,20 +541,8 @@ export function App() {
       {!mobile && <YouTubePlayer pageActive={activeTab === 'youtube'} onReturn={() => setActiveTab('youtube')}
         suppressed={Boolean(screenshotPage) || (obscured && (settings?.obscuredTabs ?? []).includes('youtube'))} />}
 
-      {/* Keep chart observers mounted without a visible bottom strip. API usage is polled only where it is shown. */}
-      {!mobile && <div hidden>
-        <StatusBar
-          portfolioCharts={<PortfolioChartsStatus enabled={!settingsQuery.isPending} />}
-          panels={panels}
-          sourcePath={sourcePath}
-          notice={notice}
-          warming={
-            warm.active
-              ? `Loading pages (${warm.done}/${warm.total} complete): ${warm.label}...${warm.failed ? ` · ${warm.failed} failed` : ''}${warm.degraded ? ` · ${warm.degraded} incomplete` : ''}`
-              : warm.failed || warm.degraded ? `${warm.failed} startup load(s) failed · ${warm.degraded} incomplete. Open Settings for details.` : ''
-          }
-        />
-      </div>}
+      {/* Keep chart observers mounted without a visible bottom strip or hidden StatusBar re-renders. */}
+      {!mobile && <PortfolioChartsObserver enabled={!settingsQuery.isPending} />}
 
       {!mobile && pickerOpen && !screenshotPage ? (
         <TabPicker

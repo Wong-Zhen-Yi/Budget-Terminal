@@ -482,9 +482,7 @@ export function useWarmPages(settings: AppSettings | undefined, settingsSettled:
   const payload = portfolioQuery.data?.data
   const portfolioError = portfolioQuery.error ?? (portfolioQuery.data?.meta.freshness === 'failed'
     ? portfolioQuery.data.meta.failureReason || 'Holdings could not load' : undefined)
-  const [progress, setProgress] = useState<WarmProgress>({
-    active: false, done: 0, total: 0, label: '', failed: 0, degraded: 0,
-  })
+  const [active, setActive] = useState(false)
   const inputs = useRef({ activeTab, recent, settings, payload, settingsError, portfolioError })
   inputs.current = { activeTab, recent, settings, payload, settingsError, portfolioError }
   const reconcile = useRef<(() => void) | undefined>(undefined)
@@ -547,8 +545,7 @@ export function useWarmPages(settings: AppSettings | undefined, settingsSettled:
         }
         useDataHealth.getState().setStartup({ durationMs: snapshot.durationMs, planned: snapshot.total,
           timings: snapshot.timings, pageOrder, pages })
-        setProgress({ active: snapshot.active, done: snapshot.done, total: snapshot.total,
-          label: snapshot.label, failed: snapshot.failed + localFailures, degraded: snapshot.degraded })
+        setActive(snapshot.active)
         if (!snapshot.active) completeStartupRegistration(queryClient)
       })
       scheduler = createStartupScheduler({
@@ -613,7 +610,7 @@ export function useWarmPages(settings: AppSettings | undefined, settingsSettled:
       unsubscribers.push(...subscribeStartupInputs(schedule))
       update()
       reporter.flush()
-    }, 250)
+    }, 0)
 
     return () => {
       reconcile.current = undefined
@@ -638,5 +635,5 @@ export function useWarmPages(settings: AppSettings | undefined, settingsSettled:
     if (!reload.current) return Promise.reject(new Error('Page loading is still initializing. Try Reload again shortly.'))
     return reload.current(page, onProgress)
   }, [])
-  return { ...progress, reload: reloadPages, retry: page => retry.current?.(page) }
+  return { active, done: 0, total: 0, label: '', failed: 0, degraded: 0, reload: reloadPages, retry: page => retry.current?.(page) }
 }

@@ -1,12 +1,15 @@
 import { responseJsonSchema, responseSchema } from './response.js'
-import Ajv from 'ajv'
+import Ajv, { type ValidateFunction } from 'ajv'
 import type { Tool } from '@modelcontextprotocol/sdk/types.js'
 import schemas from './schemas.json'
 import { outputSchema } from './output.js'
 import { McpError } from './errors.js'
 import { operations, mutationDomains, newsRefreshOperations, optionsRefreshOperations, priceRefreshOperations, toolName, type Operation } from './operations.js'
 
-const validator = new Ajv({ strict: false, allErrors: true })
+let validatorInstance: Ajv | undefined
+function getValidator(): Ajv {
+  return validatorInstance ??= new Ajv({ strict: false, allErrors: true })
+}
 /** Human-readable names shown by clients such as Claude Code and Claude Desktop. */
 export function toolTitle(operation: string): string {
   const words = operation.replace(/([a-zd])([A-Z])/g, '$1 $2').toLowerCase()
@@ -40,8 +43,9 @@ export const catalog = Object.entries(operations).map(([operation, description])
       : priceRefreshOperations.has(operation as Operation)
         ? 'Always refreshes the current quote snapshot, even if request.force is omitted or false; a fresh shared Hyperliquid stream observation takes precedence over REST. Preserve instrument labels, asOf timestamps and fallback/stale warnings.'
         : 'Prefer cached data and narrow symbols/dates before forcing a refresh.'
+  let cachedOutputSchema: NonNullable<Tool['outputSchema']> | undefined
   const tool: Tool = {
-    outputSchema: outputSchema(operation),
+    get outputSchema() { return cachedOutputSchema ??= outputSchema(operation) },
     title: toolTitle(operation),
     name: toolName(operation), description: mutation ? `${description} Supply a unique requestId for each intended edit; reuse it only when retrying exactly the same edit in the same app session. After interruption or restart, check operation_status and read saved records. Durable receipts block duplicate execution. For portfolios, cards, personal finance and settings, supply expectedRevision from the latest read meta.revision.` : !mutation && !['screenshot', 'browserResearch'].includes(operation) ? `${description} Returns structured data with source/freshness metadata and partial-data warnings; coverage depends on the provider. Use response.snapshot new for stable paging (reuse the returned snapshotId), response.filter for equality filters and sortBy/descending for ranking. These shape loaded data; narrow request symbols or workflow sections to reduce provider work. Use response.mode summary for a preview, or response.collection with offset/limit and fields for large collections. Default JSON data budget: 256 KiB; omitted data is marked explicitly. ${freshness}` : description,
     // A wrapper keeps every MCP tool's root schema an object, including mutation unions.
@@ -63,8 +67,13 @@ export const catalog = Object.entries(operations).map(([operation, description])
     },
     annotations: { readOnlyHint: !mutation && operation !== 'browserResearch', destructiveHint: mutation, idempotentHint: !mutation && operation !== 'browserResearch', openWorldHint: !['screenshot', 'articles', 'portfolio', 'cards', 'personalFinance', 'settings', ...Object.keys(mutationDomains)].includes(operation) },
   }
-  return { operation: operation as Operation, tool, validate: validator.compile(tool.inputSchema) }
+  let compiled: ValidateFunction | undefined
+  const validate = ((data: unknown): boolean => (compiled ??= getValidator().compile(tool.inputSchema))(data)) as ((data: unknown) => boolean) & { readonly errors: ValidateFunction['errors'] }
+  Object.defineProperty(validate, 'errors', { get: () => compiled?.errors, enumerable: true })
+  return { operation: operation as Operation, tool, validate }
 })
+
+const catalogByName = new Map(catalog.map((item) => [item.tool.name, item]))
 
 export const connectionTool: Tool = {
   name: 'budget_terminal_connection_status',
@@ -79,9 +88,9 @@ export const connectionTool: Tool = {
 }
 
 export function validateCall(name: string, args: unknown) {
-  const entry = catalog.find((item) => item.tool.name === name)
+  const entry = catalogByName.get(name)
   if (!entry) throw new McpError('Unknown Budget Terminal tool', 'UNKNOWN_TOOL')
-  if (!entry.validate(args)) throw new McpError(`Invalid tool arguments: ${validator.errorsText(entry.validate.errors)}`, 'INVALID_ARGUMENTS')
+  if (!entry.validate(args)) throw new McpError(`Invalid tool arguments: ${getValidator().errorsText(entry.validate.errors)}`, 'INVALID_ARGUMENTS')
   const { request, requestId, expectedRevision, response } = args as { request: unknown; requestId?: string; expectedRevision?: string; response?: unknown }
   // Enforce this once for external MCP clients and embedded manual/autonomous agents.
   // Copy the validated request so caller-owned arguments remain unchanged.

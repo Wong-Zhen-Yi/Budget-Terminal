@@ -24,6 +24,7 @@ const stopPageDiagnostics = useDataHealth.subscribe((state, previous) => {
 if (import.meta.hot) import.meta.hot.dispose(() => { stopPageDiagnostics(); clearTimeout(pagesTimer) })
 
 const render = () => createRoot(document.getElementById('root')!).render(<TerminalRoot />)
-// The main window has every page's code before it renders, so no page ever waits for it.
-if (isMobileTerminal() || chartWindowSymbol()) render()
-else void preloadPages().then(render)
+render()
+// Preload remaining desktop page chunks right after first render starts so initial
+// paint never blocks on all 68 chunks while later tab switches remain instant.
+if (!isMobileTerminal() && !chartWindowSymbol()) queueMicrotask(() => void preloadPages())

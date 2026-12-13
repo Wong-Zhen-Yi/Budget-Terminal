@@ -41,20 +41,23 @@ export const DICTIONARY_ENTRY_BY_ID = new Map(
   DICTIONARY_ENTRIES.map((entry) => [entry.entryId, entry]),
 )
 
-const SEARCH_BLOB_BY_ID = new Map(
-  DICTIONARY_ENTRIES.map((entry) => [
-    entry.entryId,
-    [
-      entry.term,
-      ...entry.aliases,
-      entry.category,
-      entry.definition,
-      entry.whyItMatters,
-      ...entry.keywords,
-      ...entry.sections.flatMap((section) => [section.title, section.body]),
-    ].join(' ').toLowerCase(),
-  ]),
-)
+let searchBlobById: Map<string, string> | undefined
+function getSearchBlobById(): Map<string, string> {
+  return searchBlobById ??= new Map(
+    DICTIONARY_ENTRIES.map((entry) => [
+      entry.entryId,
+      [
+        entry.term,
+        ...entry.aliases,
+        entry.category,
+        entry.definition,
+        entry.whyItMatters,
+        ...entry.keywords,
+        ...entry.sections.flatMap((section) => [section.title, section.body]),
+      ].join(' ').toLowerCase(),
+    ]),
+  )
+}
 
 export function getDictionaryEntry(entryId: string): DictionaryEntry | undefined {
   return DICTIONARY_ENTRY_BY_ID.get(entryId.trim().toLowerCase())
@@ -70,13 +73,14 @@ export function searchDictionaryEntries(
   )
   if (!normalizedQuery) return candidates
 
+  const searchBlobs = getSearchBlobById()
   const queryTokens = normalizedQuery.split(' ')
   return candidates
     .flatMap((entry) => {
       const term = entry.term.toLowerCase()
       const aliases = entry.aliases.map((alias) => alias.toLowerCase())
       const keywords = entry.keywords.map((keyword) => keyword.toLowerCase())
-      const blob = SEARCH_BLOB_BY_ID.get(entry.entryId) ?? ''
+      const blob = searchBlobs.get(entry.entryId) ?? ''
       let rank: number
       if (term === normalizedQuery) rank = 0
       else if (term.startsWith(normalizedQuery)) rank = 10

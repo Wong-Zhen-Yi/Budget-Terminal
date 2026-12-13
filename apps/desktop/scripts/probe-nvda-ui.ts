@@ -1,20 +1,12 @@
-import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { join, relative, resolve } from 'node:path'
-import { build } from 'esbuild'
+import { runElectronUiProbe } from './lib/electronHarness.js'
 
-const require = createRequire(import.meta.url)
-const root = resolve(import.meta.dirname, '..')
-const scratch = await mkdtemp(join(tmpdir(), 'budget-nvda-ui-'))
-try {
-  const assets = join(root, 'out/renderer/assets')
-  const css = (await readdir(assets)).find(name => name.endsWith('.css'))
-  assert(css, 'Run npm run build first')
-  await writeFile(join(scratch, 'theme.css'), await readFile(join(assets, css)))
-  const bundle = await build({ stdin: { resolveDir: root, loader: 'tsx', contents: `
+await runElectronUiProbe({
+  prefix: 'budget-nvda-ui-',
+  label: 'NVDA UI probe',
+  width: 1400,
+  height: 840,
+  useContentSize: true,
+  rendererCode: `
     import { createRoot } from 'react-dom/client'
     import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
     import { NvdaPage } from './src/pages/NvdaPage'
@@ -81,50 +73,20 @@ try {
         check(section.scrollHeight <= section.clientHeight + 1 && section.scrollWidth <= section.clientWidth + 1, 'Clipped section: ' + section.className)
       }
     }
-  ` }, bundle: true, jsx: 'automatic', write: false, format: 'iife', loader: { '.css': 'empty' },
-    alias: { '@': join(root, 'src'), '@shared': join(root, 'electron/shared') }, define: { 'process.env.NODE_ENV': '"production"' } })
-  await writeFile(join(scratch, 'renderer.js'), bundle.outputFiles[0].text)
-  await writeFile(join(scratch, 'index.html'), '<!doctype html><html><head><link rel="stylesheet" href="theme.css"></head><body><div id="root" style="height:100vh;display:flex"></div><script>window.api = { platform: "win32" };</script><script src="renderer.js"></script></body></html>')
-  await writeFile(join(scratch, 'main.cjs'), `
-    const { app, BrowserWindow } = require('electron')
-    const fs = require('node:fs')
-    app.setPath('userData', ${JSON.stringify(join(scratch, 'userData'))})
-    app.whenReady().then(async () => {
-      const win = new BrowserWindow({ show: false, useContentSize: true, width: 1400, height: 840, webPreferences: { backgroundThrottling: false } })
-      try {
-        await win.loadFile(${JSON.stringify(join(scratch, 'index.html'))})
-        console.log(await win.webContents.executeJavaScript('window.runProbe()'))
-        for (const [width, height, fit] of [[1400,840,true],[1240,730,true],[720,790,false],[400,760,false]]) {
-          win.setContentSize(width, height)
-          await new Promise(resolve => setTimeout(resolve, 140))
-          const result = await win.webContents.executeJavaScript('try { window.verifyLayout(' + fit + '); "PASS" } catch (error) { error.message }')
-          if (width === 1240) {
-            await win.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })
-            await new Promise(resolve => setTimeout(resolve, 120))
-            fs.writeFileSync(${JSON.stringify(join(root, 'out/nvda-smoke.png'))}, (await win.webContents.capturePage()).toPNG())
-          }
-          if (result !== 'PASS') throw Error(width + 'x' + height + ': ' + result)
-        }
-        console.log('PASS: NVDA desktop, compact and narrow layouts')
-        app.exit(0)
-      } catch (error) { console.error(error); app.exit(1) }
-    })
-  `)
-  const env: NodeJS.ProcessEnv = { ...process.env, APPDATA: scratch, LOCALAPPDATA: scratch, BUDGET_TERMINAL_DATA_DIR: scratch }
-  delete env.ELECTRON_RUN_AS_NODE
-  const { code, output } = await new Promise<{ code: number | null; output: string }>((resolveRun, reject) => {
-    const child = spawn(require('electron') as string, [join(scratch, 'main.cjs')], { env, windowsHide: true })
-    let output = ''
-    child.stdout.on('data', data => { output += data })
-    child.stderr.on('data', data => { output += data })
-    const timer = setTimeout(() => { child.kill(); reject(Error('NVDA UI probe timed out')) }, 45_000)
-    child.once('error', error => { clearTimeout(timer); reject(error) })
-    child.once('close', code => { clearTimeout(timer); resolveRun({ code, output }) })
-  })
-  assert.equal(code, 0, output)
-  console.log(output.trim())
-} finally {
-  const location = relative(tmpdir(), scratch)
-  assert(location && !location.startsWith('..') && resolve(tmpdir(), location) === scratch)
-  await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
-}
+  `,
+  afterLoad: `
+    console.log(await win.webContents.executeJavaScript('window.runProbe()'))
+    for (const [width, height, fit] of [[1400,840,true],[1240,730,true],[720,790,false],[400,760,false]]) {
+      win.setContentSize(width, height)
+      await new Promise(resolve => setTimeout(resolve, 140))
+      const result = await win.webContents.executeJavaScript('try { window.verifyLayout(' + fit + '); "PASS" } catch (error) { error.message }')
+      if (width === 1240) {
+        await win.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })
+        await new Promise(resolve => setTimeout(resolve, 120))
+        fs.writeFileSync(path.join(root, 'out/nvda-smoke.png'), (await win.webContents.capturePage()).toPNG())
+      }
+      if (result !== 'PASS') throw Error(width + 'x' + height + ': ' + result)
+    }
+    console.log('PASS: NVDA desktop, compact and narrow layouts')
+  `,
+})

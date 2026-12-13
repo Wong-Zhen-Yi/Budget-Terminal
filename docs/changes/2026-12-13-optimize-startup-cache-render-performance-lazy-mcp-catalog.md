@@ -1,0 +1,1 @@
+Optimize startup/cache/render performance (lazy MCP catalog & Ajv compilation, unblocked desktop first paint, throttled cache touch RPCs, zero-copy cache reads, reduced shell/PageCache re-renders) and remove ~2,200 lines of dead code and duplicated boilerplate.

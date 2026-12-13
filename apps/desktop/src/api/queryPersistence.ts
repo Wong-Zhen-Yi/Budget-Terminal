@@ -164,8 +164,10 @@ async function transact<T>(
   }
 }
 
+const textEncoder = new TextEncoder()
+
 function jsonBytes(value: unknown): number {
-  return new TextEncoder().encode(JSON.stringify(value)).byteLength
+  return textEncoder.encode(JSON.stringify(value) ?? '').byteLength
 }
 
 // React Query keeps a result's data object until that query changes, but `dehydrate`
@@ -173,6 +175,17 @@ function jsonBytes(value: unknown): number {
 // by its data identity so a save does not serialize every retained history again.
 const dataSizes = new WeakMap<object, number>()
 const liveSnapshots = new WeakSet<object>()
+
+export function cachedPayloadBytes(data: unknown): number {
+  if (data && typeof data === 'object') {
+    const cached = dataSizes.get(data)
+    if (cached !== undefined) return cached
+    const bytes = jsonBytes(data)
+    dataSizes.set(data, bytes)
+    return bytes
+  }
+  return jsonBytes(data)
+}
 
 /** Internal provenance only: source refreshes/failures must retain normal persistence timing. */
 export function markLiveQuerySnapshot(snapshot: object): void {
@@ -422,14 +435,22 @@ export function createRendererQueryPersister({ database = DATABASE, throttleMs =
           }
         })
         if (!restored || currentGeneration !== generation) return undefined
-        const marked = markRestored({ ...restored, clientState: { ...restored.clientState, queries: restored.clientState.queries.filter(query => Date.now() - query.state.dataUpdatedAt <= retentionMs()) } })
+        const now = Date.now()
+        const maxAge = retentionMs()
+        const kept: SavedQuery[] = []
+        const expired: SavedQuery[] = []
+        for (const query of restored.clientState.queries) {
+          if (now - query.state.dataUpdatedAt <= maxAge) kept.push(query)
+          else expired.push(query)
+        }
+        const marked = markRestored({ ...restored, clientState: { ...restored.clientState, queries: kept } })
         stats.restored = marked.clientState.queries.length
-        stats.expiredOnRestore = restored.clientState.queries.length - stats.restored
-        stats.lastRestoredAt = Date.now()
+        stats.expiredOnRestore = expired.length
+        stats.lastRestoredAt = now
         if (!initialized && restored.incremental) {
           // Hydration reuses the weak data identities without retaining evicted histories.
           savedQueries = new Map([
-            ...restored.clientState.queries.filter(query => Date.now() - query.state.dataUpdatedAt > retentionMs()),
+            ...expired,
             ...marked.clientState.queries,
           ].map(query => [query.queryHash, savedMetadata(query)]))
           initialized = true

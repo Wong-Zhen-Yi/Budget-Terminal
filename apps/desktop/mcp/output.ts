@@ -14,8 +14,8 @@ export const failureSchema = { type: 'object' as const, required: ['error'], pro
 } } } }
 const failedEnvelopeSchema = { ...envelopeSchema, properties: { ...envelopeProperties, meta: { ...envelopeProperties.meta, properties: { ...envelopeProperties.meta.properties, freshness: { const: 'failed' } } } } }
 export function outputSchema(operation: string): NonNullable<Tool['outputSchema']> {
-  const raw = structuredClone((outputs as Record<string, Record<string, unknown>>)[operation])
-  if (!raw) {
+  const source = (outputs as Record<string, Record<string, unknown>>)[operation]
+  if (!source) {
     const data = operation === 'operationStatus'
       ? { type: 'object', required: ['state', 'durable', 'nextStep'], properties: { state: { enum: ['unknown', 'uncertain', 'completed', 'failed', 'refused'] }, durable: { type: 'boolean' }, nextStep: { type: 'string' } } }
       : { type: 'object', required: ['tickers', 'evidence'], properties: { tickers: { type: 'array', items: { type: 'string' } }, evidence: { type: 'object', additionalProperties: { type: 'object', anyOf: [envelopeSchema, failureSchema] } } } }
@@ -23,11 +23,13 @@ export function outputSchema(operation: string): NonNullable<Tool['outputSchema'
       { ...envelopeSchema, required: ['data', 'meta', 'errors', 'response'], properties: { ...envelopeProperties, response: { type: 'object' } } },
     ] }
   }
-  const definitions = raw.definitions as Record<string, Record<string, unknown>>
-  // Pixels travel in MCP image blocks, not in structuredContent.
-  for (const definition of Object.values(definitions)) {
+  const sourceDefinitions = source.definitions as Record<string, Record<string, unknown>>
+  // Pixels travel in MCP image blocks, not in structuredContent. Only clone definitions that contain base64.
+  let definitions = sourceDefinitions
+  for (const [name, definition] of Object.entries(sourceDefinitions)) {
     if (Array.isArray(definition.required) && (definition.properties as Record<string, unknown> | undefined)?.base64) {
-      definition.required = definition.required.filter(field => field !== 'base64')
+      if (definitions === sourceDefinitions) definitions = { ...sourceDefinitions }
+      definitions[name] = { ...definition, required: definition.required.filter(field => field !== 'base64') }
     }
   }
   return {
@@ -35,7 +37,7 @@ export function outputSchema(operation: string): NonNullable<Tool['outputSchema'
     anyOf: [
       failureSchema,
       failedEnvelopeSchema,
-      { $ref: raw.$ref },
+      { $ref: source.$ref },
       { ...envelopeSchema, required: ['data', 'meta', 'errors', 'response'], properties: { ...envelopeProperties, response: {
         type: 'object', required: ['mode', 'maxBytes', 'omitted', 'sampled'], properties: {
           mode: { enum: ['full', 'summary'] }, maxBytes: { type: 'number' }, omitted: { type: 'boolean' }, sampled: { type: 'boolean' },
