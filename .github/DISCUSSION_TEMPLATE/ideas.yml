@@ -1,0 +1,22 @@
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share an idea for Budget Terminal. Half-formed ideas are welcome here;
+        if it firms up, we can turn it into a feature request or issue.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What would you like Budget Terminal to do, and why would it help?
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: How would you use it?
+      description: The workflow this fits into, and how often you would reach for it.
+    validations:
+      required: false

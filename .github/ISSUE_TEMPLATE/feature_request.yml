@@ -1,0 +1,47 @@
+name: Feature request
+description: Suggest an idea or improvement for Budget Terminal
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. The most useful feature requests describe
+        the workflow you are trying to complete, so please start there.
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do?
+      description: Describe the workflow or problem, and where Budget Terminal falls short today.
+      placeholder: "I research a ticker, then I want to..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+      description: Your proposed change. Screenshots, sketches, or examples from other tools help.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Budget Terminal is this about?
+      options:
+        - Markets and research
+        - Charts, options, quant, or backtests
+        - Portfolio and personal finance
+        - Agents or local MCP tools
+        - Mobile access
+        - Install, updates, or packaging
+        - Documentation
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have tried
+      description: Workarounds, other apps, or spreadsheets you use for this today.
+    validations:
+      required: false
