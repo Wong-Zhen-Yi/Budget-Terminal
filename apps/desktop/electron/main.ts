@@ -514,10 +514,15 @@ function startServices(report: (stage: string) => void = () => {}) {
     await sync.startCloudSync()
     // Resolve paths and take ownership before a service opens its persistent cache.
     report('services')
-    const { registerIpcHandlers } = await import('./ipc/handlers.js')
-    const { cache } = await import('./services/cache.js')
-    closeYahooWorker = (await import('./services/yahoo/client.js')).closeYahooWorker
-    closeDefeatBetaDecoder = (await import('./services/defeatbeta/decoder.js')).closeDefeatBetaDecoder
+    const [{ registerIpcHandlers }, { cache }, yahooClient, defeatBetaDecoder, quantWorker] = await Promise.all([
+      import('./ipc/handlers.js'),
+      import('./services/cache.js'),
+      import('./services/yahoo/client.js'),
+      import('./services/defeatbeta/decoder.js'),
+      import('./services/quantWorker.js'),
+    ])
+    closeYahooWorker = yahooClient.closeYahooWorker
+    closeDefeatBetaDecoder = defeatBetaDecoder.closeDefeatBetaDecoder
     const readMemoryScale = createMemoryScaleReader(() => process.getSystemMemoryInfo(), process.platform)
     const updateCacheBudget = () => {
       const scale = readMemoryScale()
@@ -530,7 +535,7 @@ function startServices(report: (stage: string) => void = () => {}) {
       clearInterval(cacheBudgetTimer)
       return cache.close()
     }
-    closeQuantWorker = (await import('./services/quantWorker.js')).closeQuantWorker
+    closeQuantWorker = quantWorker.closeQuantWorker
     report('ipc-registration')
     disposeIpc = registerIpcHandlers((event) => {
       const frame = event.senderFrame

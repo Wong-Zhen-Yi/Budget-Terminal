@@ -1,5 +1,6 @@
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { MEMORY_SAMPLE_MS, QUERY_MEMORY_BUDGET } from '@shared/memoryPolicy'
+import { cachedPayloadBytes as payloadBytes } from './queryPersistence'
 
 const pins = new WeakMap<QueryClient, Map<string, Set<object | undefined>>>()
 const retiredOwners = new WeakSet<object>()
@@ -7,17 +8,6 @@ const completed = new WeakSet<QueryClient>()
 const maintenance = new WeakMap<QueryClient, Set<() => void>>()
 export const QUERY_IDLE_MS = 15 * 60_000
 const localRoots = new Set(['browser', 'agents', 'agentImages', 'notifications', 'articles', 'portfolio', 'cards', 'settings', 'personalFinance', 'cloudSyncStatus', 'marketApiKeys', 'mcpStatus', 'appMetrics', 'apiUsage', 'cacheStatus'])
-const payloadSizes = new WeakMap<object, number>()
-
-function payloadBytes(data: unknown): number {
-  if (data && typeof data === 'object') {
-    const previous = payloadSizes.get(data)
-    if (previous !== undefined) return previous
-  }
-  const bytes = new TextEncoder().encode(JSON.stringify(data) ?? '').byteLength
-  if (data && typeof data === 'object') payloadSizes.set(data, bytes)
-  return bytes
-}
 
 export interface QueryMemoryStats {
   pinnedBytes: number; pinnedQueries: number

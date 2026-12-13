@@ -1837,131 +1837,10 @@ export interface TradingVolumesRequest extends BackgroundRequest {
 
 /* ------------------------------------------------------------------ signals */
 
-export type SignalClass = 'NONE' | 'WATCH' | 'LONG' | 'STRONG_LONG'
-
-export type SignalTradeStatus =
-  | 'NONE'
-  | 'WATCH'
-  | 'VALID_LONG'
-  | 'TOO_EXTENDED'
-  /** The US session is shut, so the intraday blocks were not scored. Not a feed failure. */
-  | 'MARKET_CLOSED'
-  | 'STALE_DATA'
-  | 'INSUFFICIENT_HISTORY'
-  | 'DATA_ERROR'
-
-export type SignalsFilter =
-  | 'all'
-  | 'strong'
-  | 'long'
-  | 'watch'
-  | 'blocked'
-  | 'market_closed'
-  | 'stale'
-  | 'too_new'
-  | 'error'
-
-/** Where the broad market sits, and the class thresholds that follow from it. */
-export type SignalRegimeLabel = 'RISK_ON' | 'NEUTRAL' | 'RISK_OFF'
-
 export interface SignalsPageSettings {
   filter: 'all' | DayTradingStatus
   setup: 'all' | DayTradingSetup
   search: string
-}
-
-export interface SignalReason {
-  name: string
-  group: 'trend' | 'momentum' | 'volume' | 'entry' | 'relative' | 'regime'
-  passed: boolean
-  points: number
-  description: string
-  value: number | null
-  reference: number | null
-  weight: number
-}
-
-/** The trade plan a signal implies, all in the ticker's own currency. */
-export interface SignalRisk {
-  entry: number | null
-  stop: number | null
-  target: number | null
-  riskPerShare: number | null
-  rewardPerShare: number | null
-  rewardToRisk: number | null
-  stopDistanceAtr: number | null
-  atrPct: number | null
-  /** Position value as a share of capital that risks one budget unit on this stop. */
-  positionSizePct: number | null
-}
-
-export interface SignalRegime {
-  label: SignalRegimeLabel
-  score: number
-  maxScore: number
-  fraction: number
-  longThreshold: number
-  strongThreshold: number
-  reasons: SignalReason[]
-  indicators: Record<string, number | string | null>
-  warnings: string[]
-}
-
-export interface SignalBacktestBand {
-  band: string
-  samples: number
-  hitRate: number
-  meanForwardReturn: number
-  medianForwardReturn: number
-}
-
-/** Measured forward returns of the daily sub-model, by score band. */
-export interface SignalValidation {
-  horizonSessions: number
-  tickers: number
-  samples: number
-  bands: SignalBacktestBand[]
-}
-
-export interface SignalTimeframeBar {
-  asOf: string | null
-  partial: boolean
-  dropped: boolean
-}
-
-export interface SignalResult {
-  ticker: string
-  timestamp: string
-  price: number | null
-  rawScore: number
-  maxScore: number
-  trendScore: number
-  trendMaxScore: number
-  momentumScore: number
-  momentumMaxScore: number
-  volumeScore: number
-  volumeMaxScore: number
-  entryScore: number
-  entryMaxScore: number
-  relativeScore: number
-  relativeMaxScore: number
-  regimeScore: number
-  regimeMaxScore: number
-  risk: SignalRisk | null
-  signal: SignalClass
-  tradeStatus: SignalTradeStatus
-  /**
-   * The US session was shut when this was scored, so the 22 intraday points were
-   * unreachable rather than failed. The class is still capped at WATCH and `maxScore` is
-   * still 100 — only the displayed denominator narrows, and only for presentation.
-   */
-  marketClosed: boolean
-  reasons: SignalReason[]
-  warnings: string[]
-  indicators: Record<string, number | string | null>
-  timeframeStatus: Record<string, string>
-  timeframeBars: Record<string, SignalTimeframeBar>
-  error: string
 }
 
 export interface SignalCandidate {
@@ -1977,24 +1856,6 @@ export interface SignalCandidate {
   dailyPreScore: number
   qualityRank: number
   reasons: string[]
-}
-
-export interface LegacySignalsPayload {
-  candidates: SignalCandidate[]
-  results: SignalResult[]
-  source: string
-  sourcedAt: string
-  startedAt: string
-  completedAt: string
-  sourceCandidateCount: number
-  prefilteredCount: number
-  confirmedCount: number
-  rejectedCandidateCount: number
-  passedFilterCount: number
-  regime: SignalRegime
-  validation: SignalValidation[]
-  errors: Record<string, string>
-  universeFromCache: boolean
 }
 
 export interface SignalsRequest extends BackgroundRequest {

@@ -14,10 +14,12 @@ import {
 
 interface PageCacheProps {
   activeTab: string
+  /** False when the active page is covered by an overlay (picker, privacy mask). */
+  pageInteractive?: boolean
   /** Preserve the user's page (including scroll/form state) during MCP captures. */
   retainedTab?: string
   visibleIds: readonly string[]
-  renderPage: (tabId: string) => ReactNode
+  renderPage: (tabId: string, active: boolean) => ReactNode
 }
 
 /** Hidden chart trees retain sizeable canvas/GPU resources, so keep only recent pages. */
@@ -113,7 +115,7 @@ class PageErrorBoundary extends Component<{
   }
 }
 
-export const PageCache = memo(function PageCache({ activeTab, retainedTab, visibleIds, renderPage }: PageCacheProps) {
+export const PageCache = memo(function PageCache({ activeTab, pageInteractive = true, retainedTab, visibleIds, renderPage }: PageCacheProps) {
   const [retained, setRetained] = useState([activeTab])
   const scrolls = useRef(new Map<string, ScrollPositions>())
   let heavy = 0
@@ -138,7 +140,7 @@ export const PageCache = memo(function PageCache({ activeTab, retainedTab, visib
         <PageFrame tabId={id} active={id === activeTab} positions={positions}>
           <PageErrorBoundary tabId={id}>
             <Suspense fallback={<p className="p-6 text-sm text-text-muted">Opening page…</p>}>
-              <CachedPage tabId={id} renderPage={renderPage} />
+              <CachedPage tabId={id} active={id === activeTab && pageInteractive} renderPage={renderPage} />
             </Suspense>
           </PageErrorBoundary>
         </PageFrame>
@@ -148,9 +150,10 @@ export const PageCache = memo(function PageCache({ activeTab, retainedTab, visib
 })
 
 // Shell notices, loading progress and status updates must not redraw page tables.
-const CachedPage = memo(function CachedPage({ tabId, renderPage }: {
+const CachedPage = memo(function CachedPage({ tabId, active, renderPage }: {
   tabId: string
-  renderPage: (tabId: string) => ReactNode
+  active: boolean
+  renderPage: (tabId: string, active: boolean) => ReactNode
 }) {
-  return renderPage(tabId)
+  return renderPage(tabId, active)
 })

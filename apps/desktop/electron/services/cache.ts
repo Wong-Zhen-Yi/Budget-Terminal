@@ -115,6 +115,7 @@ export class TtlCache {
   private closing?: Promise<void>
   private readonly writes = new Set<Promise<void>>()
   private readonly loads = new Map<string, object>()
+  private readonly lastTouched = new Map<string, number>()
   private readonly counters = { hits: 0, misses: 0, expired: 0, loads: 0, forced: 0, errors: 0 }
   private lastError?: string
 
@@ -195,7 +196,7 @@ export class TtlCache {
         if (revision !== reads.revision) return this.get<T>(key, { allowStale, observe })
         if (row) {
           let document: unknown
-          try { document = deserialize(Buffer.from(row.value)) } catch {
+          try { document = deserialize(row.value) } catch {
             await this.delete(key)
             return null
           }
@@ -235,7 +236,10 @@ export class TtlCache {
       this.entries.delete(key)
       this.entries.set(key, entry)
     }
-    void this.persist({ kind: 'touch', key, now })
+    if (now - (this.lastTouched.get(key) ?? 0) >= 15_000) {
+      this.lastTouched.set(key, now)
+      void this.persist({ kind: 'touch', key, now })
+    }
     const snapshot: SourceSnapshot = {
       fetchedAt: Math.min(entry.storedAt, entry.snapshot?.fetchedAt ?? entry.storedAt),
       asOf: entry.snapshot?.asOf,
@@ -301,6 +305,7 @@ export class TtlCache {
     const reading = this.reads.get(key)
     if (reading) reading.revision += 1
     this.versions.delete(key)
+    this.lastTouched.delete(key)
     await this.persist({ kind: 'delete', key })
   }
 
@@ -312,6 +317,7 @@ export class TtlCache {
     this.failures.clear()
     this.versions.clear()
     this.loads.clear()
+    this.lastTouched.clear()
     await this.persist({ kind: 'clear' })
   }
 

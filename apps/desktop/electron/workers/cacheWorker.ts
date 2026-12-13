@@ -22,7 +22,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS cache_entries (
   last_accessed INTEGER NOT NULL, size_bytes INTEGER NOT NULL, retention TEXT NOT NULL, schema_version INTEGER NOT NULL
 )`)
 db.exec(`DELETE FROM cache_entries WHERE schema_version != ${CACHE_SCHEMA_VERSION}`)
-db.exec('CREATE INDEX IF NOT EXISTS cache_entries_size_bytes ON cache_entries(size_bytes)')
+db.exec('CREATE INDEX IF NOT EXISTS cache_entries_size_bytes ON cache_entries(size_bytes); CREATE INDEX IF NOT EXISTS cache_entries_retention_accessed ON cache_entries(retention, last_accessed)')
 const select = db.prepare('SELECT value, stored_at, ttl_ms FROM cache_entries WHERE key = ? AND schema_version = ?')
 const size = db.prepare('SELECT size_bytes, retention FROM cache_entries WHERE key = ?')
 const sum = () => (db.prepare('SELECT COALESCE(SUM(size_bytes), 0) AS total FROM cache_entries').get() as { total: number }).total

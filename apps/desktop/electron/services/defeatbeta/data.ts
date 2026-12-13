@@ -89,21 +89,6 @@ export async function publishedAdjustedPrices(symbol: string, start: Date, end?:
   return { ...prices, rows, meta: { ...prices.meta, adjustmentBasis: 'cash dividends on split-adjusted closes' } }
 }
 
-export async function publishedPrices(symbol: string, start: Date, client = defeatBeta) {
-  const result = await backupPrices(symbol, start, undefined, client)
-  requireRecentPublication(result.updatedAt)
-  requireRecentPublication(result.asOf)
-  publishedObservation(result.asOf)
-  return result
-}
-
-export async function publishedSummary(symbol: string, client = defeatBeta) {
-  const result = await backupSummary(symbol, client)
-  requireRecentPublication(result.asOf)
-  publishedObservation(result.asOf)
-  return result
-}
-
 const ITEM_ALIASES: Record<string, string> = {
   basic_eps: 'basicEPS', diluted_eps: 'dilutedEPS',
   net_income_attributable_to_parent_company_shareholders: 'netIncome',
@@ -129,73 +114,4 @@ export async function backupStatements(symbol: string, period: 'annual' | 'quart
   const rows = normalizeStatements(result.rows, period, start)
   if (!rows.length) throw new Error(`DefeatBeta has no ${period} statements for ${symbol}.`)
   return { rows, asOf: result.updatedAt }
-}
-
-/** Populate only reported fields; analyst forecasts, holders and live metrics stay absent. */
-export async function backupSummary(symbol: string, client = defeatBeta) {
-  const [profileResult, company] = await Promise.all([client.rows('stock_profile', symbol), client.company(symbol)])
-  const profile = profileResult.rows.at(-1)!
-  const [prices, statements, sharesResult] = await Promise.allSettled([
-    backupPrices(symbol, new Date(Date.now() - 14 * 86_400_000), undefined, client),
-    client.rows('stock_statement', symbol),
-    client.rows('stock_shares_outstanding', symbol),
-  ])
-  const latest = prices.status === 'fulfilled' ? prices.value.rows.at(-1) : undefined
-  const previous = prices.status === 'fulfilled' ? prices.value.rows.at(-2) : undefined
-  const ttm: DataRow = {}
-  if (statements.status === 'fulfilled') for (const row of statements.value.rows) {
-    if (row.report_date === 'TTM' && row.period_type === 'quarterly' && typeof row.item_name === 'string') {
-      ttm[row.item_name] = number(row.item_value)
-    }
-  }
-  const annual = statements.status === 'fulfilled'
-    ? normalizeStatements(statements.value.rows, 'annual', new Date(0)).at(-1) ?? {} : {}
-  const quarters = statements.status === 'fulfilled' ? normalizeStatements(statements.value.rows, 'quarterly', new Date(0)) : []
-  const latestQuarter = quarters.at(-1)
-  const lastYearDate = latestQuarter?.date instanceof Date ? new Date(latestQuarter.date) : undefined
-  lastYearDate?.setUTCFullYear(lastYearDate.getUTCFullYear() - 1)
-  const yearAgoQuarter = quarters.find(row => row.date instanceof Date && row.date.getTime() === lastYearDate?.getTime())
-  const latestRevenue = number(latestQuarter?.totalRevenue)
-  const yearAgoRevenue = number(yearAgoQuarter?.totalRevenue)
-  const shareRows = sharesResult.status === 'fulfilled' ? sharesResult.value.rows
-    .filter(row => date(row.report_date) !== null && (!latest || date(row.report_date)! <= latest.time * 1000))
-    .sort((a, b) => String(a.report_date).localeCompare(String(b.report_date))) : []
-  const shares = number(shareRows.at(-1)?.shares_outstanding)
-  const marketCap = shares !== null && latest?.close ? shares * latest.close : undefined
-  const financialCurrency = typeof company.financial_currency === 'string' ? company.financial_currency : undefined
-  const ratio = (top: unknown, bottom: unknown) => {
-    const numerator = number(top)
-    const denominator = number(bottom)
-    return numerator !== null && denominator !== null && denominator > 0 ? numerator / denominator : undefined
-  }
-  const trailingPE = financialCurrency === 'USD' ? ratio(latest?.close, ttm.diluted_eps) : undefined
-  const financialData = { financialCurrency, currentPrice: latest?.close,
-    revenueGrowth: latestRevenue !== null && yearAgoRevenue !== null && yearAgoRevenue > 0 ? latestRevenue / yearAgoRevenue - 1 : undefined,
-    totalRevenue: ttm.total_revenue, ebitda: ttm.ebitda, freeCashflow: ttm.free_cash_flow,
-    operatingCashflow: ttm.operating_cash_flow,
-    grossMargins: ratio(ttm.gross_profit, ttm.total_revenue),
-    operatingMargins: ratio(ttm.operating_income, ttm.total_revenue),
-    profitMargins: ratio(ttm.net_income_common_stockholders, ttm.total_revenue),
-    totalDebt: annual.totalDebt, totalCash: annual.cashCashEquivalentsAndShortTermInvestments }
-  const summary = {
-    price: { symbol, shortName: company.title ?? symbol, longName: company.title ?? symbol,
-      quoteType: company.ticker === symbol ? 'EQUITY' : undefined, marketCap,
-      // Dataset contains US listings in USD; financial reporting currency is separate.
-      currency: 'USD', regularMarketPrice: latest?.close, regularMarketPreviousClose: previous?.close,
-      regularMarketTime: latest ? new Date(latest.time * 1000) : undefined, regularMarketVolume: latest?.volume },
-    summaryDetail: { currency: 'USD', previousClose: previous?.close, volume: latest?.volume, marketCap, trailingPE,
-      priceToSalesTrailing12Months: financialCurrency === 'USD' ? ratio(marketCap, ttm.total_revenue) : undefined },
-    financialData,
-    defaultKeyStatistics: { netIncomeToCommon: ttm.net_income_common_stockholders, sharesOutstanding: shares,
-      trailingEps: financialCurrency === 'USD' ? ttm.diluted_eps : undefined },
-    assetProfile: { address1: profile.address, city: profile.city, country: profile.country, phone: profile.phone,
-      zip: profile.zip, sector: profile.sector, industry: profile.industry, website: profile.web_site,
-      longBusinessSummary: profile.long_business_summary, fullTimeEmployees: number(profile.full_time_employees) },
-  }
-  const limitations = ['Market cap uses the latest reported shares. Analyst targets, ownership, calendar, options and live metrics are unavailable.']
-  if (prices.status === 'rejected') limitations.push(`Price unavailable: ${String(prices.reason)}`)
-  if (statements.status === 'rejected') limitations.push(`Statements unavailable: ${String(statements.reason)}`)
-  if (sharesResult.status === 'rejected') limitations.push(`Shares unavailable: ${String(sharesResult.reason)}`)
-  return { summary, asOf: Math.min(profileResult.updatedAt, prices.status === 'fulfilled' ? prices.value.asOf : Infinity),
-    limitations: limitations.join(' ') }
 }

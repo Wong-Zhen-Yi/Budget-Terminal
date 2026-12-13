@@ -9,8 +9,7 @@ import { useDashboard } from '@/stores/dashboard'
 import { useChartsStore } from '@/stores/charts'
 import { useDataHealth } from '@/stores/dataHealth'
 
-/** Always mounted: observing holding queries protects them from idle eviction. */
-export function PortfolioChartsStatus({ enabled }: { enabled: boolean }) {
+function usePortfolioChartQueries(enabled: boolean) {
   const portfolio = usePortfolio()
   const restoring = useIsRestoring()
   const startupStarted = useDataHealth(state => state.startup !== null)
@@ -18,7 +17,6 @@ export function PortfolioChartsStatus({ enabled }: { enabled: boolean }) {
   const interval = useChartsStore(state => state.interval)
   const range = useChartsStore(state => state.range)
   const multiInterval = useChartsStore(state => state.multiInterval)
-  const now = useSnapshotClock()
   const targets = useMemo(() => portfolioChartTargets(portfolio.data?.data, { timeframe, interval, range, multiInterval }),
     [portfolio.data?.data, timeframe, interval, range, multiInterval])
   const results = useQueries({ queries: targets.map(target => ({
@@ -47,6 +45,20 @@ export function PortfolioChartsStatus({ enabled }: { enabled: boolean }) {
       }] : []))
     }
   }, [targets, results])
+
+  return { targets, results }
+}
+
+/** Headless shell mount: keeps holding queries observed without a 30s clock tick or hidden DOM. */
+export function PortfolioChartsObserver({ enabled }: { enabled: boolean }) {
+  usePortfolioChartQueries(enabled)
+  return null
+}
+
+/** Always mounted: observing holding queries protects them from idle eviction. */
+export function PortfolioChartsStatus({ enabled }: { enabled: boolean }) {
+  const now = useSnapshotClock()
+  const { targets, results } = usePortfolioChartQueries(enabled)
 
   if (!targets.length) return null
   let ready = 0

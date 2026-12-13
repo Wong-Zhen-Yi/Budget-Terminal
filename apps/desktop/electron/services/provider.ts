@@ -380,129 +380,83 @@ const emptyChart = (symbol: string, timeframe: ChartRequest['timeframe']): Chart
   indicators: { ma200: [], rsi: [], rsiMa: [] },
 })
 
-function calendarEnvelope<T>(result: CalendarFetchResult<T>, source: string): Envelope<T> {
-  const failureReason = result.errors.map((entry) => entry.reason).join(' | ')
-  return {
-    data: result.payload,
-    meta: {
-      source,
-      freshness: result.stale
-        ? 'stale'
-        : result.errors.length
-          ? 'partial'
-          : result.fromCache
-            ? 'cached'
-            : 'fresh',
-      fetchedAt: Date.now() - result.cacheAgeSeconds * 1000,
-      cacheAgeSeconds: result.cacheAgeSeconds,
-      ...(failureReason ? { failureReason } : {}),
-    },
-    errors: result.errors,
-  }
-}
-
-/**
- * A Valuation load is `partial`, never `failed`, once it has a quote.
- *
- * A missing risk-free rate or a missing statement block still leaves a usable model — the
- * required return falls back to the heuristic and the derivation says so in its caveats —
- * so the page shows its own warnings rather than blanking. Only a symbol with no quote at
- * all throws, and that lands in the catch below.
- */
-function economicEnvelope(result: EconomicFetchResult): Envelope<EconomicPayload> {
-  const errors = economicErrors(result.payload)
-  const failureReason = errors.map((entry) => entry.reason).join(' | ')
-  return {
-    data: result.payload,
-    meta: meta(
-      ECONOMIC_SOURCE,
-      result.stale
-        ? 'stale'
-        : errors.length
-          ? 'partial'
-          : result.fromCache
-            ? 'cached'
-            : 'fresh',
-      {
-        cacheAgeSeconds: result.cacheAgeSeconds,
-        ...(failureReason ? { failureReason } : {}),
-      },
-    ),
-    errors,
-  }
-}
-
-function institutionEnvelope<T extends { warnings: string[] }>(
-  result: InstitutionFetchResult<T>,
+function cachedEnvelope<T>(
+  data: T,
+  source: string,
+  { stale, fromCache, cacheAgeSeconds, errors, failureReason, fetchedAt }: {
+    stale: boolean
+    fromCache: boolean
+    cacheAgeSeconds: number
+    errors: Envelope<T>['errors']
+    failureReason?: string
+    fetchedAt?: number
+  },
 ): Envelope<T> {
-  const warnings = [...result.payload.warnings]
-  if (result.warning) {
-    warnings.push(`Live DATAROMA refresh failed; showing cached data. ${result.warning}`)
-  }
-  const errors = warnings.map((reason) => err(INSTITUTIONS_SOURCE, reason, 'institutions'))
-  const data = { ...result.payload, warnings }
+  const freshness = stale ? 'stale' : errors.length ? 'partial' : fromCache ? 'cached' : 'fresh'
+  const reason = failureReason ?? errors.map((entry) => entry.reason).join(' | ')
+  const extra = { cacheAgeSeconds, ...(reason ? { failureReason: reason } : {}) }
   return {
     data,
-    meta: meta(
-      INSTITUTIONS_SOURCE,
-      result.stale
-        ? 'stale'
-        : errors.length
-          ? 'partial'
-          : result.fromCache
-            ? 'cached'
-            : 'fresh',
-      {
-        cacheAgeSeconds: result.cacheAgeSeconds,
-        ...(errors[0] ? { failureReason: errors[0].reason } : {}),
-      },
-    ),
+    meta: fetchedAt !== undefined ? { source, freshness, fetchedAt, ...extra } : meta(source, freshness, extra),
     errors,
   }
 }
 
-function valuationEnvelope(result: ValuationFetchResult): Envelope<ValuationPayload> {
-  const failureReason = result.errors.map((entry) => entry.reason).join(' | ')
-  return {
-    data: result.payload,
-    meta: meta(
-      VALUATION_SOURCE,
-      result.stale
-        ? 'stale'
-        : result.errors.length
-          ? 'partial'
-          : result.fromCache
-            ? 'cached'
-            : 'fresh',
-      {
-        cacheAgeSeconds: result.cacheAgeSeconds,
-        ...(failureReason ? { failureReason } : {}),
-      },
-    ),
-    errors: result.errors,
-  }
+const calendarEnvelope = <T>(result: CalendarFetchResult<T>, source: string): Envelope<T> =>
+  cachedEnvelope(result.payload, source, { ...result, fetchedAt: Date.now() - result.cacheAgeSeconds * 1000 })
+
+const economicEnvelope = (result: EconomicFetchResult): Envelope<EconomicPayload> =>
+  cachedEnvelope(result.payload, ECONOMIC_SOURCE, { ...result, errors: economicErrors(result.payload) })
+
+function institutionEnvelope<T extends { warnings: string[] }>(result: InstitutionFetchResult<T>): Envelope<T> {
+  const warnings = result.warning
+    ? [...result.payload.warnings, `Live DATAROMA refresh failed; showing cached data. ${result.warning}`]
+    : [...result.payload.warnings]
+  const errors = warnings.map((reason) => err(INSTITUTIONS_SOURCE, reason, 'institutions'))
+  return cachedEnvelope({ ...result.payload, warnings }, INSTITUTIONS_SOURCE, {
+    ...result, errors, failureReason: errors[0]?.reason ?? '',
+  })
 }
 
-function upDownEnvelope(result: UpDownFetchResult): Envelope<UpDownPayload> {
-  const failureReason = result.errors.map((entry) => entry.reason).join(' | ')
-  return {
-    data: result.payload,
-    meta: meta(
-      UP_DOWN_SOURCE,
-      result.stale
-        ? 'stale'
-        : result.errors.length
-          ? 'partial'
-          : result.fromCache
-            ? 'cached'
-            : 'fresh',
-      {
-        cacheAgeSeconds: result.cacheAgeSeconds,
-        ...(failureReason ? { failureReason } : {}),
-      },
-    ),
-    errors: result.errors,
-  }
+const valuationEnvelope = (result: ValuationFetchResult): Envelope<ValuationPayload> =>
+  cachedEnvelope(result.payload, VALUATION_SOURCE, result)
+
+const upDownEnvelope = (result: UpDownFetchResult): Envelope<UpDownPayload> =>
+  cachedEnvelope(result.payload, UP_DOWN_SOURCE, result)
+
+function wrapMutation<T>(
+  run: () => Promise<T>,
+  read: () => Promise<T>,
+  empty: T,
+  source: string,
+  operation: string,
+): Promise<Envelope<T>> {
+  return withAutomaticBackup(async () => {
+    try {
+      return ok(await run(), source)
+    } catch (error) {
+      const reason = describeError(error)
+      const current = await read().catch(() => empty)
+      if (error instanceof RecordRevisionError) return failed(current, reason, source)
+      return partial(current, [err(source, reason, operation)], source, reason)
+    }
+  })
+}
+
+async function clearAllCaches(): Promise<void> {
+  await cache.clear()
+  await clearLatestSignals()
+  await clearLatestQuant()
+  await clearCalendarCaches()
+  await clearSecCaches()
+  await clearUpDownCaches()
+  await clearRiskFreeCache()
+  await clearEconomicCache()
+  await clearMoneyCache()
+  await clearInstitutionCaches()
+  await clearYouTubeCache()
+  await clearIpoCache()
+  await clearPoliticsCache()
 }
 
 export const rawMarketServices: MarketServiceImplementation = {
@@ -938,25 +892,8 @@ export const rawMarketServices: MarketServiceImplementation = {
     }
   },
 
-  async mutatePortfolio(mutation) {
-    return withAutomaticBackup(async () => {
-      try {
-        return ok(await mutatePortfolios(mutation), 'portfolio store')
-      } catch (error) {
-        // A rejected edit (duplicate ticker, last portfolio, portfolio cap) is a normal
-        // outcome, so return the unchanged document with the reason attached rather than
-        // throwing across the IPC boundary.
-        const reason = describeError(error)
-        const current = await readPortfolios().catch(() => emptyPortfolio)
-        if (error instanceof RecordRevisionError) return failed(current, reason, 'portfolio store')
-        return partial(
-          current,
-          [err('portfolio store', reason, mutation.type)],
-          'portfolio store',
-          reason,
-        )
-      }
-    })
+  mutatePortfolio(mutation) {
+    return wrapMutation(() => mutatePortfolios(mutation), readPortfolios, emptyPortfolio, 'portfolio store', mutation.type)
   },
 
   async cards() {
@@ -967,17 +904,8 @@ export const rawMarketServices: MarketServiceImplementation = {
     }
   },
 
-  async mutateCards(mutation) {
-    return withAutomaticBackup(async () => {
-      try {
-        return ok(await mutateCards(mutation), 'cards store')
-      } catch (error) {
-        const reason = describeError(error)
-        const current = await readCards().catch(() => emptyCards)
-        if (error instanceof RecordRevisionError) return failed(current, reason, 'cards store')
-        return partial(current, [err('cards store', reason, mutation.type)], 'cards store', reason)
-      }
-    })
+  mutateCards(mutation) {
+    return wrapMutation(() => mutateCards(mutation), readCards, emptyCards, 'cards store', mutation.type)
   },
 
   async cardsPerformance(request) {
@@ -1003,25 +931,8 @@ export const rawMarketServices: MarketServiceImplementation = {
     }
   },
 
-  async mutatePersonalFinance(mutation) {
-    return withAutomaticBackup(async () => {
-      try {
-        return ok(await mutatePersonalFinance(mutation), 'portfolio store')
-      } catch (error) {
-        // Same contract as the portfolio writes: a refused edit (blank description, row
-        // cap, a row someone else already deleted) is a normal outcome, so the unchanged
-        // section comes back with the reason attached.
-        const reason = describeError(error)
-        const current = await readPersonalFinance().catch(() => emptyFinance)
-        if (error instanceof RecordRevisionError) return failed(current, reason, 'portfolio store')
-        return partial(
-          current,
-          [err('portfolio store', reason, mutation.type)],
-          'portfolio store',
-          reason,
-        )
-      }
-    })
+  mutatePersonalFinance(mutation) {
+    return wrapMutation(() => mutatePersonalFinance(mutation), readPersonalFinance, emptyFinance, 'portfolio store', mutation.type)
   },
 
   async fx({ force }) {
@@ -1762,18 +1673,7 @@ export const rawMarketServices: MarketServiceImplementation = {
   },
 
   async mutateSettings(mutation) {
-    const result = await withAutomaticBackup(async () => {
-      try {
-        return ok(await mutateSettings(mutation), SETTINGS_SOURCE)
-      } catch (error) {
-        // Same contract as the portfolio writes: hiding Settings, or moving a tab past
-        // the end of the list, comes back as the unchanged document plus a reason.
-        const reason = describeError(error)
-        const current = await readSettings().catch(() => emptySettings)
-        if (error instanceof RecordRevisionError) return failed(current, reason, SETTINGS_SOURCE)
-        return partial(current, [err(SETTINGS_SOURCE, reason, mutation.type)], SETTINGS_SOURCE, reason)
-      }
-    })
+    const result = await wrapMutation(() => mutateSettings(mutation), readSettings, emptySettings, SETTINGS_SOURCE, mutation.type)
     return { ...result, data: { ...result.data, automaticBackup: automaticBackupStatus() } }
   },
 
@@ -1824,19 +1724,7 @@ export const rawMarketServices: MarketServiceImplementation = {
       try {
         const rollback = await clearSavedRecords()
         // Cached market data outlives the book it was fetched for, so drop it too.
-        await cache.clear()
-        await clearLatestSignals()
-        await clearLatestQuant()
-        await clearCalendarCaches()
-        await clearSecCaches()
-        await clearUpDownCaches()
-        await clearRiskFreeCache()
-        await clearEconomicCache()
-        await clearMoneyCache()
-        await clearInstitutionCaches()
-        await clearYouTubeCache()
-        await clearIpoCache()
-        await clearPoliticsCache()
+        await clearAllCaches()
         return ok(
           {
             action: 'clearUserData' as const,
@@ -1856,19 +1744,7 @@ export const rawMarketServices: MarketServiceImplementation = {
 
   async resetCache() {
     try {
-      await cache.clear()
-      await clearLatestSignals()
-      await clearLatestQuant()
-      await clearCalendarCaches()
-      await clearSecCaches()
-      await clearUpDownCaches()
-      await clearRiskFreeCache()
-      await clearEconomicCache()
-      await clearMoneyCache()
-      await clearInstitutionCaches()
-      await clearYouTubeCache()
-      await clearIpoCache()
-      await clearPoliticsCache()
+      await clearAllCaches()
       return ok(
         {
           action: 'resetCache' as const,
