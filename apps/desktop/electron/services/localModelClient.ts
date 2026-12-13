@@ -68,6 +68,20 @@ export function localEfforts(model: Pick<LocalModel, 'thinking' | 'efforts' | 'o
   return { modes: model.efforts, initial: model.overrides.medium ?? weaker ?? model.efforts[0] }
 }
 
+const DEFAULT_LOCAL_RESPONSE: Record<string, Record<string, unknown>> = {
+  budget_terminal_economic: {
+    collection: 'rows',
+    fields: ['seriesId', 'label', 'group', 'units', 'latest', 'latestDate', 'prior', 'change', 'yoy'],
+    limit: 60,
+  },
+}
+
+export function toolArguments(name: string, raw: string): Record<string, unknown> {
+  const args = objectArguments(raw)
+  if (args.response === undefined && DEFAULT_LOCAL_RESPONSE[name]) args.response = DEFAULT_LOCAL_RESPONSE[name]
+  return args
+}
+
 function objectArguments(raw: string): Record<string, unknown> {
   let parsed: unknown
   try { parsed = JSON.parse(raw || '{}') } catch { return {} }
@@ -453,7 +467,7 @@ export class LocalModelClient implements AgentTransport {
         const note = images ? `\n[${images} image${images === 1 ? '' : 's'} omitted. This local model reads the text of tool results.]` : ''
         resolve({ role: 'tool', tool_call_id: call.id, content: clip(`${text}${note}`.trim() || packet.error?.message || '(no output)') })
       })
-      this.receive({ id, method: 'item/tool/call', params: { threadId: turn.session.id, turnId: turn.id, tool: call.name, arguments: objectArguments(call.arguments) } })
+      this.receive({ id, method: 'item/tool/call', params: { threadId: turn.session.id, turnId: turn.id, tool: call.name, arguments: toolArguments(call.name, call.arguments) } })
     })
   }
 }

@@ -99,7 +99,7 @@ export class LocalRuntime {
     for (const directory of [this.modelsDir, this.hermesModels]) {
       for (const name of (await readdir(directory).catch(() => [] as string[])).sort()) {
         const file = path.join(directory, name)
-        if (!/\.gguf$/i.test(name) || /^(?:mmproj|dspark|mtp-)/i.test(name) || !existsSync(file) || !isServable(file)) continue
+        if (!/\.gguf$/i.test(name) || /^(?:mmproj|dspark|mtp-)/i.test(name) || /(?:^|[-_.])mmproj(?:[-_.]|$)/i.test(name) || !existsSync(file) || !isServable(file)) continue
         const id = modelIdFromFile(file)
         if (!found.has(id)) found.set(id, file)
       }

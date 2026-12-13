@@ -9,6 +9,7 @@ import { catalogEntries, catalogFit, catalogPlan, recommendedEntry } from '../el
 import { allowedDownloadHost, downloadFile, partialPath } from '../electron/services/localRuntime/download.js'
 import { ENGINE_TAG, engineArtifacts, engineEnvironment, hermesEngine, installedEngine } from '../electron/services/localRuntime/engine.js'
 import { Hardware, cudaLoads, linuxRam, parseEngineDevices, parseNvidiaSmi } from '../electron/services/localRuntime/hardware.js'
+import { hubFiles } from '../electron/services/localRuntime/huggingFace.js'
 import { fitToFreeMemory, launchKeys, nextWindow, planLaunch, refused, type HardwareBudget, type LaunchPlan, type ModelProfile } from '../electron/services/localRuntime/planner.js'
 import { IDLE_UNLOAD_MS, LocalRuntime, displayName, localNeedsGpu, type RuntimeOptions } from '../electron/services/localRuntime/runtime.js'
 import { LlamaServer, cleanOrphans } from '../electron/services/localRuntime/server.js'
@@ -155,6 +156,13 @@ try {
   await writeFile(path.join(hermes, 'NoTools-Q4_K_M.gguf'), gguf('plain'))
   await writeFile(path.join(hermes, 'Split-Q4_K_M-00001-of-00002.gguf'), gguf('{{ tools }}'))
   await writeFile(path.join(hermes, 'mmproj-x.gguf'), 'x')
+  await writeFile(path.join(hermes, 'gemma-4-E4B-it-mmproj.gguf'), 'x')
+  const gemmaHub = await hubFiles('google/gemma-4-E4B-it-qat-q4_0-gguf', null, async () => Response.json([
+    { path: 'gemma-4-E4B_q4_0-it.gguf', size: 5_150_000_000 },
+    { path: 'gemma-4-E4B-it-mmproj.gguf', size: 990_000_000 },
+    { path: 'mmproj-BF16.gguf', size: 900_000_000 },
+  ]))
+  assert.deepEqual(gemmaHub.map(file => file.paths[0]), ['gemma-4-E4B_q4_0-it.gguf'], 'Both prefix and suffix mmproj files are excluded from Hub downloads')
   const served: string[] = []
   let loaded: string[] = []
   let live = false

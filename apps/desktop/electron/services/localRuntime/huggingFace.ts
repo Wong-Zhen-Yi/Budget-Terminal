@@ -39,7 +39,7 @@ export async function hubFiles(repo: string, budget: HardwareBudget | null, fetc
     const { path, size } = row as { path?: unknown; size?: unknown }
     if (typeof path !== 'string' || !/\.gguf$/i.test(path) || path.split('/').some(part => !part || part === '..' || part === '.')) continue
     const name = path.split('/').at(-1)!.toLowerCase()
-    if (/^(?:mmproj|dspark|mtp-)/.test(name) || name.includes('draft') || name.includes('dflash')) continue
+    if (/^(?:mmproj|dspark|mtp-)/.test(name) || /(?:^|[-_.])mmproj(?:[-_.]|$)/.test(name) || name.includes('draft') || name.includes('dflash')) continue
     const key = path.replace(SPLIT, '')
     groups.set(key, [...groups.get(key) ?? [], { path, bytes: Number(size) || 0 }])
   }

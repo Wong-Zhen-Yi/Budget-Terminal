@@ -7,7 +7,7 @@ import { AgentsService } from '../electron/services/agents.js'
 import { CliAgentClient, cliAgentModels, compareModelVersions } from '../electron/services/cliAgentClient.js'
 import { CodexAccount, CodexAgent, findCodex } from '../electron/services/codexClient.js'
 import { ClaudeCodeAccount, ClaudeCodeClient, claudeCodeArguments, claudeCodeEnvironment, claudeCodeModels, claudeCodeToolResult, findClaude } from '../electron/services/claudeCodeClient.js'
-import { LocalModelAccount, LocalModelClient, filterLocalTools, localEfforts, parameters as localParameters } from '../electron/services/localModelClient.js'
+import { LocalModelAccount, LocalModelClient, filterLocalTools, localEfforts, parameters as localParameters, toolArguments } from '../electron/services/localModelClient.js'
 import { localNoModel, type LocalModel } from '../electron/services/localRuntime/runtime.js'
 import { GrokAccount, GrokClient, findGrok, grokDisplayName, grokEnvironment, grokModelCatalog, grokPermissionAllowed } from '../electron/services/grokClient.js'
 import { agentFailureReason } from '../electron/shared/agentRuns.js'
@@ -478,6 +478,15 @@ HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11
   assert.equal(held, 0, 'The model is released when the reply ends')
   assert.equal(chats[0].reasoning_effort, 'medium')
   assert.equal(chats[1].messages.at(-1).tool_call_id, 'call-1')
+  assert.deepEqual(toolArguments('budget_terminal_economic', '{"request":{}}').response, {
+    collection: 'rows',
+    fields: ['seriesId', 'label', 'group', 'units', 'latest', 'latestDate', 'prior', 'change', 'yoy'],
+    limit: 60,
+  }, 'Economic reads without a response filter default to a compact rows summary')
+  assert.deepEqual(toolArguments('budget_terminal_economic', '{"request":{},"response":{"collection":"yieldCurve.tenors","limit":12}}').response, {
+    collection: 'yieldCurve.tenors',
+    limit: 12,
+  }, 'An explicit response filter is preserved')
   const told = JSON.stringify(chats[0].messages)
   const offered = chats[0].tools.map((tool: any) => tool.function.name)
   assert(offered.includes('budget_terminal_portfolio_briefing') && offered.includes('terminal_show_page') && !offered.includes('budget_terminal_options') && offered.length <= 30, 'A local model gets a small everyday tool list')
