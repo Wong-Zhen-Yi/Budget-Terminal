@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://wong-zhen-yi.github.io/Budget-Terminal/sitemap.xml

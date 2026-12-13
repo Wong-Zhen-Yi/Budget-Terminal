@@ -21,6 +21,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="canonical" href="https://wong-zhen-yi.github.io/Budget-Terminal/">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Budget Terminal",
+    "operatingSystem": "Windows, Linux",
+    "applicationCategory": "FinanceApplication",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://wong-zhen-yi.github.io/Budget-Terminal/",
+    "downloadUrl": "https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest",
+    "description": "Free, open-source, local-first desktop app for market research, portfolio tracking and personal finance, with local MCP tools for AI agents."
+  }
+  </script>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -33,6 +48,9 @@
     </a>
     <nav class="top-nav" aria-label="Page">
       <a href="#screenshots">Screenshots</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://www.reddit.com/r/BudgetTerminal/">Reddit</a>
       <a href="#start">Get started</a>
       <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">GitHub</a>
     </nav>
@@ -46,10 +64,12 @@
           <span class="budget">budget</span><span class="terminal">terminal</span>
         </span>
       </p>
-      <h1 id="hero-title">One desktop workspace for markets and money<span class="pulse" aria-hidden="true"></span></h1>
+      <h1 id="hero-title">Your markets and money records, on your computer — and your AI agent can work with them<span class="pulse" aria-hidden="true"></span></h1>
       <p class="hero-lead">
-        Explore public market data, research companies, track portfolios, and keep personal
-        finance records on your computer — with optional phone access and local agent tools.
+        Budget Terminal is a free, open-source desktop app for market research, portfolio
+        tracking and personal finance. Your records stay on your computer by default, local
+        MCP tools let agents like Claude Code work with your research, and optional Tailscale
+        access puts the same workspace on your phone.
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Download for Windows</a>
@@ -57,6 +77,7 @@
         <a class="btn btn-secondary" href="#start">Install steps</a>
         <a class="btn btn-secondary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Star on GitHub</a>
       </div>
+      <p class="trust-row">Free &middot; MIT-licensed &middot; No account needed &middot; Your data stays on your device &middot; Windows &amp; Linux (macOS from source)</p>
       <figure class="hero-shot">
         <video
           class="hero-demo"
@@ -151,6 +172,13 @@
           </figcaption>
         </figure>
         <figure>
+          <img src="./assets/screenshots/agents.png" width="1600" height="1000" alt="Agents page showing local MCP tools connected to the Budget Terminal workspace" loading="lazy">
+          <figcaption>
+            <strong>Agents &amp; local MCP</strong>
+            Let Claude Code or Codex query your research and records locally — nothing is uploaded.
+          </figcaption>
+        </figure>
+        <figure>
           <img src="./assets/screenshots/dictionary.png" width="1600" height="1000" alt="Dictionary entry for Relative Strength Index with formula and explanation" loading="lazy">
           <figcaption>
             <strong>Dictionary</strong>
@@ -177,6 +205,47 @@
           <figcaption>Workspaces</figcaption>
         </figure>
       </div>
+    </section>
+
+    <section class="shell section" id="privacy" aria-labelledby="privacy-title">
+      <div class="section-head">
+        <h2 id="privacy-title">Privacy, in plain language</h2>
+        <p>Local-first is the design, not a marketing line.</p>
+      </div>
+      <dl class="capabilities">
+        <dt>Local by default</dt>
+        <dd>Your portfolios, personal-finance records and notes are stored on your own computer. There is no Budget Terminal account and no hosted copy of your data.</dd>
+        <dt>Cloud sync is opt-in</dt>
+        <dd>If you turn on Google cloud sync, it stores a whole snapshot of your data. It is <strong>not end-to-end encrypted</strong>, and the app says so plainly before you enable it.</dd>
+        <dt>Phone access via Tailscale</dt>
+        <dd>Optional phone access runs over your own Tailscale network, so your workspace is reachable by your devices — not published to the internet.</dd>
+        <dt>Agents stay local</dt>
+        <dd>The MCP tools run on your machine, so an AI agent can work with your research and records without uploading them to a Budget Terminal server. There isn't one.</dd>
+        <dt>Market data</dt>
+        <dd>Quotes and charts come from public providers and may be delayed, incomplete or unavailable. Budget Terminal is a research and records workspace, not a broker and not investment advice.</dd>
+      </dl>
+    </section>
+
+    <section class="shell section" id="faq" aria-labelledby="faq-title">
+      <div class="section-head">
+        <h2 id="faq-title">Frequently asked questions</h2>
+      </div>
+      <dl class="capabilities">
+        <dt>Is it really free?</dt>
+        <dd>Yes. Budget Terminal is free and MIT-licensed, with no account and no paid tier. The full source is on <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">GitHub</a>.</dd>
+        <dt>Does it work on Mac?</dt>
+        <dd>Not as a packaged download yet. macOS currently launches from source using the same shared path as Windows and Linux; see the <a href="#start">install steps</a>.</dd>
+        <dt>Why does Windows warn me?</dt>
+        <dd>The Windows installer is not code-signed yet, so SmartScreen shows a warning for an unrecognised app. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. The source and releases are public if you want to inspect or build it yourself.</dd>
+        <dt>Where does the data come from? Is it real-time?</dt>
+        <dd>Market panels use public providers. Data may be delayed, incomplete or unavailable, so treat it as research context rather than a trading feed.</dd>
+        <dt>Can it trade for me?</dt>
+        <dd>No. Budget Terminal does not place trades and is not connected to your broker. It is for research, tracking and records.</dd>
+        <dt>Where can I ask questions?</dt>
+        <dd>Join <a href="https://www.reddit.com/r/BudgetTerminal/">r/BudgetTerminal</a>, start a <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/discussions">GitHub Discussion</a>, or report a bug in <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues">Issues</a>
+      <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/discussions">Discussions</a>
+      <a href="https://www.reddit.com/r/BudgetTerminal/">r/BudgetTerminal</a>.</dd>
+      </dl>
     </section>
 
     <section class="shell section" id="start" aria-labelledby="start-title">
@@ -238,6 +307,8 @@ btd</code></pre>
       <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Star the repo</a>
       <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/README.md">README</a>
       <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues">Issues</a>
+      <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/discussions">Discussions</a>
+      <a href="https://www.reddit.com/r/BudgetTerminal/">r/BudgetTerminal</a>
       <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/user-guide.md">User guide</a>
     </div>
   </footer>

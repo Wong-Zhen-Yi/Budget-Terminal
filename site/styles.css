@@ -614,3 +614,9 @@ pre {
     padding-block: 2rem 5.5rem;
   }
 }
+
+.trust-row {
+  margin: 0.9rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
