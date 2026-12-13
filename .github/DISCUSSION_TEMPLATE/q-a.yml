@@ -1,0 +1,19 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask anything about installing, using, or extending Budget Terminal.
+        Please do not include credentials or personal financial records.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Your setup (optional)
+      description: OS, install path (packaged build or source), and app version.
+    validations:
+      required: false
