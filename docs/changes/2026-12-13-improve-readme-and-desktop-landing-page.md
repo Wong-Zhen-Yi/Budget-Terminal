@@ -1,0 +1,1 @@
+Improve the README first screen and desktop landing page: clearer local-first/MCP value proposition, trust signals, prominent downloads, community links, strong fresh screenshots (Charts, Global, Personal Finance), honest limitations, and desktop polish.

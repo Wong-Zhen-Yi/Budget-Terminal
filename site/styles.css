@@ -620,3 +620,63 @@ pre {
   color: var(--muted);
   font-size: 0.92rem;
 }
+
+/* Desktop-first polish */
+@media (min-width: 1024px) {
+  :root { --max: 1240px; }
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding-block: 0.9rem;
+    background: rgba(8, 11, 18, 0.88);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .hero { padding-block: 4rem 2.5rem; }
+  .hero h1 { max-width: 22ch; font-size: 3.4rem; }
+  .hero-lead { max-width: 46rem; }
+  .gallery figure { transition: border-color 160ms ease, transform 160ms ease; }
+  .gallery figure:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+}
+
+.trust-row {
+  display: inline-block;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(13, 20, 32, 0.72);
+}
+
+.highlights {
+  display: grid;
+  gap: 1rem;
+  padding-block: 1rem 0.5rem;
+}
+
+@media (min-width: 860px) {
+  .highlights { grid-template-columns: repeat(3, 1fr); }
+}
+
+.highlights article {
+  padding: 1.15rem 1.2rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: rgba(13, 20, 32, 0.72);
+}
+
+.highlights h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.highlights p {
+  margin: 0 0 0.8rem;
+  color: var(--muted);
+  font-size: 0.96rem;
+}
+
+.highlights a { font-weight: 550; text-decoration: none; }
+.highlights a:hover { text-decoration: underline; }

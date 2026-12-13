@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Budget Terminal — desktop market research and personal finance</title>
-  <meta name="description" content="Budget Terminal is a desktop workspace for market research, portfolio tracking, and personal finance. Local records, public market data, charts, agents, and phone access.">
+  <meta name="description" content="Budget Terminal is a free, open-source, local-first desktop app for market research, portfolio tracking, and personal finance — your records stay on your computer, and local MCP tools let AI agents work with them.">
   <meta name="theme-color" content="#080b12">
   <link rel="icon" href="./assets/budget-terminal-mark.svg" type="image/svg+xml">
   <meta property="og:title" content="Budget Terminal">
@@ -87,7 +87,7 @@
           muted
           loop
           playsinline
-          poster="./assets/screenshots/portfolio.png"
+          poster="./assets/screenshots/charts.png"
           aria-label="Seven-second tour of Budget Terminal: Portfolio, Dashboard 2.0, Charts, Focus Dashboard, and Personal Finance"
         >
           <source src="./assets/screenshots/demo-tour.mp4" type="video/mp4">
@@ -100,17 +100,35 @@
         </video>
         <img
           class="hero-static"
-          src="./assets/screenshots/portfolio.png"
+          src="./assets/screenshots/charts.png"
           width="1600"
           height="1000"
-          alt="Budget Terminal Portfolio page with the Demo Core Portfolio, positions table, and daily moves chart"
+          alt="Budget Terminal Charts page with price history, volume, technical tools, and demo watchlists"
           fetchpriority="high"
         >
         <figcaption>
-          App in action (demo data) — Portfolio, Dashboard, Charts, Focus, and Personal Finance.
-          Download the Windows setup or Linux AppImage above, or clone the repo and use the double-click launcher.
+          App in action (demo data) — Charts, Dashboard, Focus, and Personal Finance.
+          Free for Windows and Linux; macOS runs from source.
         </figcaption>
       </figure>
+    </section>
+
+    <section class="shell highlights" aria-label="Why Budget Terminal">
+      <article>
+        <h2>Local-first, honestly</h2>
+        <p>Your portfolios, records, and notes live on your computer. No account, no hosted copy. Optional Convex sync is opt-in and plainly not end-to-end encrypted.</p>
+        <a href="#privacy">How privacy works</a>
+      </article>
+      <article>
+        <h2>Agents without uploading</h2>
+        <p>Local MCP tools let Claude Code or Codex query your research and records on your machine — no copy-pasting into a chat window, nothing sent to a Budget Terminal server.</p>
+        <a href="#screenshots">See the workspace</a>
+      </article>
+      <article>
+        <h2>One desktop workspace</h2>
+        <p>Heatmaps, fundamentals, charts, options, backtests, portfolio tracking, and personal finance in one app — plus your phone over your own Tailscale network.</p>
+        <a href="#start">Get started free</a>
+      </article>
     </section>
 
     <section class="shell section" aria-labelledby="can-title">
@@ -156,10 +174,10 @@
           </figcaption>
         </figure>
         <figure>
-          <img src="./assets/screenshots/focus-dashboard.png" width="1600" height="1000" alt="Focus Dashboard grid of company, sector, digital-asset, and macro topics" loading="lazy">
+          <img src="./assets/screenshots/global.png" width="1600" height="1000" alt="Global page with world market overview, macro, and events panels" loading="lazy">
           <figcaption>
-            <strong>Focus Dashboard</strong>
-            Company, sector, digital-asset, and macro research topics.
+            <strong>Global</strong>
+            World markets, macro, and events at a glance.
           </figcaption>
         </figure>
       </div>
@@ -168,14 +186,14 @@
           <img src="./assets/screenshots/personal-finance.png" width="1600" height="1000" alt="Personal Finance page with fictional cash, debt, bills, and reserve goal" loading="lazy">
           <figcaption>
             <strong>Personal Finance</strong>
-            Sample accounts, liabilities, recurring bills, and a savings goal.
+            Sample accounts, liabilities, recurring bills, and a savings goal — stored locally.
           </figcaption>
         </figure>
         <figure>
-          <img src="./assets/screenshots/agents.png" width="1600" height="1000" alt="Agents page showing local MCP tools connected to the Budget Terminal workspace" loading="lazy">
+          <img src="./assets/screenshots/focus-dashboard.png" width="1600" height="1000" alt="Focus Dashboard grid of company, sector, digital-asset, and macro topics" loading="lazy">
           <figcaption>
-            <strong>Agents &amp; local MCP</strong>
-            Let Claude Code or Codex query your research and records locally — nothing is uploaded.
+            <strong>Focus Dashboard</strong>
+            Company, sector, digital-asset, and macro research topics.
           </figcaption>
         </figure>
         <figure>
@@ -244,9 +262,7 @@
         <dt>Can it trade for me?</dt>
         <dd>No. Budget Terminal does not place trades and is not connected to your broker. It is for research, tracking and records.</dd>
         <dt>Where can I ask questions?</dt>
-        <dd>Join <a href="https://www.reddit.com/r/BudgetTerminal/">r/BudgetTerminal</a>, start a <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/discussions">GitHub Discussion</a>, or report a bug in <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues">Issues</a>
-      <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/discussions">Discussions</a>
-      <a href="https://www.reddit.com/r/BudgetTerminal/">r/BudgetTerminal</a>.</dd>
+        <dd>Join <a href="https://www.reddit.com/r/BudgetTerminal/">r/BudgetTerminal</a>, start a <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/discussions">GitHub Discussion</a>, or report a bug in <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues">Issues</a>.</dd>
       </dl>
     </section>
 
