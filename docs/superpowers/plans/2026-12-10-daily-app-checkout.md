@@ -16,7 +16,7 @@
 - The exe still contains no app code. It only runs `scripts\launch-windows.ps1` beside itself. Do not add a third double-click launcher file.
 - Do not commit `Budget Terminal.exe`. It stays gitignored.
 - Two-space indent, single quotes, no semicolons, in JS and TS.
-- Probes that touch Git or the update-state directory use a temporary directory. Do not run `npm run setup:windows` or `npm run setup:linux` against the real `%LOCALAPPDATA%\BudgetTerminal` or the checkout at `C:\Users\Wong Remote Box\Documents\GitHub\Budget-Terminal`.
+- Probes that touch Git or the update-state directory use a temporary directory. Do not run `npm run setup:windows` or `npm run setup:linux` against the real `%LOCALAPPDATA%\BudgetTerminal` or the checkout at `%USERPROFILE%\Documents\GitHub\Budget-Terminal`.
 - Every repository change updates both double-click launchers via `npm run launcher-note -- "The shared build ..."`.
 - Do not restore global diagnostics banners or add in-page Refresh buttons.
 - Leave the packaged `Budget-Terminal-Setup.exe` / `latest-build` channel unchanged.
@@ -25,7 +25,7 @@
 
 Checked on 10 December 2026:
 
-- Desktop shortcut `Budget Terminal.lnk` targets `C:\Users\Wong Remote Box\Documents\GitHub\Budget-Terminal\Budget Terminal.exe`.
+- Desktop shortcut `Budget Terminal.lnk` targets `%USERPROFILE%\Documents\GitHub\Budget-Terminal\Budget Terminal.exe`.
 - That exe runs `scripts\launch-windows.ps1` with no flags, and stage `[2/6] Check for updates` calls `launchUpdate`.
 - That checkout is `fix/ollama-agents-rough-edges` at `624fbc0`, 25 commits behind published `main`, with uncommitted edits in `apps/desktop/electron/services/agentsHost.ts` and `apps/desktop/electron/shared/agents.ts`.
 - `launchUpdate` against that directory returns `{ status: 'skipped', reason: 'Switch this checkout to the main branch before updating.' }`.
@@ -555,7 +555,7 @@ git commit -m "Note the daily checkout in both launchers"
 Do this only after Task 4 is in the tree you build, and only when someone asks to retarget the real shortcuts. Do not do it during the probe run.
 
 1. From a checkout that contains `scripts/app-checkout.cjs`, run `npm run setup:windows`.
-2. Confirm Desktop and Start Menu `Budget Terminal.lnk` target `%LOCALAPPDATA%\BudgetTerminal\app\Budget Terminal.exe`, and that `C:\Users\Wong Remote Box\Documents\GitHub\Budget-Terminal` is still on `fix/ollama-agents-rough-edges` with the same uncommitted agent files.
+2. Confirm Desktop and Start Menu `Budget Terminal.lnk` target `%LOCALAPPDATA%\BudgetTerminal\app\Budget Terminal.exe`, and that `%USERPROFILE%\Documents\GitHub\Budget-Terminal` is still on `fix/ollama-agents-rough-edges` with the same uncommitted agent files.
 3. Double-click the desktop shortcut. Stage `[2/6]` on the new checkout should fast-forward that clone. The development checkout's `HEAD` stays `624fbc0`.
 4. An old build of the development checkout still rewrites the Start Menu shortcut to its own exe, because that behavior is in the already-built app. Re-run `npm run setup:windows` to put the shortcut back, then launch a build that contains Task 4.
 

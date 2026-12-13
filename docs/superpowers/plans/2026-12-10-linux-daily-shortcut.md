@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make the Linux desktop and app-menu shortcuts update from published `main`, while the checkout at `/home/wong2014/Documents/GitHub/Budget-Terminal-2.0` and the `btd` command stay as they are.
+**Goal:** Make the Linux desktop and app-menu shortcuts update from published `main`, while the checkout at `$HOME/Documents/GitHub/Budget-Terminal-2.0` and the `btd` command stay as they are.
 
 **Architecture:** The daily-checkout code is already on published `main` (`dd53b25f36b52924b0ca93d9a467d4ad088490b1`, pull request 25). Source update remains a fast-forward of a clean `main` checkout. Call `chooseDailyApp` with the Documents path as `setupRoot`. That path is `main` with uncommitted files, so the function clones `~/.local/state/BudgetTerminal/app` and records it in `app-home.txt`. Write the desktop entries to that clone's `Launch Budget Terminal.sh`. Do not run `npm run setup:linux`: that script also rebinds `~/.local/bin/btd` to the checkout that contains the script. This worktree is a temporary branch, and the Documents checkout does not contain `chooseDailyApp` yet.
 
@@ -10,8 +10,8 @@
 
 ## Global Constraints
 
-- Do not stash, switch, reset, commit, pull, or fast-forward `/home/wong2014/Documents/GitHub/Budget-Terminal-2.0`. Its branch, `HEAD`, and working tree stay as they are.
-- Do not rewrite `~/.local/bin/btd`. It keeps executing `/home/wong2014/Documents/GitHub/Budget-Terminal-2.0/scripts/launch-posix.sh`.
+- Do not stash, switch, reset, commit, pull, or fast-forward `$HOME/Documents/GitHub/Budget-Terminal-2.0`. Its branch, `HEAD`, and working tree stay as they are.
+- Do not rewrite `~/.local/bin/btd`. It keeps executing `$HOME/Documents/GitHub/Budget-Terminal-2.0/scripts/launch-posix.sh`.
 - Do not run `npm run setup:linux` or `npm run setup:windows` from this worktree or from the Documents checkout.
 - Do not shallow-clone. `launchUpdate` needs a full history for `merge-base --is-ancestor`.
 - Do not delete `~/.local/state/BudgetTerminal/app` if it already exists and `chooseDailyApp` refuses it.
@@ -22,7 +22,7 @@
 
 Checked on 10 December 2026 on this Linux machine:
 
-- `~/Desktop/Budget Terminal 2.0.desktop`, `~/.local/share/applications/budget-terminal.desktop`, and the hidden `~/.local/share/applications/budget-terminal-desktop.desktop` all exec `/home/wong2014/Documents/GitHub/Budget-Terminal-2.0/launchers/linux/Launch Budget Terminal.sh`.
+- `~/Desktop/Budget Terminal 2.0.desktop`, `~/.local/share/applications/budget-terminal.desktop`, and the hidden `~/.local/share/applications/budget-terminal-desktop.desktop` all exec `$HOME/Documents/GitHub/Budget-Terminal-2.0/launchers/linux/Launch Budget Terminal.sh`.
 - `~/.local/bin/btd` execs `scripts/launch-posix.sh` in that same checkout. Leave this binding.
 - That checkout is `main` at `4ca6894c` (10 December 2026 10:20 +0800), 9 commits behind `origin/main` (`dd53b25f`). `scripts/app-checkout.cjs` is not in that checkout.
 - Seven files are modified. Compared with `origin/main`, the packaging files match the published tree. The two launcher scripts differ only by missing the two daily-checkout comment lines that those 9 commits added. There is no unique uncommitted content to preserve, and the tree is still left unchanged.
@@ -40,14 +40,14 @@ Checked on 10 December 2026 on this Linux machine:
 | `~/.local/state/BudgetTerminal/app-home.txt` | One line: the daily clone path. Written by `chooseDailyApp`. |
 | Desktop and app-menu `.desktop` files | Retargeted by Task 3. |
 
-Run Task 2 and Task 3 with `cwd` set to a checkout whose `HEAD` is `dd53b25f36b52924b0ca93d9a467d4ad088490b1` or a descendant that still exports `chooseDailyApp`. The checkout for this session is `/home/wong2014/.t3/worktrees/Budget-Terminal-2.0/t3-8e8426e6-ade0f8fcb9ecc28c`. Its branch name is `t3/analyze-budget-terminal-sh-linux`, so `canHostDailyApp` on that directory is false. Pass the Documents path explicitly.
+Run Task 2 and Task 3 with `cwd` set to a checkout whose `HEAD` is `dd53b25f36b52924b0ca93d9a467d4ad088490b1` or a descendant that still exports `chooseDailyApp`. The checkout for this session is `$HOME/.t3/worktrees/Budget-Terminal-2.0/t3-<worktree-id>`. Its branch name is `t3/analyze-budget-terminal-sh-linux`, so `canHostDailyApp` on that directory is false. Pass the Documents path explicitly.
 
 ---
 
 ### Task 1: Record the development checkout and confirm it has no unique content
 
 **Files:**
-- Read: `/home/wong2014/Documents/GitHub/Budget-Terminal-2.0`
+- Read: `$HOME/Documents/GitHub/Budget-Terminal-2.0`
 - Test: the commands in this task
 
 **Interfaces:**
@@ -59,7 +59,7 @@ Run Task 2 and Task 3 with `cwd` set to a checkout whose `HEAD` is `dd53b25f36b5
 Run:
 
 ```bash
-DOC=/home/wong2014/Documents/GitHub/Budget-Terminal-2.0
+DOC=$HOME/Documents/GitHub/Budget-Terminal-2.0
 {
   git -C "$DOC" rev-parse HEAD
   git -C "$DOC" status --porcelain --untracked-files=normal
@@ -92,7 +92,7 @@ test ! -e "$HOME/.local/state/BudgetTerminal/app-home.txt" && echo "no app-home"
 test ! -e "$HOME/.local/state/BudgetTerminal/app" && echo "no app clone"
 ```
 
-Expected: `btd` contains `/home/wong2014/Documents/GitHub/Budget-Terminal-2.0/scripts/launch-posix.sh`. All three `Exec=` lines contain that checkout's `launchers/linux/Launch Budget Terminal.sh`. The last two lines are `no app-home` and `no app clone`.
+Expected: `btd` contains `$HOME/Documents/GitHub/Budget-Terminal-2.0/scripts/launch-posix.sh`. All three `Exec=` lines contain that checkout's `launchers/linux/Launch Budget Terminal.sh`. The last two lines are `no app-home` and `no app clone`.
 
 ---
 
@@ -103,8 +103,8 @@ Expected: `btd` contains `/home/wong2014/Documents/GitHub/Budget-Terminal-2.0/sc
 - Create (outside the repo): `~/.local/state/BudgetTerminal/app` and `~/.local/state/BudgetTerminal/app-home.txt`
 
 **Interfaces:**
-- Consumes: `chooseDailyApp(setupRoot, options)` from `scripts/app-checkout.cjs`. `setupRoot` is `/home/wong2014/Documents/GitHub/Budget-Terminal-2.0`. Return value is `{ directory: string, status: 'current' | 'cloned' | 'ready' }`.
-- Produces: `directory` equal to `/home/wong2014/.local/state/BudgetTerminal/app` when `XDG_STATE_HOME` is unset. `status` is `cloned` on the first run and `ready` if that clone already exists and is a clean `main`.
+- Consumes: `chooseDailyApp(setupRoot, options)` from `scripts/app-checkout.cjs`. `setupRoot` is `$HOME/Documents/GitHub/Budget-Terminal-2.0`. Return value is `{ directory: string, status: 'current' | 'cloned' | 'ready' }`.
+- Produces: `directory` equal to `$HOME/.local/state/BudgetTerminal/app` when `XDG_STATE_HOME` is unset. `status` is `cloned` on the first run and `ready` if that clone already exists and is a clean `main`.
 
 - [x] **Step 1: Refuse to treat either local checkout as the daily app**
 
@@ -112,14 +112,14 @@ Write this file outside the repo and run it. It loads `chooseDailyApp` from the 
 
 ```bash
 cat > /tmp/choose-budget-daily.cjs <<'EOF'
-const { chooseDailyApp } = require('/home/wong2014/.t3/worktrees/Budget-Terminal-2.0/t3-8e8426e6-ade0f8fcb9ecc28c/scripts/app-checkout.cjs')
-const setupRoot = '/home/wong2014/Documents/GitHub/Budget-Terminal-2.0'
+const { chooseDailyApp } = require('$HOME/.t3/worktrees/Budget-Terminal-2.0/t3-<worktree-id>/scripts/app-checkout.cjs')
+const setupRoot = '$HOME/Documents/GitHub/Budget-Terminal-2.0'
 const selected = chooseDailyApp(setupRoot)
 if (selected.status === 'current') {
   console.error('Refusing to use the development checkout as the daily app.')
   process.exit(1)
 }
-if (selected.directory !== '/home/wong2014/.local/state/BudgetTerminal/app') {
+if (selected.directory !== '$HOME/.local/state/BudgetTerminal/app') {
   console.error('Unexpected daily directory: ' + selected.directory)
   process.exit(1)
 }
@@ -134,14 +134,14 @@ Expected stdout is one of:
 
 ```text
 cloned
-/home/wong2014/.local/state/BudgetTerminal/app
+$HOME/.local/state/BudgetTerminal/app
 ```
 
 or, when the clone was already a clean `main`:
 
 ```text
 ready
-/home/wong2014/.local/state/BudgetTerminal/app
+$HOME/.local/state/BudgetTerminal/app
 ```
 
 The clone contacts `https://github.com/Wong-Zhen-Yi/Budget-Terminal.git` and can take several minutes. Expected failure text, if the daily directory exists and is not a clean `main`: `The daily app checkout is not a clean main branch. It was left unchanged.` Stop on that message. Do not delete the directory.
@@ -156,7 +156,7 @@ git -C "$DAILY" status -sb
 git -C "$DAILY" rev-parse HEAD
 echo "app-home: $(cat "$HOME/.local/state/BudgetTerminal/app-home.txt")"
 echo "=== documents unchanged ==="
-DOC=/home/wong2014/Documents/GitHub/Budget-Terminal-2.0
+DOC=$HOME/Documents/GitHub/Budget-Terminal-2.0
 {
   git -C "$DOC" rev-parse HEAD
   git -C "$DOC" status --porcelain --untracked-files=normal
@@ -170,23 +170,23 @@ cat "$HOME/.local/bin/btd"
 Expected:
 
 - Daily status is `## main...origin/main` with no modified files. If it prints `ahead` or `behind`, stop and do not fast-forward it by hand; `launchUpdate` in Task 4 is the only updater.
-- `app-home.txt` is exactly `/home/wong2014/.local/state/BudgetTerminal/app` with no extra text. `chooseDailyApp` writes the path with `writeFileSync` and no trailing newline required; accept a single trimmed line equal to that path.
+- `app-home.txt` is exactly `$HOME/.local/state/BudgetTerminal/app` with no extra text. `chooseDailyApp` writes the path with `writeFileSync` and no trailing newline required; accept a single trimmed line equal to that path.
 - `documents snapshot matches` is printed.
-- `btd` still contains `/home/wong2014/Documents/GitHub/Budget-Terminal-2.0/scripts/launch-posix.sh`.
+- `btd` still contains `$HOME/Documents/GitHub/Budget-Terminal-2.0/scripts/launch-posix.sh`.
 
 ---
 
 ### Task 3: Point the shortcuts at the daily launcher
 
 **Files:**
-- Modify: `/home/wong2014/Desktop/Budget Terminal.desktop` (create)
-- Modify: `/home/wong2014/.local/share/applications/budget-terminal.desktop`
-- Delete: `/home/wong2014/Desktop/Budget Terminal 2.0.desktop`
-- Modify: `/home/wong2014/.local/share/applications/budget-terminal-desktop.desktop` (its `Exec` and `Icon` only)
+- Modify: `$HOME/Desktop/Budget Terminal.desktop` (create)
+- Modify: `$HOME/.local/share/applications/budget-terminal.desktop`
+- Delete: `$HOME/Desktop/Budget Terminal 2.0.desktop`
+- Modify: `$HOME/.local/share/applications/budget-terminal-desktop.desktop` (its `Exec` and `Icon` only)
 - Read: `scripts/install-linux-launcher.cjs` lines 27-55 for the entry text this task repeats
 
 **Interfaces:**
-- Consumes: daily directory `/home/wong2014/.local/state/BudgetTerminal/app` from Task 2.
+- Consumes: daily directory `$HOME/.local/state/BudgetTerminal/app` from Task 2.
 - Produces: visible shortcuts whose `Exec` is `/bin/sh` plus the quoted daily launcher path. `btd` is not a product of this task.
 
 - [x] **Step 1: Install the visible entries and retarget the hidden one**
@@ -199,7 +199,7 @@ const { homedir } = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
-const daily = '/home/wong2014/.local/state/BudgetTerminal/app'
+const daily = '$HOME/.local/state/BudgetTerminal/app'
 const home = homedir()
 const quote = value => '"' + value.replace(/[\\"`$]/g, '\\$&').replace(/%/g, '%%') + '"'
 const dailyLauncher = path.join(daily, 'launchers', 'linux', 'Launch Budget Terminal.sh')
@@ -266,10 +266,10 @@ test -x "$DAILY" && echo "daily launcher exists"
 
 Expected:
 
-- Every `Exec=` line is `Exec=/bin/sh "/home/wong2014/.local/state/BudgetTerminal/app/launchers/linux/Launch Budget Terminal.sh"`.
+- Every `Exec=` line is `Exec=/bin/sh "$HOME/.local/state/BudgetTerminal/app/launchers/linux/Launch Budget Terminal.sh"`.
 - `old desktop entry removed` and `daily launcher exists` are printed.
 - Hidden file still has `StartupWMClass=budget-terminal-desktop` and `NoDisplay=true`.
-- `btd` still contains `/home/wong2014/Documents/GitHub/Budget-Terminal-2.0/scripts/launch-posix.sh`.
+- `btd` still contains `$HOME/Documents/GitHub/Budget-Terminal-2.0/scripts/launch-posix.sh`.
 - `~/Desktop/Budget Terminal 3.0.desktop` is unread and unchanged.
 
 ---
@@ -295,8 +295,8 @@ Expected JSON is either `{"status":"current","revision":"<40 hex chars>"}` or `{
 - [x] **Step 2: Run the same check in the development checkout and compare the snapshot**
 
 ```bash
-node "/home/wong2014/Documents/GitHub/Budget-Terminal-2.0/scripts/update.cjs" --launch
-DOC=/home/wong2014/Documents/GitHub/Budget-Terminal-2.0
+node "$HOME/Documents/GitHub/Budget-Terminal-2.0/scripts/update.cjs" --launch
+DOC=$HOME/Documents/GitHub/Budget-Terminal-2.0
 {
   git -C "$DOC" rev-parse HEAD
   git -C "$DOC" status --porcelain --untracked-files=normal
