@@ -181,6 +181,7 @@ Provider routing and quote labels are in [public data routing](docs/public-data-
 - [Local MCP](docs/local-mcp.md) — client registration and tools
 - [Development](docs/development.md) — architecture and verification
 - [Database integration](docs/database.md) — local JSON stores, revisions and cloud snapshots
+- [Convex database setup](docs/convex-sync.md#which-setup-do-you-need) — step-by-step cloud sync, AI coding agent runbook, Google OAuth and local Convex setup
 - [Agents](docs/agents.md) · [Browser](docs/browser.md) · [Mobile Access](docs/mobile-access.md) · [Updates](docs/updates.md)
 
 ## Contributing

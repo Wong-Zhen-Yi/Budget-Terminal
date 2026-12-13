@@ -2,7 +2,7 @@
 
 How Budget Terminal stores saved records, how optional cloud sync wraps them, and what to do when you add or change a persisted domain.
 
-Operator setup for Convex Auth, Google sign-in and deployment lives in [convex-sync.md](convex-sync.md). This guide is the application-side contract: local files first, then the snapshot that may be copied to the cloud.
+Step-by-step Convex database setup (new deployment, Google OAuth, local dev, upgrades and troubleshooting) lives in [convex-sync.md](convex-sync.md#quick-setup-new-convex-database). This guide is the application-side contract: local files first, then the snapshot that may be copied to the cloud.
 
 ## Mental model
 

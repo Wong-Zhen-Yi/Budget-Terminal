@@ -4,35 +4,270 @@ Budget Terminal reads and writes its local stores first. Convex is an optional r
 
 For the local JSON stores, write rules, snapshot shape, checklist when adding a persisted domain, and the published privacy/retention/support policy, see [database.md](database.md).
 
-Every installation uses the same Budget Terminal cloud deployment. To connect a device, choose **Sign in with Google** on the startup screen or in **Settings > Data & storage > Cloud sync**. Use the same Google account on each device to access the same cloud workspace.
+## Which setup do you need?
+
+| Goal | What to do |
+| --- | --- |
+| **Use Budget Terminal with the shared cloud** | No database setup needed. Open **Settings > Data & storage > Cloud sync** and click **Sign in with Google** with the same Google account on each device. |
+| **Use Budget Terminal offline only** | No setup needed. All financial records stay in local JSON files on your device. |
+| **Let your own AI coding agent set it up** (Claude Code, Codex, Cursor, etc.) | Follow [Setup with your AI coding agent](#setup-with-your-ai-coding-agent) — includes a copy-paste prompt and an agent runbook. |
+| **Set up your own Convex database from scratch** (fork / self-hosted / new project) | Follow [Quick setup: new Convex database](#quick-setup-new-convex-database) below (~5 minutes). |
+| **Upgrade an existing Convex deployment** (operators) | Follow [Upgrade an existing deployment](#upgrade-an-existing-deployment). |
+| **Run a local Convex backend for development** | Follow [Local Convex deployment](#local-convex-deployment). |
+| **Deploy to a separate production deployment** | Follow [Production deployment](#production-deployment). |
 
 GitHub sign-in was removed on 2026-11-25 (see [Retired GitHub sign-in](#retired-github-sign-in)). Accounts created with GitHub are not reachable from Google; a device that was signed in with GitHub keeps its local data and can import it into a Google account.
 
 The desktop uses the existing deployment that passed two-device sign-in and sync acceptance. This restores access to accounts and cloud copies created before the production rollout attempt.
 
-## Configure cloud deployments with the CLI (operators)
+## Setup with your AI coding agent
 
-Use the repository's existing Convex project when upgrading. From the repository root:
+If you want your own AI coding agent (Claude Code, Codex, Cursor, etc.) to set up your Convex database for you, paste this prompt into your agent:
+
+```text
+Set up my own Convex database for Budget Terminal by following the "Agent runbook" in docs/convex-sync.md. Run the non-interactive steps for me, tell me the exact callback URL and steps when I need to sign in to Convex or configure Google OAuth, and never ask me to paste secrets into chat or commit them to Git.
+```
+
+### Agent runbook
+
+Follow this sequence when a user asks you to set up their Convex database.
+
+#### Guardrails (do not skip)
+
+- **Never ask the user to paste `AUTH_GOOGLE_SECRET` or `CONVEX_DEPLOY_KEY` into chat**, and never write secrets into source files, renderer code, or logs. Have the user set them directly in the Convex Dashboard or their own terminal.
+- **This repository uses Convex Auth v2 (Google-only).** Do **not** run `npx @convex-dev/auth` (v1 scaffolder), do **not** generate `JWT_PRIVATE_KEY` or `JWKS`, do **not** manually set `CONVEX_SITE_URL` or `CONVEX_CLOUD_URL`, and do **not** configure GitHub OAuth (retired).
+- **Keep private files out of Git:** never commit `apps/desktop/.env.local`, `.convex/`, or recovery backup ZIPs under `BudgetTerminal/convex-backups`.
+- **Ask before changing the app's endpoint:** `apps/desktop/electron/shared/cloudDeployment.ts` defaults to the shared deployment. Only edit `CLOUD_DEPLOYMENT_URL` after confirming the user wants the desktop app pointed at their own deployment.
+
+#### Step-by-step execution
+
+1. **Preflight (agent):** Run `node -v` (confirm it satisfies `package.json` `engines`) and `npm install` if dependencies are missing. Check whether `apps/desktop/.env.local` already defines `CONVEX_DEPLOYMENT` (or `CONVEX_DEPLOY_KEY` is set in the environment).
+2. **Link Convex project (user handoff if not linked):** If no deployment is selected yet, instruct the user to run `npm run convex:init` from the repository root (it opens a browser to sign in to Convex and creates/selects the project, writing `apps/desktop/.env.local`). Wait for the user to confirm completion.
+3. **Compute the exact Google callback URI (agent):** Run:
+   ```sh
+   npm exec --workspace budget-terminal-desktop -- convex env get CONVEX_SITE_URL
+   ```
+   (If unset yet, read `VITE_CONVEX_URL` or `CONVEX_URL` from `apps/desktop/.env.local` and replace `.convex.cloud` with `.convex.site`, preserving any regional segment such as `.ap-southeast-2`.)
+   Present the user with the exact **Authorized redirect URI** to copy:
+   ```text
+   https://<deployment>.convex.site/api/auth/callback/google/callback
+   ```
+4. **Google OAuth & Convex env vars (user handoff):** Give the user these exact actions to do in their browser/terminal:
+   - In [Google Cloud Console](https://console.cloud.google.com/), configure **Google Auth Platform > Branding** (or **OAuth consent screen**) as **External**; if leaving it in **Testing**, add their Google email under **Test users**.
+   - Create an OAuth client (**Clients > Create client**) of type **Web application** (not Desktop), paste the exact **Authorized redirect URI** from Step 3, and leave JavaScript origins empty.
+   - Set `AUTH_GOOGLE_ID` (ends in `.apps.googleusercontent.com`) and `AUTH_GOOGLE_SECRET` in the [Convex Dashboard](https://dashboard.convex.dev/) (**Settings > Environment Variables**) or in their own terminal:
+     ```sh
+     npm exec --workspace budget-terminal-desktop -- convex env set AUTH_GOOGLE_ID "<client-id>.apps.googleusercontent.com"
+     npm exec --workspace budget-terminal-desktop -- convex env set AUTH_GOOGLE_SECRET "<client-secret>"
+     ```
+     (Add `--prod` if setting up a separate production deployment.)
+5. **Confirm env names and deploy (agent):** Run `npm exec --workspace budget-terminal-desktop -- convex env list --names-only` (check names only — never read or print secret values) to confirm both `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` exist. Then run `npm run convex:setup` (or `npm run convex:deploy` for production). It runs codegen, typecheck, a private recovery backup, schema/function deploy, and Auth v2 preflight, and prints the deployment URL.
+6. **Point desktop app to the new deployment (agent, with user confirmation):** Confirm whether the user wants this checkout to use their new `.convex.cloud` URL. If yes, update `CLOUD_DEPLOYMENT_URL` in `apps/desktop/electron/shared/cloudDeployment.ts` and run `npm run typecheck`.
+7. **Verify without touching personal data (agent):** Run:
+   ```sh
+   npm run probe:convex-auth-live -- https://<deployment>.convex.cloud
+   ```
+   A pass confirms Auth v2, retired GitHub removal, and that Google accepts the `client_id` and `redirect_uri` (catching HTTP 400 `redirect_uri_mismatch`). If `cloudDeployment.ts` changed, also run `npm run probe:cloud-oauth` and `npm run probe:cloud-sync`.
+8. **Final sign-in check (user handoff):** Tell the user to start Budget Terminal (`npm run dev` or their launcher), open **Settings > Data & storage > Cloud sync**, click **Sign in with Google**, and confirm their Google address and sync status appear.
+
+> If the user only wants a **local-only** Convex backend for development (no cloud account), run `npx convex deployment select local` inside `apps/desktop` and `npm run convex:dev:local` from the repository root (uses ports `3220` / `3221`).
+
+## Quick setup: new Convex database
+
+Follow these steps if you are creating a brand-new Convex backend for your own copy or fork of Budget Terminal. Run every command from the **repository root** unless noted otherwise.
+
+### Prerequisites
+
+- **Node.js** matching `package.json` (`22.23.4+`, `24.22.1+`, or `26.12.1+`) and dependencies installed (`npm install`).
+- A free [Convex](https://dashboard.convex.dev/) account.
+- A [Google Cloud Console](https://console.cloud.google.com/) account (used to create Google OAuth credentials for sign-in).
+
+### Step 1: Link or create a Convex project
 
 ```sh
 npm install
-npm run convex:setup
+npm run convex:init
 ```
 
-The setup command uses the Convex CLI's deployment selection, which normally lives in the ignored `apps/desktop/.env.local`. It also accepts a deployment-scoped `CONVEX_DEPLOY_KEY` in the environment or that file. It generates component bindings, runs the application typecheck, exports the complete existing deployment (including file storage) outside the repository, deploys the v2 components and functions, and checks public authentication configuration. It stops before deployment if the typecheck, credentials check or recovery export fails. The compiler runs through the workspace's resolved TypeScript installation because Convex's built-in compiler lookup does not resolve hoisted npm dependencies.
+The interactive prompt signs you into Convex in your browser and lets you create a new project (or select an existing one). When it finishes, it writes the git-ignored `apps/desktop/.env.local` file containing your deployment name and URL.
 
-The private recovery ZIP is stored under `BudgetTerminal/convex-backups` in LOCALAPPDATA on Windows (or the user's home directory otherwise). It contains sensitive account and saved data. Never upload it to Git or share it publicly. Convex exports data separately from deployment environment variables. Setup leaves existing environment values in place.
+Next, find your deployment's **Site URL** (needed in Step 2):
 
-For a local Convex deployment, select it with `npx convex deployment select local` from `apps/desktop`, then run `npm run convex:dev:local` from the repository root. The local command uses TCP ports 3220 and 3221 so LearnHarness can use port 3211 for its sign-in callback. To export local data, run `npx convex export --include-file-storage --path <private-backup.zip>` from `apps/desktop` while that development process is running. Local database files under `.convex/` are ignored by Git.
+```sh
+npm exec --workspace budget-terminal-desktop -- convex env get CONVEX_SITE_URL
+```
 
-For a new project, run `npm exec --workspace budget-terminal-desktop -- convex init` from the repository root to select or create the deployment before pushing functions. Configure the following deployment environment variables in the Convex dashboard or using `npx convex env set` from `apps/desktop`, and run `npm run convex:setup`:
+Your exact Google OAuth callback URL is that Site URL plus `/api/auth/callback/google/callback`, for example:
+
+```text
+https://YOUR-DEPLOYMENT.convex.site/api/auth/callback/google/callback
+```
+
+> Keep any regional segment in the host (for example `.ap-southeast-2.convex.site`). If `CONVEX_SITE_URL` is not printed yet, take `VITE_CONVEX_URL` (or `CONVEX_URL`) from `apps/desktop/.env.local` and replace `.convex.cloud` with `.convex.site`.
+
+### Step 2: Create a Google OAuth Web client
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and select or create a project for Budget Terminal.
+2. Open **Google Auth Platform > Branding** (or **APIs & Services > OAuth consent screen**) and configure the consent screen:
+   - Choose the **External** audience.
+   - Only `openid`, `email`, and `profile` scopes are requested, so Google app verification is **not** required.
+   - While the app status is **Testing**, add your Google email under **Audience > Test users** so you can sign in. Publish to **In production** when you want any Google account to sign in.
+3. Open **Clients > Create client** (or **Credentials > Create credentials > OAuth client ID**) and choose **Web application**.
+   - Use **Web application**, not Desktop: Google redirects to your Convex deployment, which then redirects to the desktop app's loopback listener.
+4. Under **Authorized redirect URIs**, add the exact callback URL from Step 1 (leave **Authorized JavaScript origins** empty):
+
+   ```text
+   https://YOUR-DEPLOYMENT.convex.site/api/auth/callback/google/callback
+   ```
+
+5. Click **Create** and copy the **Client ID** (ends in `.apps.googleusercontent.com`) and **Client Secret**.
+
+### Step 3: Save the Google credentials in Convex
+
+Store both values on your Convex deployment (never commit them to Git or put them in renderer code):
+
+```sh
+npm exec --workspace budget-terminal-desktop -- convex env set AUTH_GOOGLE_ID "<client-id>.apps.googleusercontent.com"
+npm exec --workspace budget-terminal-desktop -- convex env set AUTH_GOOGLE_SECRET "<client-secret>"
+```
+
+You can also set them in the [Convex Dashboard](https://dashboard.convex.dev/) under **Settings > Environment Variables**.
 
 | Variable | Backend-only value |
 | --- | --- |
 | `AUTH_GOOGLE_ID` | Google OAuth web client ID (ends in `.apps.googleusercontent.com`) |
 | `AUTH_GOOGLE_SECRET` | Google OAuth web client secret |
 
-`convex.config.ts` declares the two Google variables. `convex:setup` stops before exporting or deploying if either is missing. The Google pair is bound to the Google component's `CLIENT_ID` and `CLIENT_SECRET`. `authConfiguration` exposes only `authVersion: 2`, `accountControlsVersion: 2` and `googleConfigured`. The desktop checks both capability versions and `googleConfigured` before opening the browser, so an unconfigured backend shows "Google sign-in is not available" instead of starting OAuth.
+> **Do not set** `JWT_PRIVATE_KEY`, `JWKS`, `CONVEX_SITE_URL`, or `CONVEX_CLOUD_URL`. Convex Auth v2 uses the deployment's built-in signing keys, and Convex manages the URL variables automatically. Do not run a v1 auth scaffolder or put admin/deploy keys in the renderer.
+
+### Step 4: Deploy the schema and functions
+
+Run the single setup command from the repository root:
+
+```sh
+npm run convex:setup
+```
+
+`convex:setup` handles everything safely in one pass:
+
+1. Checks that a deployment is selected and both `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` exist (if either is missing, it prints the exact `convex env set` command and callback URI).
+2. Generates typed bindings (`convex codegen`).
+3. Runs `tsc --noEmit` through the workspace's resolved TypeScript installation (Convex's built-in compiler lookup does not resolve hoisted npm dependencies).
+4. Exports a private recovery backup ZIP outside the repository (`%LOCALAPPDATA%\BudgetTerminal\convex-backups` on Windows, `~/BudgetTerminal/convex-backups` on macOS/Linux) before touching the backend.
+5. Pushes the schema (`users`, `authAccounts`, `syncSnapshots`, OAuth and write-limit tables) and Convex Auth v2 components/functions.
+6. Verifies `sync:authConfiguration` (`authVersion: 2`, `accountControlsVersion: 2`, `googleConfigured: true`, and no retired GitHub config), then prints your **Deployment URL** and **Authorized redirect URI**.
+
+`convex:setup` stops before deploying if the credentials check, typecheck, or recovery export fails. `googleConfigured` rejects a client ID that does not end in `.apps.googleusercontent.com` or that matches the secret, and the desktop checks both capability versions before opening the browser (showing "Google sign-in is not available" if unconfigured).
+
+### Step 5: Point the desktop app to your deployment (self-hosted only)
+
+By default, Budget Terminal connects to the shared deployment in `apps/desktop/electron/shared/cloudDeployment.ts`. If you created your own deployment, update `CLOUD_DEPLOYMENT_URL` in that file to the `.convex.cloud` URL printed by Step 4:
+
+```ts
+export const CLOUD_DEPLOYMENT_URL = 'https://YOUR-DEPLOYMENT.convex.cloud'
+```
+
+Then start or rebuild the desktop app (`npm run dev` or `npm run build`).
+
+### Step 6: Verify the setup
+
+1. Run the live endpoint check (no browser required; Google validates `client_id` and `redirect_uri` here, catching HTTP 400 `redirect_uri_mismatch` immediately):
+
+   ```sh
+   npm run probe:convex-auth-live
+   # Or test a specific deployment URL without editing cloudDeployment.ts first:
+   npm run probe:convex-auth-live -- https://YOUR-DEPLOYMENT.convex.cloud
+   ```
+
+2. Launch Budget Terminal, open **Settings > Data & storage > Cloud sync**, and click **Sign in with Google**.
+3. Approve sign-in in your system browser and return to Budget Terminal. Settings should show your connected Google address and sync status.
+
+## Common Convex commands
+
+Run from the repository root:
+
+```sh
+npm run convex:init              # Interactive login and project/deployment selection
+npm run convex:codegen           # Refresh generated bindings without deploying
+npm run convex:dev               # Watch and push development changes automatically
+npm run convex:dev:local         # Run a local Convex deployment (ports 3220 / 3221)
+npm run convex:setup             # Back up, typecheck, deploy and verify development
+npm run convex:deploy            # Back up, typecheck, deploy and verify production
+npm run probe:convex-auth-live   # Validate deployed auth endpoints and Google OAuth redirect
+```
+
+## Upgrade an existing deployment
+
+If the repository is already linked to a Convex project (via the ignored `apps/desktop/.env.local` or a deployment-scoped `CONVEX_DEPLOY_KEY` environment variable):
+
+```sh
+npm install
+npm run convex:setup
+```
+
+Existing deployment environment variables are left untouched. Before pushing functions, `convex:setup` saves a private recovery export ZIP (including file storage) under `BudgetTerminal/convex-backups` in `LOCALAPPDATA` on Windows or your home directory on macOS/Linux. That ZIP contains sensitive account and saved data — never commit it to Git or share it publicly.
+
+## Local Convex deployment
+
+To run Convex locally without touching a cloud deployment:
+
+1. Select the local deployment from `apps/desktop`:
+
+   ```sh
+   npx convex deployment select local
+   ```
+
+2. Start the local backend from the repository root:
+
+   ```sh
+   npm run convex:dev:local
+   ```
+
+The local command uses TCP ports **3220** (cloud) and **3221** (site) so other local tools (such as LearnHarness on port 3211) do not conflict. Local database files under `.convex/` are ignored by Git.
+
+To export local data while `convex:dev:local` is running, run from `apps/desktop`:
+
+```sh
+npx convex export --include-file-storage --path <private-backup.zip>
+```
+
+## Production deployment
+
+Production is separate from development; upgrading development never modifies production.
+
+1. Create a separate Google OAuth Web client for production (or add the production redirect URI `https://YOUR-PROD-DEPLOYMENT.convex.site/api/auth/callback/google/callback` to an existing client).
+2. Set the production environment variables with `--prod`:
+
+   ```sh
+   npm exec --workspace budget-terminal-desktop -- convex env set --prod AUTH_GOOGLE_ID "<prod-client-id>.apps.googleusercontent.com"
+   npm exec --workspace budget-terminal-desktop -- convex env set --prod AUTH_GOOGLE_SECRET "<prod-client-secret>"
+   ```
+
+3. Back up, check, and deploy production explicitly:
+
+   ```sh
+   npm run convex:deploy
+   ```
+
+4. Verify the production endpoint:
+
+   ```sh
+   npm run probe:convex-auth-live -- https://YOUR-PROD-DEPLOYMENT.convex.cloud
+   ```
+
+## Troubleshooting
+
+| Symptom | Cause & fix |
+| --- | --- |
+| `No Convex deployment is selected yet` | Run `npm run convex:init` from the repository root to sign in and create/link a deployment. |
+| `Missing Convex deployment environment variable(s)` | Set `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` with `convex env set` (add `--prod` for `convex:deploy`) or in the Convex Dashboard. |
+| **Error 400: `redirect_uri_mismatch`** in Google | The Authorized redirect URI in Google Cloud Console does not byte-match `https://YOUR-DEPLOYMENT.convex.site/api/auth/callback/google/callback`. Check regional host labels (e.g. `.ap-southeast-2`) and the trailing `/callback`. Wait a few minutes after saving changes in Google Cloud Console. |
+| **Access blocked** / unverified app warning in Google | The OAuth consent screen is in **Testing** mode and your Google account is not listed. Add your email under **Google Auth Platform > Audience > Test users**, or publish the app. |
+| **Google sign-in is not available** in Settings | `AUTH_GOOGLE_ID` is missing or malformed (must end in `.apps.googleusercontent.com` and differ from `AUTH_GOOGLE_SECRET`), or the backend has not been deployed yet. Run `npm run convex:setup`. |
+| `Typecheck failed; the backend has not been deployed` | Run `npm run typecheck` to inspect the TypeScript errors, fix them, and re-run `npm run convex:setup`. |
+| Sign-in fails with port error | The desktop binds loopback `127.0.0.1` ports `43871`–`43875`. Close any process occupying all five ports and retry. |
+
+## Migration notes
 
 ### Retired GitHub sign-in
 
@@ -41,45 +276,6 @@ GitHub sign-in was removed on 2026-11-25. The backend no longer exports `startSi
 Deploying the current backend unmounts `authGithub` and removes its callback route. After the backed-up deployment succeeds, the obsolete `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET` variables can be removed from that deployment. Existing user and snapshot rows still validate, including rows from retired GitHub accounts.
 
 On the desktop, a saved session with provider `github` (or no provider, from before Google sign-in) is never restored. Startup erases it, writes the sign-out marker, and revokes the session on the server in the background without delaying startup; the marker records whether that revocation was confirmed. Settings → Cloud sync offers Google sign-in; the startup popup stays off unless the user opts in. Local data is untouched and syncs with the Google account as soon as the user signs in (see [Local saves, sync and recovery](#local-saves-sync-and-recovery)).
-
-### Google OAuth client
-
-1. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project for Budget Terminal.
-2. Open **Google Auth Platform > Branding** (or **APIs & Services > OAuth consent screen**) and configure the consent screen. Use the **External** audience. Only the `openid`, `email` and `profile` scopes are requested, none of which need Google verification. While the app is in **Testing**, only listed test users can sign in. Publish it to **In production** to allow any Google account.
-3. Open **Clients > Create client** (or **Credentials > Create credentials > OAuth client ID**) and choose **Web application**. The desktop never talks to Google directly: Google returns to the Convex deployment, which then redirects to the loopback listener. So use the web type, not the Desktop type.
-4. Under **Authorized redirect URIs**, add the deployment's exact Google callback. No JavaScript origins are needed:
-
-   ```text
-   https://YOUR-DEPLOYMENT.convex.site/api/auth/callback/google/callback
-   ```
-
-5. Copy the client ID and secret into the deployment from `apps/desktop`. Keep them out of the repository, the renderer and chat logs:
-
-   ```sh
-   npx convex env set AUTH_GOOGLE_ID <client-id>.apps.googleusercontent.com
-   npx convex env set AUTH_GOOGLE_SECRET <client-secret>
-   ```
-
-6. Run `npm run convex:setup`. It prints the Google callback URL, and its preflight fails unless `googleConfigured` is true and GitHub sign-in is no longer advertised. `googleConfigured` refuses a client ID that does not end in `.apps.googleusercontent.com` or that equals the secret.
-7. Run `npm run probe:convex-auth-live`. Google validates `client_id` and `redirect_uri` before sign-in, so a `redirect_uri_mismatch` (HTTP 400) is caught there without a browser.
-
-If Google displays **Error 400: redirect_uri_mismatch**, the Authorized redirect URI does not byte-match the callback above. Check the regional host label and the final `/callback`. Google can take a few minutes to apply a changed client.
-
-Production needs its own Google client, or its own redirect URI on the same client, plus its own `--prod` variables.
-
-V2 uses the deployment's built-in signing keys. Do not generate `JWT_PRIVATE_KEY` or `JWKS` for v2, run a v1 scaffolder, or put administrator keys in the renderer. `CONVEX_SITE_URL` and `CONVEX_CLOUD_URL` are managed by Convex.
-
-Useful root commands:
-
-```sh
-npm run convex:codegen           # Refresh generated bindings without deploying
-npm run convex:dev               # Watch and deploy development changes
-npm run convex:setup             # Back up, check and upgrade configured development
-npm run convex:deploy            # Back up, check and deploy production explicitly
-npm run probe:convex-auth-live   # Validate the desktop's shared auth endpoints
-```
-
-Production is separate: configure its own Google OAuth client and variables first. `convex:deploy` exports production before deploying it. Upgrading development does not update production.
 
 ### Archived tables
 

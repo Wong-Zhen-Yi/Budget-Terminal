@@ -20,6 +20,13 @@ function convex(args, capture = false) {
   return result.stdout?.trim() ?? ''
 }
 
+function tryConvex(args) {
+  const result = spawnSync(process.execPath, [cli, ...args], {
+    cwd: root, env: process.env, windowsHide: true, encoding: 'utf8', stdio: 'pipe',
+  })
+  return !result.error && result.status === 0 ? (result.stdout?.trim() ?? '') : ''
+}
+
 // Never overwrite a deployed backend until a complete private recovery export exists.
 // Match the Convex CLI's precedence for deployment selection.
 function readProjectEnv(file) {
@@ -32,12 +39,28 @@ function readProjectEnv(file) {
 }
 const projectEnv = { ...readProjectEnv('.env'), ...readProjectEnv('.env.local'), ...process.env }
 if (!projectEnv.CONVEX_DEPLOYMENT?.trim() && !projectEnv.CONVEX_DEPLOY_KEY?.trim()) {
-  throw new Error('Select your Convex deployment first with npm exec --workspace budget-terminal-desktop -- convex init. Configure AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET on that deployment, then run this setup again.')
+  throw new Error([
+    'No Convex deployment is selected yet.',
+    '1. Run `npm run convex:init` from the repository root to sign in and create or select a project.',
+    '2. Set AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET on that deployment (see docs/convex-sync.md).',
+    `3. Re-run \`npm run ${production ? 'convex:deploy' : 'convex:setup'}\`.`,
+  ].join('\n'))
 }
 const names = convex(['env', ...target, 'list', '--names-only'], true).split(/\r?\n/)
 const missing = ['AUTH_GOOGLE_ID', 'AUTH_GOOGLE_SECRET'].filter(name => !names.includes(name))
 if (missing.length) {
-  throw new Error(`Configure ${missing.join(', ')} using convex env set or the Convex dashboard. Keep credentials out of the source and renderer.`)
+  const envFlag = production ? ' --prod' : ''
+  const siteUrl = tryConvex(['env', ...target, 'get', 'CONVEX_SITE_URL'])
+  const callbackHint = siteUrl
+    ? [`Authorized redirect URI for your Google OAuth Web client: ${new URL('/api/auth/callback/google/callback', siteUrl).href}`]
+    : []
+  throw new Error([
+    `Missing Convex deployment environment variable(s): ${missing.join(', ')}.`,
+    'Set them from the repository root (or in the Convex dashboard -> Settings -> Environment Variables):',
+    ...missing.map(name => `  npm exec --workspace budget-terminal-desktop -- convex env set${envFlag} ${name} "<value>"`),
+    ...callbackHint,
+    'Keep credentials out of source files and the renderer. Full walkthrough: docs/convex-sync.md',
+  ].join('\n'))
 }
 convex(['codegen', '--typecheck', 'disable'])
 // Convex's built-in compiler lookup does not resolve hoisted npm workspace dependencies.
@@ -55,7 +78,9 @@ const config = JSON.parse(convex(['run', ...target, 'sync:authConfiguration', '{
 if (config.authVersion !== 2 || config.accountControlsVersion !== 2 || 'githubConfigured' in config) throw new Error('Convex Auth v2 account security preflight failed.')
 if (!config.googleConfigured) throw new Error('AUTH_GOOGLE_ID must be a Google web client ID ending in .apps.googleusercontent.com, with its matching AUTH_GOOGLE_SECRET.')
 const site = new URL(convex(['env', ...target, 'get', 'CONVEX_SITE_URL'], true))
+const cloudUrl = tryConvex(['env', ...target, 'get', 'CONVEX_CLOUD_URL'])
 const googleCallback = new URL('/api/auth/callback/google/callback', site)
 console.log('PASS: Convex Auth v2 deployed with Google sign-in.')
+if (cloudUrl) console.log(`Deployment URL (CLOUD_DEPLOYMENT_URL): ${cloudUrl}`)
 console.log(`REQUIRED Google OAuth client Authorized redirect URI: ${googleCallback.href}`)
-console.log('Complete a browser sign-in with Google from Settings to verify the flow.')
+console.log(`Next: verify with \`npm run probe:convex-auth-live${cloudUrl ? ` -- ${cloudUrl}` : ''}\`, then sign in with Google in Settings -> Data & storage -> Cloud sync.`)

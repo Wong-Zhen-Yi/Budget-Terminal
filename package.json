@@ -18,6 +18,7 @@
   "scripts": {
     "probe:reads": "npm run --workspace budget-terminal-desktop probe:reads",
     "probe:anthropic": "npm run --workspace budget-terminal-desktop probe:anthropic --",
+    "convex:init": "npm run --workspace budget-terminal-desktop convex:init --",
     "convex:dev": "npm run --workspace budget-terminal-desktop convex:dev --",
     "convex:dev:local": "npm run --workspace budget-terminal-desktop convex:dev:local --",
     "convex:codegen": "npm run --workspace budget-terminal-desktop convex:codegen --",
