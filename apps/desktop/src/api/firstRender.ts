@@ -22,6 +22,16 @@ export function pageAwaitingFirstData(queryClient: QueryClient, page: string): b
   })
 }
 
+/** True once the page frame has real content (not its Suspense chunk fallback). */
+export function isPageFramePainted(frameElement: HTMLElement | undefined): boolean {
+  return Boolean(
+    frameElement &&
+    !frameElement.querySelector('[data-page-loading]') &&
+    frameElement.getBoundingClientRect().height > 0 &&
+    frameElement.childElementCount > 0,
+  )
+}
+
 /**
  * Tell the desktop shell when the opening page has painted its content, so the window
  * appears fully rendered instead of as an empty frame that fills in afterwards.
@@ -49,7 +59,7 @@ export function useFirstPageRender(activeTab: string, settled: boolean): void {
       const tab = page.current
       const frameElement = [...document.querySelectorAll<HTMLElement>('[data-page-id]')]
         .find((element) => element.dataset.pageId === tab)
-      const painted = Boolean(frameElement && frameElement.getBoundingClientRect().height > 0 && frameElement.childElementCount > 0)
+      const painted = isPageFramePainted(frameElement)
       settledFrames = painted && !pageAwaitingFirstData(queryClient, tab) ? settledFrames + 1 : 0
       if (settledFrames >= SETTLED_FRAMES) report()
       else frame = requestAnimationFrame(check)

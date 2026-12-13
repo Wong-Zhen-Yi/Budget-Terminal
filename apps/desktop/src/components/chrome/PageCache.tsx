@@ -139,7 +139,7 @@ export const PageCache = memo(function PageCache({ activeTab, pageInteractive = 
       <Activity key={id} mode={id === activeTab ? 'visible' : 'hidden'}>
         <PageFrame tabId={id} active={id === activeTab} positions={positions}>
           <PageErrorBoundary tabId={id}>
-            <Suspense fallback={<p className="p-6 text-sm text-text-muted">Opening page…</p>}>
+            <Suspense fallback={<p data-page-loading="" className="p-6 text-sm text-text-muted">Opening page…</p>}>
               <CachedPage tabId={id} active={id === activeTab && pageInteractive} renderPage={renderPage} />
             </Suspense>
           </PageErrorBoundary>

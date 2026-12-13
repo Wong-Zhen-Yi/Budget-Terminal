@@ -25,6 +25,6 @@ if (import.meta.hot) import.meta.hot.dispose(() => { stopPageDiagnostics(); clea
 
 const render = () => createRoot(document.getElementById('root')!).render(<TerminalRoot />)
 render()
-// Preload remaining desktop page chunks right after first render starts so initial
-// paint never blocks on all 68 chunks while later tab switches remain instant.
-if (!isMobileTerminal() && !chartWindowSymbol()) queueMicrotask(() => void preloadPages())
+// Preload remaining desktop page chunks on a macrotask so React can start the
+// opening page's render and chunk import first while later tab switches stay instant.
+if (!isMobileTerminal() && !chartWindowSymbol()) setTimeout(() => void preloadPages(), 0)

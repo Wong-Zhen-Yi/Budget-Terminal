@@ -139,7 +139,32 @@ try {
   globalThis.localStorage.setItem = () => { throw new Error('Quota exceeded') }
   assert.doesNotThrow(() => useDataHealth.getState().record('stocks', [{ label: 'Quote', envelope, loading: false }]))
   assert.equal(useDataHealth.getState().records['stocks:Quote'].freshness, 'stale')
-  console.log('PASS: prior-session labeling, changed health at unchanged timestamp, snapshot expiry and persisted clear')
+  const { isPageFramePainted } = await import('../src/api/firstRender.js')
+  const { pageScreenshotStatus } = await import('../src/api/mcpScreenshot.js')
+  const mockFrame = (loading: boolean, height = 600, children = 1) => ({
+    querySelector: (selector: string) => selector === '[data-page-loading]' && loading ? {} : null,
+    getBoundingClientRect: () => ({ height }),
+    childElementCount: children,
+  }) as unknown as HTMLElement
+  assert.equal(isPageFramePainted(undefined), false)
+  assert.equal(isPageFramePainted(mockFrame(true)), false, 'Suspense fallback must not count as painted')
+  assert.equal(isPageFramePainted(mockFrame(false, 0, 1)), false, 'Zero-height frame must not count as painted')
+  assert.equal(isPageFramePainted(mockFrame(false, 600, 0)), false, 'Empty frame must not count as painted')
+  assert.equal(isPageFramePainted(mockFrame(false, 600, 1)), true, 'Mounted non-empty frame counts as painted')
+  const now = Date.now()
+  assert.equal(pageScreenshotStatus('stocks', { records: {
+    'stocks:Quote': { page: 'stocks', label: 'Quote', source: 'fixture', freshness: 'fresh', failureReason: '', errors: [], fetchedAt: now },
+  }, startup: null }, now), 'Current page data: OK')
+  assert.equal(pageScreenshotStatus('stocks', { records: {
+    'stocks:Quote': { page: 'stocks', label: 'Quote', source: 'fixture', freshness: 'stale', failureReason: '', errors: [], fetchedAt: now },
+  }, startup: null }, now), 'Current page data loaded')
+  assert.equal(pageScreenshotStatus('stocks', { records: {
+    'stocks:Quote': { page: 'stocks', label: 'Quote', source: 'fixture', freshness: 'failed', failureReason: 'HTTP 503', errors: [], fetchedAt: now },
+  }, startup: null }, now), 'Quote: HTTP 503')
+  assert.equal(pageScreenshotStatus('stocks', { records: {}, startup: { durationMs: 0, planned: 1, timings: [],
+    pages: { stocks: { state: 'loading', reason: 'Fetching quotes' } } } }, now), 'Fetching quotes')
+  assert.equal(pageScreenshotStatus('dictionary', { records: {}, startup: null }, now), 'No remote data required')
+  console.log('PASS: prior-session labeling, changed health at unchanged timestamp, snapshot expiry, first-render guard, screenshot status and persisted clear')
 } finally {
   if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor)
   else Reflect.deleteProperty(globalThis, 'localStorage')
