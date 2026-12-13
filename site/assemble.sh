@@ -17,6 +17,7 @@ for name in \
   dashboard-2 \
   personal-finance \
   charts \
+  global \
   focus-dashboard \
   dictionary \
   agents \

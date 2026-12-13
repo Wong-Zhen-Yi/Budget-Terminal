@@ -5,8 +5,13 @@
 <h1 align="center">Budget Terminal</h1>
 
 <p align="center">
-  <strong>A desktop workspace for market research, portfolio tracking, and personal finance.</strong><br>
-  Explore markets, follow companies, and keep your financial records together.
+  <strong>Your markets and money records, on your computer — and your AI agent can work with them.</strong><br>
+  A free, local-first desktop app for market research, portfolio tracking, and personal finance,
+  with local MCP tools for agents like Claude Code and Codex.
+</p>
+
+<p align="center">
+  <strong>Free · MIT-licensed · No account needed · Your data stays on your device</strong>
 </p>
 
 <p align="center">
@@ -18,13 +23,18 @@
 </p>
 
 <p align="center">
-  <a href="https://wong-zhen-yi.github.io/Budget-Terminal/">Website</a> ·
-  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Windows</a> ·
-  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage">Linux</a> ·
-  <a href="#quick-start">Quick start</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe"><img src="https://img.shields.io/badge/Download_for-Windows-2f6fd0?style=for-the-badge" alt="Download Budget Terminal for Windows"></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Install_on-Linux-2f6fd0?style=for-the-badge" alt="Install Budget Terminal on Linux"></a>
+  <a href="https://wong-zhen-yi.github.io/Budget-Terminal/"><img src="https://img.shields.io/badge/See_the-Website_%26_demo-172233?style=for-the-badge" alt="Budget Terminal website and demo"></a>
+</p>
+
+<p align="center">
+  macOS runs from source for now — see <a href="#quick-start">Quick start</a>.<br>
   <a href="#screenshots">Screenshots</a> ·
-  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">⭐ Star</a> ·
-  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues">Report an issue</a>
+  <a href="https://www.reddit.com/r/BudgetTerminal/">r/BudgetTerminal</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/discussions">Discussions</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues">Report an issue</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">⭐ Star</a>
 </p>
 
 <p align="center">
@@ -61,21 +71,26 @@ Market panels use public providers and may show delayed or unavailable data.
 See [capture details](docs/assets/screenshots/README.md).
 
 <p align="center">
-  <img src="docs/assets/screenshots/portfolio.png" alt="Portfolio with Demo Core Portfolio positions and daily moves" width="920">
+  <img src="docs/assets/screenshots/charts.png" alt="Charts page with price history, volume, technical tools, and demo watchlists" width="920">
 </p>
+<p align="center"><em>Charts — price history, technical tools, options, and backtests.</em></p>
 
 <p align="center">
-  <img src="docs/assets/screenshots/dashboard-2.png" alt="Dashboard 2.0 with demo portfolio, allocation, and heatmap" width="920">
+  <img src="docs/assets/screenshots/global.png" alt="Global page with world market overview panels" width="920">
 </p>
+<p align="center"><em>Global — markets, macro, and events at a glance.</em></p>
 
 <p align="center">
-  <img src="docs/assets/screenshots/charts.png" alt="Charts page with price history, volume, and demo watchlists" width="920">
+  <img src="docs/assets/screenshots/personal-finance.png" alt="Personal Finance page with fictional cash, debt, bills, and reserve goal" width="920">
 </p>
+<p align="center"><em>Personal Finance — accounts, bills, and goals, stored locally.</em></p>
 
 <details>
-<summary><strong>More screenshots (Personal Finance, Focus, Dictionary, mobile)</strong></summary>
+<summary><strong>More screenshots (Portfolio, Dashboard, Focus, Dictionary, mobile)</strong></summary>
 
-![Personal Finance](docs/assets/screenshots/personal-finance.png)
+![Portfolio](docs/assets/screenshots/portfolio.png)
+
+![Dashboard 2.0](docs/assets/screenshots/dashboard-2.png)
 
 ![Focus Dashboard](docs/assets/screenshots/focus-dashboard.png)
 
@@ -89,19 +104,39 @@ See [capture details](docs/assets/screenshots/README.md).
 
 </details>
 
-## What to expect
+## Why local-first?
+
+Your financial records are exactly the data most people don't want sitting in
+someone else's cloud. So Budget Terminal keeps them on your computer by default —
+no account, no hosted copy, nothing to leak from a server that doesn't exist.
+Agents still get to help: local [MCP](docs/local-mcp.md) tools let Claude Code,
+Codex, and similar clients query your research and records on your own machine,
+and optional [Tailscale mobile access](docs/mobile-access.md) puts the same
+workspace on your phone over your own network.
+
+Sync is available if you want it, but it's **opt-in**: [Convex sync](docs/convex-sync.md)
+(Google sign-in) stores a whole snapshot of your data so your devices stay in
+step. It is **not end-to-end encrypted**, and the app says so plainly before you
+enable it. You can also run your own Convex database — the setup guide covers both.
+
+## Honest limitations
 
 Budget Terminal is a **personal research and records workspace**, not a broker
-and not investment advice. Market panels use public providers and may be delayed,
-incomplete, or temporarily unavailable.
+and not investment advice. It cannot place trades.
 
-- **Supported installs:** Windows and Linux packaged builds, plus source launchers
-  on Windows, Linux, and macOS (macOS from checkout).
-- **Optional features:** Tailscale [mobile access](docs/mobile-access.md), local
-  [MCP](docs/local-mcp.md), Agents on *your* CLI sign-in, and opt-in
-  [Google cloud sync](docs/database.md#privacy-retention-and-support).
-- **Your data:** financial records stay on device by default. Cloud sync is
-  whole-snapshot, not end-to-end encrypted — see the privacy section before enabling it.
+- **Market data** comes from public providers and may be delayed, incomplete,
+  or temporarily unavailable. Treat it as research context, not a trading feed.
+- **The Windows installer is not code-signed yet**, so SmartScreen will warn —
+  choose **More info**, then **Run anyway**. Source and releases are public if
+  you'd rather inspect or build it yourself.
+- **macOS** has no packaged download yet; it launches from source.
+- **Supported installs:** Windows and Linux packaged builds, plus source
+  launchers on Windows, Linux, and macOS.
+
+Questions? The [website FAQ](https://wong-zhen-yi.github.io/Budget-Terminal/#faq)
+covers the common ones; otherwise try
+[r/BudgetTerminal](https://www.reddit.com/r/BudgetTerminal/) or
+[Discussions](https://github.com/Wong-Zhen-Yi/Budget-Terminal/discussions).
 
 ## Quick start
 
@@ -190,7 +225,11 @@ If Budget Terminal is useful, please
 [⭐ star the repository](https://github.com/Wong-Zhen-Yi/Budget-Terminal).
 
 [Bug reports](https://github.com/Wong-Zhen-Yi/Budget-Terminal/issues/new/choose)
-are welcome. Use the bug template (OS, install path, version, steps). For code
+and feature ideas are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the
+short version, or ask in
+[Discussions](https://github.com/Wong-Zhen-Yi/Budget-Terminal/discussions) /
+[r/BudgetTerminal](https://www.reddit.com/r/BudgetTerminal/).
+Use the bug template (OS, install path, version, steps). For code
 changes, follow [AGENTS.md](AGENTS.md) and run:
 
 ```bash
@@ -209,9 +248,11 @@ MIT — see [LICENSE](LICENSE).
 
 <p align="center">
   <strong>Budget Terminal</strong><br>
-  Markets, research, and personal finance in one desktop workspace.<br>
+  Your markets and money records, on your computer.<br>
   <a href="https://wong-zhen-yi.github.io/Budget-Terminal/">Website</a> ·
   <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Windows</a> ·
-  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage">Linux</a> ·
+  <a href="#quick-start">Linux</a> ·
+  <a href="https://www.reddit.com/r/BudgetTerminal/">r/BudgetTerminal</a> ·
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/discussions">Discussions</a> ·
   <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Star on GitHub</a>
 </p>
