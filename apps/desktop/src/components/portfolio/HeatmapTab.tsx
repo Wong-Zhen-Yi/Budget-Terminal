@@ -53,7 +53,7 @@ export function HeatmapTab({ portfolio, rows, visible, compact = false, onStatus
 
   const tiles: TreemapTile[] = useMemo(
     () =>
-      !complete ? [] : included.map((row) => {
+      included.map((row) => {
         const change = historical
           ? (returnsQuery.data?.data.returns[row.ticker] ?? null)
           : row.changePercent
@@ -67,7 +67,7 @@ export function HeatmapTab({ portfolio, rows, visible, compact = false, onStatus
           subtitle: `${HEATMAP_INTERVALS.find((entry) => entry.key === interval)?.label ?? ''} ${percent(change)}`,
         }
       }),
-    [complete, included, historical, returnsQuery.data, totalValue, interval],
+    [included, historical, returnsQuery.data, totalValue, interval],
   )
 
   const move = weightedMove(tiles)
@@ -75,7 +75,7 @@ export function HeatmapTab({ portfolio, rows, visible, compact = false, onStatus
     .filter((tile) => tile.changePct !== null)
     .sort((a, b) => (b.changePct ?? 0) - (a.changePct ?? 0))
   const largest = [...tiles].sort((a, b) => b.weight - a.weight)[0]
-  const detail = complete ? tiles.find(tile => tile.key === hovered?.key) ?? largest ?? null : null
+  const detail = tiles.find(tile => tile.key === hovered?.key) ?? largest ?? null
   const detailRow = detail ? included.find((row) => row.ticker === detail.key) : null
 
   return (
@@ -126,7 +126,7 @@ export function HeatmapTab({ portfolio, rows, visible, compact = false, onStatus
 
       <div className={`portfolio-heatmap-map flex flex-1 flex-col border border-border bg-surface p-1 ${compact ? 'min-h-48 overflow-hidden' : 'min-h-0'}`}>
         <Treemap tiles={tiles} onHover={setHovered} format={(value) => percent(value)}
-          empty={complete ? undefined : 'Market marks missing. Allocation unavailable.'} />
+          empty={holdings.length && !included.length ? 'No market marks available for these holdings yet. Press F5 when quotes are reachable.' : undefined} />
       </div>
 
       <div className={`shrink-0 border border-border bg-surface px-2 py-1 text-2xs ${compact ? 'grid grid-rows-[repeat(3,1.25rem)] gap-y-1' : 'flex items-center gap-4'}`}>

@@ -18,7 +18,7 @@ For the local JSON stores, write rules, snapshot shape, checklist when adding a 
 
 GitHub sign-in was removed on 2026-11-25 (see [Retired GitHub sign-in](#retired-github-sign-in)). Accounts created with GitHub are not reachable from Google; a device that was signed in with GitHub keeps its local data and can import it into a Google account.
 
-The desktop uses the existing deployment that passed two-device sign-in and sync acceptance. This restores access to accounts and cloud copies created before the production rollout attempt.
+The desktop defaults to the shared Convex deployment that passed earlier two-device sign-in and sync acceptance. Public production-rollout acceptance items (live production sign-in, two-device production probe, cost alerts, and scheduled platform backups) remain tracked in [production-release.md](production-release.md). Packaged and source users can also enter their own `https://….convex.cloud` URL directly in **Settings → Data & storage → Cloud sync → Custom Convex deployment URL** without rebuilding from source.
 
 ## Setup with your AI coding agent
 
@@ -37,7 +37,7 @@ Follow this sequence when a user asks you to set up their Convex database.
 - **Never ask the user to paste `AUTH_GOOGLE_SECRET` or `CONVEX_DEPLOY_KEY` into chat**, and never write secrets into source files, renderer code, or logs. Have the user set them directly in the Convex Dashboard or their own terminal.
 - **This repository uses Convex Auth v2 (Google-only).** Do **not** run `npx @convex-dev/auth` (v1 scaffolder), do **not** generate `JWT_PRIVATE_KEY` or `JWKS`, do **not** manually set `CONVEX_SITE_URL` or `CONVEX_CLOUD_URL`, and do **not** configure GitHub OAuth (retired).
 - **Keep private files out of Git:** never commit `apps/desktop/.env.local`, `.convex/`, or recovery backup ZIPs under `BudgetTerminal/convex-backups`.
-- **Ask before changing the app's endpoint:** `apps/desktop/electron/shared/cloudDeployment.ts` defaults to the shared deployment. Only edit `CLOUD_DEPLOYMENT_URL` after confirming the user wants the desktop app pointed at their own deployment.
+- **Ask before changing the app's endpoint:** `apps/desktop/electron/shared/cloudDeployment.ts` defaults to the shared deployment. Packaged and source users can override it in **Settings → Data & storage → Cloud sync → Custom Convex deployment URL** without editing source; only edit `CLOUD_DEPLOYMENT_URL` if you want to change the built-in default for a fork.
 
 #### Step-by-step execution
 

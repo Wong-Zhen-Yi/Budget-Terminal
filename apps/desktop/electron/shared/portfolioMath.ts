@@ -103,11 +103,14 @@ export function buildPortfolioAllocation(portfolio: Portfolio, quotes: Record<st
     slices.push({ label: 'CASH', value: portfolio.cashBalance })
   }
   const total = slices.reduce((sum, slice) => sum + slice.value, 0)
+  const sorted = slices.sort((a, b) => b.value - a.value)
   return {
     complete: missingReasons.length === 0,
     missingReasons,
     total,
-    slices: missingReasons.length ? [] : slices.sort((a, b) => b.value - a.value),
+    slices: missingReasons.length ? [] : sorted,
+    /** Priced holdings plus counted cash, for partial UI views that clearly note excluded tickers. */
+    knownSlices: sorted,
   }
 }
 

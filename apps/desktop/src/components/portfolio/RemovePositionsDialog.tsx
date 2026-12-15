@@ -100,7 +100,10 @@ export function RemovePositionsDialog({ rows, onClose, onSubmit }: RemovePositio
           <ul className="flex flex-col gap-1">
             {rows.map((row) => (
               <li key={row.ticker}>
-                <label className="flex cursor-pointer items-center gap-2 border border-border bg-surface-raised px-2 py-1 hover:border-accent-dim">
+                <label
+                  onClick={(event) => event.stopPropagation()}
+                  className="flex cursor-pointer items-center gap-2 border border-border bg-surface-raised px-2 py-1 hover:border-accent-dim"
+                >
                   <input
                     type="checkbox"
                     checked={chosen.has(row.ticker)}

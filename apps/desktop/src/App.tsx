@@ -613,7 +613,7 @@ function renderPage({
     ) : tabId === 'articles' ? (
       <ArticlesPage onStatusChange={onStatusChange} />
     ) : tabId === 'dashboard' || tabId === 'dashboard-2' || tabId === 'dashboard-lite' ? (
-      <DashboardPage onStatusChange={onStatusChange} newsFocused={tabId === 'dashboard-2'} lite={tabId === 'dashboard-lite'} />
+      <DashboardPage onStatusChange={onStatusChange} onNavigate={onNavigate} newsFocused={tabId === 'dashboard-2'} lite={tabId === 'dashboard-lite'} />
     ) : tabId === FOCUS_DASHBOARD_TAB_ID ? (
       <FocusDashboardPage tabs={visibleTabs} onSelectTab={onSelectTab} obscuredPages={obscuredPages} />
     ) : tabId === 'global' ? (

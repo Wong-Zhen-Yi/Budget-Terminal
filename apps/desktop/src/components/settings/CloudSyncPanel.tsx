@@ -14,11 +14,17 @@ export function CloudSyncPanel() {
   const failure = error || query.data?.meta.failureReason || (query.error ? 'Sync settings are unavailable. Local saves continue as usual.' : '')
   const [choice, setChoice] = useState<'local' | 'cloud' | null>(null)
   const [confirmSessions, setConfirmSessions] = useState(false)
+  const [customUrlDraft, setCustomUrlDraft] = useState('')
   const hideAuthPrompt = useAuthPrompt((state) => state.hidden)
 
   useEffect(() => {
     if (status?.signedIn) setError('')
   }, [status?.signedIn])
+
+  useEffect(() => {
+    if (status?.customUrl && status.url) setCustomUrlDraft(status.url)
+    else if (status && !status.customUrl) setCustomUrlDraft('')
+  }, [status?.customUrl, status?.url])
 
   if (status?.demo) {
     return <Panel title="Cloud sync">
@@ -98,7 +104,58 @@ export function CloudSyncPanel() {
         {status && !status.encryptionAvailable ? <p className="text-2xs text-warn">Enable your OS credential keyring to connect sync. Local saves remain available.</p> : null}
       </form>}
       {status?.revocation === 'unconfirmed' && <p className="text-2xs text-warn" role="status">Local sign-out is complete. Server revocation is unconfirmed; a previously copied credential could remain usable until it expires or is revoked.</p>}
-      <p className="text-2xs text-text-dim">Browser sessions, provider API keys, agents and market caches stay on this device. Disconnect keeps your local data and your cloud copy.</p>
+      <div className="border border-border bg-surface-raised p-2 text-2xs text-text-muted">
+        <p className="font-medium text-text">Sync status &amp; limits</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          <li><strong>Not end-to-end encrypted:</strong> cloud snapshots are stored in Convex under your Google account (in transit over TLS, at rest by Convex). Local JSON files are unencrypted on disk, and an automatic backup is written to your Downloads folder on saved changes.</li>
+          <li><strong>Whole-snapshot sync:</strong> up to 750 KB UTF-8 per snapshot (replaces the full package, not per-row merge).</li>
+          <li><strong>Disconnect keeps your cloud copy:</strong> there is no one-click cloud account deletion yet; disconnect stops syncing on this device while preserving local and cloud copies.</li>
+          <li><strong>Stays local:</strong> browser sessions, provider API keys, agents, and market caches never upload.</li>
+        </ul>
+      </div>
+      <details className="border border-border p-2 text-2xs text-text-muted">
+        <summary className="cursor-pointer select-none font-medium text-text">
+          Custom Convex deployment URL {status?.customUrl ? '(custom active)' : '(default)'}
+        </summary>
+        <div className="mt-2 flex flex-col gap-1.5">
+          <p>
+            Active deployment: <code className="break-all text-text">{status?.url || 'Default'}</code>
+          </p>
+          <p>
+            To sync to your own Convex deployment without rebuilding from source, enter your{' '}
+            <code>https://….convex.cloud</code> URL while signed out.
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <input
+              type="url"
+              aria-label="Custom Convex deployment URL"
+              placeholder={status?.defaultUrl || 'https://your-deployment.convex.cloud'}
+              disabled={busy || Boolean(status?.signedIn) || Boolean(status?.signInPending)}
+              value={customUrlDraft}
+              onChange={(event) => setCustomUrlDraft(event.target.value)}
+              className="min-w-0 flex-1 border border-border-strong bg-surface px-2 py-1 text-2xs text-text outline-none focus:border-accent disabled:opacity-50"
+            />
+            <Button
+              disabled={busy || Boolean(status?.signedIn) || Boolean(status?.signInPending)}
+              onClick={() => void run({ type: 'setDeploymentUrl', url: customUrlDraft })}
+            >
+              Save URL
+            </Button>
+            {status?.customUrl ? (
+              <Button
+                disabled={busy || Boolean(status?.signedIn) || Boolean(status?.signInPending)}
+                onClick={() => {
+                  setCustomUrlDraft('')
+                  void run({ type: 'setDeploymentUrl', url: '' })
+                }}
+              >
+                Reset default
+              </Button>
+            ) : null}
+          </div>
+          {status?.signedIn ? <p className="text-text-dim">Disconnect sync first to switch deployments.</p> : null}
+        </div>
+      </details>
       <p className="text-2xs text-text-muted">You stay signed in on this device until you disconnect or your session expires.</p>
       <label className="flex items-center gap-2 text-2xs text-text-muted">
         <input type="checkbox" checked={!hideAuthPrompt} onChange={event => useAuthPrompt.getState().setHidden(!event.target.checked)} />

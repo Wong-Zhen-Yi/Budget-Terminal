@@ -1,5 +1,6 @@
 import type { FinanceCurrency, FinanceGoal } from '@shared/contract'
 import { MAX_GOAL_TITLE } from '@shared/contract'
+import { INPUT_LIMITS } from '@shared/inputValidation'
 import { goalProgress } from '@shared/financeMath'
 import { GoalRing } from '@/components/finance/GoalRing'
 import { NumberInput } from '@/components/ui/NumberInput'
@@ -81,6 +82,7 @@ export function GoalPanel({
           aria-label="Goal target"
           value={goal.targetAmount}
           decimals={2}
+          max={INPUT_LIMITS.money}
           prefix={CURRENCY_PREFIX[goal.currency]}
           onCommit={onSetTarget}
           className="flex-1 border border-border-strong"

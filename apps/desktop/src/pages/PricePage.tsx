@@ -134,7 +134,7 @@ export function PricePage({
       {
         key: 'price',
         header: 'Price',
-        cell: (row) => <span title={row.priceSource}>{preciseCurrency(row.price)}{row.priceBasis === 'equity-perp-mark' ? <span className="ml-1 text-[9px] text-accent">PERP</span> : null}</span>,
+        cell: (row) => <span title={row.priceSource}>{preciseCurrency(row.price)}{row.priceBasis === 'equity-perp-mark' ? <span className="ml-1 cursor-help text-[9px] text-accent" title="24/7 perpetual mark used while US equity markets are closed.">PERP</span> : null}</span>,
         sortValue: (row) => row.price,
         align: 'right',
         numeric: true,

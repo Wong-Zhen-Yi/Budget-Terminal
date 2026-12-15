@@ -15,6 +15,8 @@ import { PortfolioPiePanel } from '@/components/dashboard/PortfolioPiePanel'
 import { PortfolioHeatmapPanel } from '@/components/dashboard/PortfolioHeatmapPanel'
 import { TargetsPanel } from '@/components/dashboard/TargetsPanel'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
+import { Button } from '@/components/ui/Button'
+import { Panel } from '@/components/ui/Panel'
 import { Splitter } from '@/components/ui/Splitter'
 import { useDashboard } from '@/stores/dashboard'
 import { AgentsPage } from '@/lib/lazyPages'
@@ -32,14 +34,17 @@ function warningOf(envelope: Envelope<unknown> | undefined): string | undefined 
 
 export function DashboardPage({
   onStatusChange,
+  onNavigate,
   newsFocused = false,
   lite = false,
 }: {
   onStatusChange: (panels: PanelStatus[], sourcePath: string) => void
+  onNavigate?: (tabId: string, ticker?: string) => void
   /** Dashboard 2 places Agents in the center and the portfolio heatmap on the right. */
   newsFocused?: boolean
   lite?: boolean
 }) {
+  const [showAgentsAnyway, setShowAgentsAnyway] = useState(false)
   const {
     symbol,
     timeframe,
@@ -256,6 +261,67 @@ export function DashboardPage({
     </div>
   )
 
+  const isEmptyProfile =
+    !portfolioQuery.isLoading &&
+    portfolios.length > 0 &&
+    portfolios.every((entry) => !entry.tickers.length && !entry.options.length && entry.cashBalance <= 0)
+
+  const startHerePanel = (
+    <Panel title="Start here" className="min-h-0 flex-1">
+      <div className="flex flex-1 flex-col justify-between gap-4 overflow-auto p-4 text-xs text-text">
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-text">Welcome to Budget Terminal</h2>
+          <p className="text-2xs leading-relaxed text-text-muted">
+            Your records stay on this computer in local JSON files. Start by adding a holding or
+            exploring live market tools — you can connect an AI agent later if you want one.
+          </p>
+        </div>
+
+        <ol className="flex flex-col gap-2">
+          <li className="flex items-center justify-between gap-3 border border-border bg-surface-raised px-3 py-2">
+            <div>
+              <p className="font-medium text-text">1. Add your first holding</p>
+              <p className="text-2xs text-text-muted">Track shares, average cost, brokerage cash, and options.</p>
+            </div>
+            <Button variant="accent" onClick={() => onNavigate?.('portfolio')}>
+              Open Portfolio
+            </Button>
+          </li>
+          <li className="flex items-center justify-between gap-3 border border-border bg-surface-raised px-3 py-2">
+            <div>
+              <p className="font-medium text-text">2. Explore Charts &amp; Heatmap</p>
+              <p className="text-2xs text-text-muted">Inspect live price charts, indicators, and index heatmaps.</p>
+            </div>
+            <Button onClick={() => onNavigate?.('charts')}>Open Charts</Button>
+          </li>
+          <li className="flex items-center justify-between gap-3 border border-border bg-surface-raised px-3 py-2">
+            <div>
+              <p className="font-medium text-text">3. Track cash, debt &amp; goals</p>
+              <p className="text-2xs text-text-muted">Combine brokerage portfolios with cash, recurring bills, and net-worth targets.</p>
+            </div>
+            <Button onClick={() => onNavigate?.('personal-finance')}>Personal Finance</Button>
+          </li>
+          <li className="flex items-center justify-between gap-3 border border-border bg-surface-raised px-3 py-2">
+            <div>
+              <p className="font-medium text-text">4. Optional: AI Agents or Backup Restore</p>
+              <p className="text-2xs text-text-muted">Connect Claude Code, Codex, Grok, or a local model, or restore a backup in Settings.</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button onClick={() => setShowAgentsAnyway(true)}>Agents</Button>
+              <Button onClick={() => onNavigate?.('settings')}>Settings</Button>
+            </div>
+          </li>
+        </ol>
+
+        <p className="text-2xs text-text-dim">
+          Tip: Press <kbd className="rounded border border-border px-1 text-text-muted">Ctrl K</kbd> /{' '}
+          <kbd className="rounded border border-border px-1 text-text-muted">⌘ K</kbd> to jump to any page, or{' '}
+          <kbd className="rounded border border-border px-1 text-text-muted">F5</kbd> to reload market data.
+        </p>
+      </div>
+    </Panel>
+  )
+
   return (
     <div ref={layoutRef} className={`dashboard-layout flex min-h-0 flex-1 gap-1 p-1${newsFocused ? ' dashboard-news-layout' : ''}`}>
       {/* Dashboard 2 pairs holdings with their allocation pie; Dashboard keeps targets. */}
@@ -277,14 +343,14 @@ export function DashboardPage({
 
       <Splitter onDrag={dragLeft} />
 
-      {/* Dashboard 2 keeps the heatmap and embedded Agents at full height. */}
+      {/* Dashboard 2 keeps the heatmap and embedded Agents at full height (or Start Here on an empty profile). */}
       <div className="dashboard-market flex min-h-0 min-w-0 flex-1 flex-col gap-1">
         {!newsFocused ? <MacroBar macro={quotesQuery.data?.data.macro ?? {}} loading={quotesQuery.isLoading} charts={macroCharts} /> : null}
 
         <div className="dashboard-main flex min-h-0 min-w-0 flex-1 gap-1">
-          <div className={`flex min-h-0 min-w-0 flex-1 flex-col gap-1 ${newsFocused ? 'dashboard-agents-column overflow-hidden border border-border' : 'dashboard-chart'}`} aria-label={newsFocused ? 'Dashboard Agents' : undefined}>
+          <div className={`flex min-h-0 min-w-0 flex-1 flex-col gap-1 ${newsFocused ? 'dashboard-agents-column overflow-hidden border border-border' : 'dashboard-chart'}`} aria-label={newsFocused ? (isEmptyProfile && !showAgentsAnyway ? 'Start here' : 'Dashboard Agents') : undefined}>
             {newsFocused ? (
-              <AgentsPage embedded onStatusChange={setAgentPanels} />
+              isEmptyProfile && !showAgentsAnyway ? startHerePanel : <AgentsPage embedded onStatusChange={setAgentPanels} />
             ) : chartPanel}
           </div>
 

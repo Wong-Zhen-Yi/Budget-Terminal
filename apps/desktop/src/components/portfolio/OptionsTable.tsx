@@ -1,3 +1,4 @@
+import { INPUT_LIMITS } from '@shared/inputValidation'
 import type { OptionPosition, OptionQuote, Portfolio } from '@shared/contract'
 import { computeOptionMetrics, OPTION_STATUSES, OPTION_STRATEGIES } from '@shared/analytics'
 import { DataTable, type Column } from '@/components/ui/DataTable'
@@ -32,10 +33,13 @@ export function buildOptionRows(
   })
 }
 
-/** Total across the tracker, which the header shows as Options P&L. */
+/** Total across the tracker, summing all priced rows so one missing option mark does not blank the tile. */
 export function totalOptionsPnl(rows: OptionRowView[]): number | null {
-  if (rows.some(row => row.pnl === null && row.ticker && row.contracts)) return null
-  return rows.reduce((sum, row) => sum + (row.pnl ?? 0), 0)
+  const active = rows.filter(row => row.ticker && row.contracts)
+  if (!active.length) return 0
+  const priced = active.filter(row => row.pnl !== null)
+  if (!priced.length) return null
+  return priced.reduce((sum, row) => sum + (row.pnl ?? 0), 0)
 }
 
 interface OptionsTableProps {
@@ -142,6 +146,7 @@ export function OptionsTable({
             aria-label="Strike"
             value={row.strike}
             decimals={1}
+            max={INPUT_LIMITS.strike}
             onCommit={(value) => onPatch(row.rowId, { strike: value })}
           />
         ),
@@ -159,6 +164,7 @@ export function OptionsTable({
           <NumberInput
             aria-label="Contracts"
             value={row.contracts}
+            max={INPUT_LIMITS.contracts}
             onCommit={(value) => onPatch(row.rowId, { contracts: value })}
           />
         ),
@@ -177,6 +183,7 @@ export function OptionsTable({
             aria-label="Premium"
             value={row.premium}
             decimals={2}
+            max={INPUT_LIMITS.price}
             onCommit={(value) => onPatch(row.rowId, { premium: value })}
           />
         ),

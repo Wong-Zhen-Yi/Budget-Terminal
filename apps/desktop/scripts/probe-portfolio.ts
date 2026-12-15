@@ -29,6 +29,7 @@ import {
   sizeBucket,
   summarizePortfolio,
 } from '../electron/shared/portfolioMath.js'
+import { INPUT_LIMITS, parseStrictNumber, validateTickerSymbol } from '../electron/shared/inputValidation.js'
 import { yahooProvider } from '../electron/services/provider.js'
 import { getFundamentals } from '../electron/services/yahoo/fundamentals.js'
 import { closeYahooWorker, yahoo } from '../electron/services/yahoo/client.js'
@@ -543,7 +544,31 @@ async function offlinePeg(): Promise<void> {
   }
 }
 
+function offlineInputValidation(): void {
+  const empty = parseStrictNumber('')
+  assert.equal(empty.ok, false)
+  assert.equal(empty.empty, true, 'Empty numeric input must cancel instead of committing 0')
+  assert.equal(parseStrictNumber('-5').ok, false, 'Negative input rejected when min=0')
+  assert.equal(parseStrictNumber('1.234,56').ok, false, 'European decimal comma must not silently parse as 1.23')
+  assert.equal(parseStrictNumber('1e6').ok, false, 'Scientific notation rejected')
+  assert.equal(parseStrictNumber('0x10').ok, false, 'Hex notation rejected')
+  assert.equal(parseStrictNumber('1000000000', { max: INPUT_LIMITS.money }).ok, false, 'Out-of-cap input rejected')
+  const valid = parseStrictNumber('$1,250.50', { max: INPUT_LIMITS.money })
+  assert.equal(valid.ok, true)
+  if (valid.ok) assert.equal(valid.value, 1250.5)
+
+  assert.equal(validateTickerSymbol('AAPL').ok, true)
+  assert.equal(validateTickerSymbol('brk.b').ok, true)
+  assert.equal(validateTickerSymbol('D05.SI').ok, true)
+  assert.equal(validateTickerSymbol('^GSPC').ok, true)
+  assert.equal(validateTickerSymbol('AAPL!').ok, false)
+  assert.equal(validateTickerSymbol('HELLO WORLD').ok, false)
+  assert.equal(validateTickerSymbol('').ok, false)
+  console.log('offline: strict numeric and ticker validation checks passed')
+}
+
 try {
+  offlineInputValidation()
   offlineOptions()
   offlineAllocation()
   await offlinePeg()

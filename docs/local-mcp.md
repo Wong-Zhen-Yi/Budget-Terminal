@@ -2,6 +2,11 @@
 
 [Back to the README](../README.md)
 
+> **5-minute path & prerequisites**
+> - **What you need:** Budget Terminal running locally (from source or built with `npm run build`), plus Claude Code, Claude Desktop, or Codex CLI installed.
+> - **Privacy note:** The MCP server runs locally on your computer with no Budget Terminal server in between, but records your agent reads are sent to your chosen AI provider (Anthropic, OpenAI, etc.) under your own account — just like anything else you share with that client.
+> - **Fastest setup:** Open **Settings → Data & storage → Local MCP → Client setup** and copy the command for your client.
+
 ## Claude Code and Claude Desktop
 
 Build first (`npm run build` or any launcher), keep Budget Terminal open, then open
@@ -43,7 +48,7 @@ Local MCP permissions and approvals.
 The desktop Agents picker offers the newest Claude Haiku and Codex Luna models from the signed-in CLIs.
 External MCP clients select their models in their own settings. See [Agents](agents.md) for runtime setup.
 
-A [demo launch](../README.md#test-with-demo-data) has its own temporary MCP bridge and saved records.
+A [demo launch](install.md#demo-data) has its own temporary MCP bridge and saved records.
 The default MCP client configuration still targets your regular profile. For MCP tests against demo data,
 use the connection configuration from the demo window's MCP settings while that window is open.
 

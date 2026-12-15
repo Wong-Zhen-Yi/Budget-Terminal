@@ -321,7 +321,7 @@ export interface OptionPosition extends OptionQuote {
 }
 
 export type OptionMutation =
-  | { type: 'addOption'; portfolioId: string }
+  | { type: 'addOption'; portfolioId: string; option?: OptionPosition }
   | { type: 'removeOption'; portfolioId: string; rowId: string }
   | { type: 'setOption'; portfolioId: string; rowId: string; patch: Partial<OptionPosition> }
 
@@ -378,10 +378,10 @@ export const MAX_GOAL_TITLE = 64
 
 /** Every write the Personal Finance page can make, answered with the whole section. */
 export type PersonalFinanceMutation =
-  | { type: 'addEntry'; category: FinanceCategory }
+  | { type: 'addEntry'; category: FinanceCategory; entry?: FinanceEntry }
   | { type: 'setEntry'; category: FinanceCategory; id: string; desc?: string; amount?: number }
   | { type: 'removeEntry'; category: FinanceCategory; id: string }
-  | { type: 'addBill' }
+  | { type: 'addBill'; bill?: RecurringBill }
   | {
       type: 'setBill'
       id: string
@@ -3821,6 +3821,13 @@ export type AppUpdateState = 'off' | 'idle' | 'checking' | 'current' | 'ahead' |
 /** What the running app knows about updates. The main process checks at startup and every few hours. */
 export interface AppUpdateStatus {
   channel: AppUpdateChannel
+  /** Release track for packaged installs ('stable' for tagged releases, 'latest' for rolling builds). */
+  releaseChannel?: 'stable' | 'latest'
+  /** Package version from package.json (e.g. '0.1.0'). */
+  appVersion?: string
+  /** Host platform and architecture for bug reports. */
+  platform?: string
+  arch?: string
   state: AppUpdateState
   /** The commit this running build came from, when known. */
   currentCommit: string | null

@@ -77,7 +77,14 @@ export function PortfolioPanel({
       numeric: true,
       cell: (row) => (
         <span title={activeTicker && row.priceBasis === 'published-close' ? 'DefeatBeta published daily close' : row.priceSource}>
-          {currency(row.price)}{row.priceBasis === 'equity-perp-mark' && <span className="ml-1 text-[9px] text-accent">PERP</span>}
+          {currency(row.price)}{row.priceBasis === 'equity-perp-mark' && (
+            <span
+              className="ml-1 cursor-help text-[9px] text-accent"
+              title="24/7 perpetual mark used while US equity markets are closed."
+            >
+              PERP
+            </span>
+          )}
         </span>
       ),
     },

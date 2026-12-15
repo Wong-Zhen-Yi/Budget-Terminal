@@ -12,8 +12,20 @@ import { pipeline } from 'node:stream/promises'
 export const UPDATE_REPOSITORY = 'Wong-Zhen-Yi/Budget-Terminal'
 export const RELEASE_TAG = 'latest-build'
 export const MANIFEST_NAME = 'budget-terminal-update.json'
+export const STABLE_MANIFEST_NAME = 'budget-terminal-update.stable.json'
+export type ReleaseChannel = 'latest' | 'stable'
 const releaseBase = `https://github.com/${UPDATE_REPOSITORY}/releases/download/${RELEASE_TAG}/`
+const stableReleaseBase = `https://github.com/${UPDATE_REPOSITORY}/releases/latest/download/`
 export const MANIFEST_URL = releaseBase + MANIFEST_NAME
+export const STABLE_MANIFEST_URL = stableReleaseBase + STABLE_MANIFEST_NAME
+
+export function releaseBaseForChannel(channel: ReleaseChannel = 'latest'): string {
+  return channel === 'stable' ? stableReleaseBase : releaseBase
+}
+
+export function manifestUrlForChannel(channel: ReleaseChannel = 'latest'): string {
+  return channel === 'stable' ? STABLE_MANIFEST_URL : MANIFEST_URL
+}
 /** Schemas this client understands. Higher schema numbers with the same required fields stay readable. */
 export const MANIFEST_SCHEMA_MIN = 1
 export const MANIFEST_SCHEMA_MAX = 1
@@ -198,8 +210,9 @@ async function evaluateManifest(manifest: UpdateManifest, currentCommit: string 
  * without Git still finds its first update. Never offers a published commit that is behind this build.
  * When GitHub is unreachable or rate-limited, reuses the last successful check for the same build commit.
  */
-export async function checkPackagedUpdate({ currentCommit, platform = process.platform, arch = process.arch, fetcher = fetch, cacheDirectory }: {
+export async function checkPackagedUpdate({ currentCommit, releaseChannel = 'latest', platform = process.platform, arch = process.arch, fetcher = fetch, cacheDirectory }: {
   currentCommit: string | null
+  releaseChannel?: ReleaseChannel
   platform?: NodeJS.Platform
   arch?: string
   fetcher?: Fetcher
@@ -207,7 +220,7 @@ export async function checkPackagedUpdate({ currentCommit, platform = process.pl
   cacheDirectory?: string
 }): Promise<PackagedCheck> {
   try {
-    const manifest = parseManifest(await fetchJson(fetcher, MANIFEST_URL))
+    const manifest = parseManifest(await fetchJson(fetcher, manifestUrlForChannel(releaseChannel)))
     const result = await evaluateManifest(manifest, currentCommit, platform, arch, fetcher)
     await writeCheckCache(cacheDirectory, currentCommit, result)
     return result
@@ -241,10 +254,11 @@ async function cleanOldPackages(directory: string, keep: Set<string>): Promise<v
  * Keeps the new commit and any `retainCommits` (usually the previous published build) so a bad update
  * can be replaced by republishing without wiping the last good download. Returns the verified file.
  */
-export async function downloadPackagedUpdate({ commit, asset, directory, retainCommits = [], fetcher = fetch }: {
+export async function downloadPackagedUpdate({ commit, asset, directory, releaseChannel = 'latest', retainCommits = [], fetcher = fetch }: {
   commit: string
   asset: PackageAsset
   directory: string
+  releaseChannel?: ReleaseChannel
   /** Extra commit folders to keep (for example the prior published build). */
   retainCommits?: string[]
   fetcher?: Fetcher
@@ -260,7 +274,7 @@ export async function downloadPackagedUpdate({ commit, asset, directory, retainC
   await mkdir(folder, { recursive: true })
   const partial = `${target}.partial`
   try {
-    const response = await fetcher(releaseBase + encodeURIComponent(asset.name), {
+    const response = await fetcher(releaseBaseForChannel(releaseChannel) + encodeURIComponent(asset.name), {
       headers: { ...headers, Accept: 'application/octet-stream' }, signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
     }).catch(() => { throw new PackagedUpdateError('Could not download the update. Check your internet connection.') })
     if (!response.ok || !response.body) throw new PackagedUpdateError(`The update download answered with HTTP ${response.status}.`)

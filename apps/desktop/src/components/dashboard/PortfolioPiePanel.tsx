@@ -21,7 +21,8 @@ export function PortfolioPiePanel({
 }) {
   const allocation = useMemo(() => portfolio ? buildPortfolioAllocation(portfolio, quotes) : null,
     [portfolio, quotes])
-  const missing = !loading ? allocation?.missingReasons.join(' ') : undefined
+  const missing = !loading && allocation?.missingReasons.length ? allocation.missingReasons.join(' ') : undefined
+  const displaySlices = allocation ? (allocation.complete ? allocation.slices : allocation.knownSlices) : []
 
   return (
     <Panel
@@ -36,17 +37,22 @@ export function PortfolioPiePanel({
     >
       {loading ? <PanelMessage>Loading portfolio allocation...</PanelMessage>
         : !portfolio ? <PanelMessage>{warning ? 'Portfolio unavailable.' : 'Select a portfolio to see its allocation.'}</PanelMessage>
-        : missing ? <PanelMessage>Allocation unavailable. {missing}</PanelMessage>
-        : allocation ? (
+        : allocation && displaySlices.length ? (
           <div className="min-h-0 flex-1 overflow-auto">
             <div className="flex h-full min-h-fit flex-col">
-              <Donut compact grow slices={allocation.slices} empty="No weighted holdings or counted cash to show" />
-              <p className="shrink-0 px-2 pb-2 text-2xs text-text-dim">
-                Included holdings{portfolio.includeCashInWeight ? ' + cash' : ' · Cash excluded'} · USD
+              <Donut compact grow slices={displaySlices} empty="No weighted holdings or counted cash to show" />
+              <p className="shrink-0 px-2 pb-2 text-2xs text-text-dim" title={missing}>
+                {allocation.complete
+                  ? `Included holdings${portfolio.includeCashInWeight ? ' + cash' : ' · Cash excluded'} · USD`
+                  : `Priced holdings only${portfolio.includeCashInWeight ? ' + cash' : ''} · USD (some marks unavailable)`}
               </p>
             </div>
           </div>
-        ) : null}
+        ) : missing ? (
+          <PanelMessage>No priced holdings yet ({missing}). Press F5 when quotes are available.</PanelMessage>
+        ) : (
+          <PanelMessage>No weighted holdings or counted cash to show.</PanelMessage>
+        )}
     </Panel>
   )
 }

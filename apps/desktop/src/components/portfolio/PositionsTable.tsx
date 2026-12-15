@@ -1,3 +1,4 @@
+import { INPUT_LIMITS } from '@shared/inputValidation'
 import type { Portfolio } from '@shared/contract'
 import type { PositionRow } from '@shared/portfolioMath'
 import { sizeBucket } from '@shared/portfolioMath'
@@ -14,6 +15,7 @@ interface PositionsTableProps {
   onSetAvgPrice: (ticker: string, avgPrice: number) => void
   onToggleWeight: (ticker: string, include: boolean) => void
   onResearch?: (ticker: string) => void
+  onRemove?: (ticker: string) => void
 }
 
 /** `Mega $3.42T`, or `AUM $88.10B` for a fund — the reference app's wording. */
@@ -43,6 +45,7 @@ export function PositionsTable({
   onSetAvgPrice,
   onToggleWeight,
   onResearch,
+  onRemove,
 }: PositionsTableProps) {
   const readOnly = portfolio.readOnly
   const mobile = isMobileTerminal()
@@ -81,6 +84,7 @@ export function PositionsTable({
           <NumberInput
             aria-label={`${row.ticker} shares`}
             value={row.shares}
+            max={INPUT_LIMITS.shares}
             onCommit={(value) => onSetShares(row.ticker, value)}
             className="portfolio-position-number"
           />
@@ -100,6 +104,7 @@ export function PositionsTable({
             aria-label={`${row.ticker} average price`}
             value={row.avgPrice}
             decimals={2}
+            max={INPUT_LIMITS.price}
             onCommit={(value) => onSetAvgPrice(row.ticker, value)}
             className="portfolio-position-number"
           />
@@ -119,7 +124,39 @@ export function PositionsTable({
       align: 'right',
       numeric: true,
       sortValue: (row) => (row.hasQuote ? row.price : null),
-      cell: (row) => (row.hasQuote ? <span title={row.priceSource}>{currency(row.price)}{row.priceBasis === 'equity-perp-mark' ? <span className="ml-1 text-[9px] text-accent">PERP</span> : null}</span> : <span title={row.unavailableReason}>--</span>),
+      cell: (row) => (
+        row.hasQuote ? (
+          <span title={row.priceSource}>
+            {currency(row.price)}
+            {row.priceBasis === 'equity-perp-mark' ? (
+              <span
+                className="ml-1 cursor-help text-[9px] text-accent"
+                title="24/7 perpetual mark used while US equity markets are closed."
+              >
+                PERP
+              </span>
+            ) : null}
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-text-dim" title={row.unavailableReason || 'No market quote found for this symbol.'}>
+            <span>--</span>
+            {!loading && !readOnly && onRemove ? (
+              <button
+                type="button"
+                aria-label={`Remove unpriced ${row.ticker}`}
+                title={`No quote found for ${row.ticker}. Click to remove.`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onRemove(row.ticker)
+                }}
+                className="rounded border border-border px-1 text-[10px] text-warn hover:border-down hover:text-down"
+              >
+                no quote ✕
+              </button>
+            ) : null}
+          </span>
+        )
+      ),
     },
     {
       key: 'change',

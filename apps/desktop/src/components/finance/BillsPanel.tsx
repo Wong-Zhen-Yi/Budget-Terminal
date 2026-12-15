@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import type { BillFrequency, FinanceCurrency, RecurringBill } from '@shared/contract'
 import { MAX_ENTRY_DESC } from '@shared/contract'
+import { INPUT_LIMITS } from '@shared/inputValidation'
 import type { BillTotals } from '@shared/financeMath'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type Column } from '@/components/ui/DataTable'
@@ -50,6 +51,7 @@ export function BillsPanel({
   className = '',
 }: BillsPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectHint, setSelectHint] = useState(false)
   const maskNumbers = useNumberPrivacy()
 
   const columns: Array<Column<RecurringBill>> = [
@@ -84,6 +86,7 @@ export function BillsPanel({
           aria-label={`${maskNumbers ? 'Bill' : row.desc} amount`}
           value={row.amount}
           decimals={2}
+          max={INPUT_LIMITS.bill}
           // The row states its own currency, unlike the reference's bare `$`.
           prefix={EXPLICIT_CURRENCY_PREFIX[row.currency]}
           onCommit={(value) => onSetAmount(row.id, value)}
@@ -127,14 +130,26 @@ export function BillsPanel({
       className={className}
       actions={
         <>
+          {selectHint && !selectedId ? (
+            <span role="status" className="text-2xs text-warn">
+              Select a row first
+            </span>
+          ) : null}
           <Button variant="accent" onClick={onAdd}>
             + Add
           </Button>
           <Button
             variant="danger"
-            disabled={!selectedId}
+            aria-disabled={!selectedId}
+            title={selectedId ? 'Remove selected bill' : 'Select a row first to remove it'}
+            className={!selectedId ? 'opacity-50' : ''}
             onClick={() => {
-              if (!selectedId) return
+              if (!selectedId) {
+                setSelectHint(true)
+                window.setTimeout(() => setSelectHint(false), 3000)
+                return
+              }
+              setSelectHint(false)
               onRemove(selectedId)
               setSelectedId(null)
             }}
@@ -149,9 +164,12 @@ export function BillsPanel({
         rows={rows}
         rowKey={(row) => row.id}
         layout="fixed"
-        minWidth="30rem"
+        minWidth="22rem"
         empty="No recurring bills"
-        onRowClick={(row) => setSelectedId(row.id === selectedId ? null : row.id)}
+        onRowClick={(row) => {
+          setSelectHint(false)
+          setSelectedId(row.id === selectedId ? null : row.id)
+        }}
         rowClassName={(row) => (row.id === selectedId ? 'bg-accent-dim' : '')}
       />
       <div className="flex min-h-8 shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 py-1 border-t border-border px-2 text-2xs font-semibold text-text">

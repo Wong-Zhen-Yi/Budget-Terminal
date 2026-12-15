@@ -28,9 +28,16 @@ function buildCommit(): string {
   }
 }
 
+function buildChannel(): 'stable' | 'latest' {
+  return process.env.BUDGET_TERMINAL_RELEASE_CHANNEL === 'stable' ? 'stable' : 'latest'
+}
+
 export default defineConfig({
   main: {
-    define: { __BUILD_COMMIT__: JSON.stringify(buildCommit()) },
+    define: {
+      __BUILD_COMMIT__: JSON.stringify(buildCommit()),
+      __BUILD_CHANNEL__: JSON.stringify(buildChannel()),
+    },
     build: {
       outDir: 'out/main',
       lib: { entry: {

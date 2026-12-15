@@ -12,7 +12,7 @@ import { chmod, copyFile, mkdir, open, rename } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
-import { BUILD_COMMIT } from '../buildInfo.js'
+import { BUILD_CHANNEL, BUILD_COMMIT } from '../buildInfo.js'
 import {
   describePackagedCheck, describePackagedFailure, describeSourceCheck, packagedReady,
   shortCommit, shouldPromptForUpdate, updateChoiceButtons, type UpdateSummary,
@@ -46,7 +46,12 @@ const skipped = () => {
 }
 
 let status: AppUpdateStatus = {
-  channel, state: 'idle', currentCommit: BUILD_COMMIT, latestCommit: null, checkedAt: null,
+  channel,
+  releaseChannel: app.isPackaged ? BUILD_CHANNEL : undefined,
+  appVersion: app.getVersion(),
+  platform: process.platform,
+  arch: process.arch,
+  state: 'idle', currentCommit: BUILD_COMMIT, latestCommit: null, checkedAt: null,
   message: BUILD_COMMIT
     ? `Automatic update checks start a few minutes after launch (build ${shortCommit(BUILD_COMMIT)}).`
     : 'Automatic update checks start a few minutes after launch.',
@@ -86,7 +91,11 @@ async function checkSource(): Promise<AppUpdateStatus> {
 async function checkPackaged(): Promise<AppUpdateStatus> {
   const updatesDirectory = join(app.getPath('userData'), 'updates')
   try {
-    const result = await checkPackagedUpdate({ currentCommit: BUILD_COMMIT, cacheDirectory: updatesDirectory })
+    const result = await checkPackagedUpdate({
+      currentCommit: BUILD_COMMIT,
+      releaseChannel: BUILD_CHANNEL,
+      cacheDirectory: updatesDirectory,
+    })
     if (result.status !== 'available') {
       staged = null
       return finished(describePackagedCheck(result))
@@ -101,7 +110,7 @@ async function checkPackaged(): Promise<AppUpdateStatus> {
     publish(describePackagedCheck(result))
     const retainCommits = [result.previousCommit, staged?.commit].filter((value): value is string => Boolean(value))
     const file = await downloadPackagedUpdate({
-      commit: result.commit, asset: result.asset, directory: updatesDirectory, retainCommits,
+      commit: result.commit, asset: result.asset, directory: updatesDirectory, releaseChannel: BUILD_CHANNEL, retainCommits,
     })
     staged = { commit: result.commit, asset: result.asset, file }
     return finished(packagedReady(result.commit))

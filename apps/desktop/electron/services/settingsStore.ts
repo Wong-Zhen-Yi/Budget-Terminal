@@ -73,10 +73,26 @@ export function settingsPath(): string {
   return join(appData, 'BudgetTerminalElectron', 'settings.json')
 }
 
+function detectDefaultClockCountry(): string {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (zone) {
+      const exact = CLOCK_COUNTRIES.find((entry) => entry.zone === zone)
+      if (exact) return exact.code
+      if (zone.startsWith('America/')) return zone.includes('Toronto') || zone.includes('Vancouver') || zone.includes('Montreal') ? 'CA' : 'US'
+      if (zone.startsWith('Australia/')) return 'AU'
+      if (zone.startsWith('Pacific/Auckland')) return 'NZ'
+    }
+  } catch {
+    // Fall back to the contract default when Intl timezone lookup is unavailable.
+  }
+  return DEFAULT_CLOCK_COUNTRY
+}
+
 function emptySettings(): StoredSettings {
   return {
     version: STORE_VERSION,
-    clockCountry: DEFAULT_CLOCK_COUNTRY,
+    clockCountry: detectDefaultClockCountry(),
     time12h: true,
     tabOrder: [...KNOWN_TABS],
     hiddenTabs: [],

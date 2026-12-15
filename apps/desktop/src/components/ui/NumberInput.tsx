@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { parseStrictNumber } from '@shared/inputValidation'
 import { useNumberPrivacy } from './NumberPrivacy'
 
 interface NumberInputProps {
@@ -24,7 +25,8 @@ interface NumberInputProps {
  *
  * Committing on every keystroke would write the store on each digit — typing "150"
  * would pass through 1 and 15 first. This keeps a local draft and commits on blur or
- * Enter, reverts on Escape, and re-syncs whenever the stored value changes underneath.
+ * Enter, reverts on Escape or empty input, flags invalid values inline without shifting
+ * surrounding table rows, and re-syncs whenever the stored value changes underneath.
  */
 export function NumberInput({
   value,
@@ -42,23 +44,52 @@ export function NumberInput({
   const display = decimals === undefined ? String(value) : value.toFixed(decimals)
   const [draft, setDraft] = useState(display)
   const [editing, setEditing] = useState(false)
+  const [feedback, setFeedback] = useState<string | null>(null)
   const cancelBlur = useRef(false)
+  const clearTimer = useRef<number | null>(null)
+  const errorId = useId()
 
   useEffect(() => {
     if (!editing) setDraft(display)
   }, [display, editing])
 
+  useEffect(() => {
+    return () => {
+      if (clearTimer.current !== null) window.clearTimeout(clearTimer.current)
+    }
+  }, [])
+
+  const showFeedback = (message: string) => {
+    setFeedback(message)
+    if (clearTimer.current !== null) window.clearTimeout(clearTimer.current)
+    clearTimer.current = window.setTimeout(() => {
+      setFeedback(null)
+      clearTimer.current = null
+    }, 4500)
+  }
+
+  const liveCheck = editing && draft.trim() !== '' ? parseStrictNumber(draft, { min, max }) : null
+  const liveError = liveCheck && !liveCheck.ok ? liveCheck.reason : null
+  const activeError = liveError ?? feedback
+  const isInvalid = Boolean(activeError)
+
   const commit = () => {
     setEditing(false)
-    if (cancelBlur.current) { cancelBlur.current = false; return }
-    if (maskNumbers) return
-    const parsed = Number(draft.replace(/[$,\s]/g, ''))
-    if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
-      setDraft(display)
+    if (cancelBlur.current) {
+      cancelBlur.current = false
+      setFeedback(null)
       return
     }
+    if (maskNumbers) return
+    const result = parseStrictNumber(draft, { min, max })
+    if (!result.ok) {
+      setDraft(display)
+      showFeedback(result.reason)
+      return
+    }
+    setFeedback(null)
     setDraft(display)
-    if (parsed !== value) onCommit(parsed)
+    if (result.value !== value) onCommit(result.value)
   }
 
   if (maskNumbers) {
@@ -72,6 +103,9 @@ export function NumberInput({
       ) : null}
       <input
         aria-label={ariaLabel}
+        aria-invalid={isInvalid || undefined}
+        aria-describedby={activeError ? errorId : undefined}
+        title={activeError ?? undefined}
         disabled={disabled}
         value={editing ? draft : display}
         inputMode="decimal"
@@ -83,16 +117,21 @@ export function NumberInput({
         onDragStart={(event) => event.preventDefault()}
         onFocus={(event) => {
           cancelBlur.current = false
+          setFeedback(null)
           setEditing(true)
           setDraft(display)
           event.currentTarget.select()
         }}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          setFeedback(null)
+          setDraft(event.target.value)
+        }}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()
           if (event.key === 'Escape') {
             cancelBlur.current = true
+            setFeedback(null)
             setDraft(display)
             setEditing(false)
             event.currentTarget.blur()
@@ -104,12 +143,25 @@ export function NumberInput({
           ...(prefix ? { paddingLeft: `${0.3 + prefix.length * 0.45}rem` } : {}),
           ...(suffix ? { paddingRight: `${0.3 + suffix.length * 0.5}rem` } : {}),
         }}
-        className={`num h-7 w-full border border-transparent bg-transparent py-0 text-right text-2xs text-text outline-none hover:border-border-strong focus:border-accent focus:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-40 ${
+        className={`num h-7 w-full border bg-transparent py-0 text-right text-2xs text-text outline-none focus:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-40 ${
+          isInvalid
+            ? 'border-down bg-down-bg/40 focus:border-down'
+            : 'border-transparent hover:border-border-strong focus:border-accent'
+        } ${
           prefix || suffix ? '' : 'px-1'
         } ${prefix && !suffix ? 'pr-1' : ''}`}
       />
       {suffix ? (
         <span className="pointer-events-none absolute right-1 text-2xs text-text-dim">{suffix}</span>
+      ) : null}
+      {activeError ? (
+        <span
+          id={errorId}
+          role="alert"
+          className="pointer-events-none absolute right-0 top-full z-30 mt-0.5 max-w-60 whitespace-normal rounded border border-down bg-surface px-1.5 py-0.5 text-left text-[10px] leading-tight text-down shadow-lg"
+        >
+          {activeError}
+        </span>
       ) : null}
     </div>
   )

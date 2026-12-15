@@ -1,5 +1,10 @@
 # Use Budget Terminal on phones and tablets
 
+> **5-minute path & prerequisites**
+> - **What you need:** Budget Terminal running on your computer + [Tailscale](https://tailscale.com/download) signed into the same account on both your computer and your phone/tablet.
+> - **Steps:** Turn on **Settings → Labs → Mobile Access** → run the one-line `tailscale serve` command if prompted → click **Check connection** and scan the QR code on your phone.
+> - Jump straight to [Set up the computer](#set-up-the-computer) for real-phone setup, or use the sections below to test the phone layout on your desktop first.
+
 Mobile Access opens the Budget Terminal workspace in your phone or tablet browser while Budget Terminal is running on your computer. The browser uses the same saved records and market services. Its page navigation, chart view, and scroll positions are separate from the desktop window.
 
 ## Open the connected mobile window

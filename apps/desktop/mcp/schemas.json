@@ -1399,6 +1399,9 @@
               },
               "portfolioId": {
                 "type": "string"
+              },
+              "option": {
+                "$ref": "#/definitions/OptionPosition"
               }
             },
             "required": [
@@ -1454,6 +1457,84 @@
             "additionalProperties": false
           }
         ]
+      },
+      "OptionPosition": {
+        "type": "object",
+        "properties": {
+          "currentPrice": {
+            "type": "number",
+            "description": "Live values, refreshed from Yahoo rather than stored."
+          },
+          "volume": {
+            "type": "number"
+          },
+          "openInterest": {
+            "type": "number"
+          },
+          "impliedVolatility": {
+            "type": "number"
+          },
+          "asOf": {
+            "type": "number",
+            "description": "Provider observation time of the last trade, distinct from retrieval time."
+          },
+          "source": {
+            "type": "string"
+          },
+          "markStale": {
+            "type": "boolean"
+          },
+          "markReason": {
+            "type": "string"
+          },
+          "rowId": {
+            "type": "string"
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "expiry": {
+            "type": "string"
+          },
+          "strike": {
+            "type": "number"
+          },
+          "contracts": {
+            "type": "number"
+          },
+          "premium": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "openDate": {
+            "type": "string"
+          },
+          "hasMarketMark": {
+            "type": "boolean",
+            "description": "Stored contracts have no live mark until an option quote succeeds."
+          }
+        },
+        "required": [
+          "contracts",
+          "currentPrice",
+          "expiry",
+          "impliedVolatility",
+          "openDate",
+          "openInterest",
+          "premium",
+          "rowId",
+          "status",
+          "strategy",
+          "strike",
+          "ticker",
+          "volume"
+        ],
+        "additionalProperties": false
       },
       "Partial<OptionPosition>": {
         "type": "object",
@@ -1946,6 +2027,9 @@
               },
               "category": {
                 "$ref": "#/definitions/FinanceCategory"
+              },
+              "entry": {
+                "$ref": "#/definitions/FinanceEntry"
               }
             },
             "required": [
@@ -2008,6 +2092,9 @@
               "type": {
                 "type": "string",
                 "const": "addBill"
+              },
+              "bill": {
+                "$ref": "#/definitions/RecurringBill"
               }
             },
             "required": [
@@ -2109,6 +2196,56 @@
           "cash",
           "debt"
         ]
+      },
+      "FinanceEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Ours, not the reference's: it addresses rows by table index, which cannot survive React reconciliation or the table's sort freeze."
+          },
+          "desc": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Always SGD."
+          }
+        },
+        "required": [
+          "id",
+          "desc",
+          "amount"
+        ],
+        "additionalProperties": false
+      },
+      "RecurringBill": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "desc": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "frequency": {
+            "$ref": "#/definitions/BillFrequency"
+          },
+          "currency": {
+            "$ref": "#/definitions/FinanceCurrency"
+          }
+        },
+        "required": [
+          "id",
+          "desc",
+          "amount",
+          "frequency",
+          "currency"
+        ],
+        "additionalProperties": false
       },
       "BillFrequency": {
         "type": "string",

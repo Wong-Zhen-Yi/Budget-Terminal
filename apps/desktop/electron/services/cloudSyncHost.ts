@@ -43,7 +43,38 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('revokeOtherSessions') }),
   z.object({ type: z.literal('retrySession') }),
   z.object({ type: z.literal('retryCredentialCleanup') }),
+  z.object({ type: z.literal('setDeploymentUrl'), url: z.string() }),
 ])
+
+let customDeploymentUrl: string | null = null
+const deploymentUrlPath = () => cloudDataPath('sync-deployment.json')
+const activeDeploymentUrl = () => customDeploymentUrl ?? CLOUD_DEPLOYMENT_URL
+
+async function loadCustomDeploymentUrl(): Promise<void> {
+  try {
+    const parsed = z.object({ url: urlSchema }).parse(JSON.parse(await readFile(deploymentUrlPath(), 'utf8')))
+    customDeploymentUrl = parsed.url === CLOUD_DEPLOYMENT_URL ? null : parsed.url
+  } catch {
+    customDeploymentUrl = null
+  }
+}
+
+async function saveCustomDeploymentUrl(raw: string): Promise<void> {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    customDeploymentUrl = null
+    await rm(deploymentUrlPath(), { force: true }).catch(() => {})
+    return
+  }
+  const normalized = urlSchema.parse(trimmed)
+  if (normalized === CLOUD_DEPLOYMENT_URL) {
+    customDeploymentUrl = null
+    await rm(deploymentUrlPath(), { force: true }).catch(() => {})
+    return
+  }
+  customDeploymentUrl = normalized
+  await atomicSyncFile(deploymentUrlPath(), JSON.stringify({ url: normalized }, null, 2))
+}
 
 let encryptionAvailable = false
 async function checkEncryption() {
@@ -339,7 +370,11 @@ export function cloudSyncStatus(): CloudSyncStatus {
   if (process.env.BUDGET_TERMINAL_DEMO_DIR) {
     return { url: '', signedIn: false, encryptionAvailable: false, state: 'disconnected', pending: false, demo: true, message: DEMO_SYNC_MESSAGE }
   }
-  return { url: CLOUD_DEPLOYMENT_URL, signedIn: Boolean(session), encryptionAvailable,
+  return {
+    url: activeDeploymentUrl(),
+    customUrl: Boolean(customDeploymentUrl),
+    defaultUrl: CLOUD_DEPLOYMENT_URL,
+    signedIn: Boolean(session), encryptionAvailable,
     credentialCleanupRequired,
     authState: pendingSignIn ? 'signingIn' : authState, googleEmail: session?.googleEmail,
     accountProvider: session ? 'google' : undefined, signInProvider: pendingSignIn ? pendingProvider : undefined,
@@ -387,8 +422,8 @@ async function restoreSession() {
     let decoded: z.infer<typeof sessionSchema> | { authVersion: unknown; url: string }
     try { decoded = JSON.parse(decrypted.result) }
     catch { throw new CredentialError('reauthRequired', 'Saved credentials are invalid. Sign in again; local data is preserved.') }
-    if (urlSchema.parse(decoded.url) !== CLOUD_DEPLOYMENT_URL) {
-      throw new CredentialError('reauthRequired', 'This device was connected to a different cloud service. Sign in with Google to connect to Budget Terminal cloud. Your local data is preserved.')
+    if (urlSchema.parse(decoded.url) !== activeDeploymentUrl()) {
+      throw new CredentialError('reauthRequired', 'This device was connected to a different cloud service. Sign in with Google to connect to the configured Convex deployment. Your local data is preserved.')
     }
     if (decoded.authVersion !== 2) {
       message = 'Cloud sync now uses Convex Auth v2 and Google sign-in. Sign in with Google to reconnect cloud sync. Local data is preserved.'
@@ -396,7 +431,7 @@ async function restoreSession() {
       return
     }
     const stored = sessionSchema.parse(decoded)
-    stored.url = CLOUD_DEPLOYMENT_URL
+    stored.url = activeDeploymentUrl()
     if (stored.tokens.userId !== stored.userId) throw new Error('Saved identity mismatch')
     if (stored.provider !== 'google') { await retireGitHubSession(stored); return }
     if (decrypted.shouldReEncrypt) await saveSession(stored)
@@ -420,6 +455,7 @@ export async function startCloudSync(): Promise<void> {
   stopTimer = idleAwareInterval(schedule, 15_000, 5 * 60_000)
   stopEvents = subscribeSavedDataChanged(() => { if (engine) engine.pending = true; schedule() })
   // Restoring the encrypted session is local; remote sync runs separately.
+  await loadCustomDeploymentUrl()
   await enqueue(restoreSession)
 }
 
@@ -430,7 +466,13 @@ export function cloudSyncCommand(input: CloudSyncCommand) {
       const command = commandSchema.parse(input)
       message = undefined
       authError = false
-      if (command.type === 'retryCredentialCleanup') {
+      if (command.type === 'setDeploymentUrl') {
+        if (session || pendingSignIn) throw new Error('Disconnect sync before changing the Convex deployment URL.')
+        await saveCustomDeploymentUrl(command.url)
+        message = customDeploymentUrl
+          ? `Using custom Convex deployment ${customDeploymentUrl}.`
+          : 'Using the default Budget Terminal Convex deployment.'
+      } else if (command.type === 'retryCredentialCleanup') {
         if (session || pendingSignIn) throw new Error('Disconnect first.')
         await eraseDisconnectedCredentials()
         if (!credentialCleanupRequired) { authState = 'signedOut'; message = 'Saved credentials were erased. This device remains signed out.' }
@@ -444,7 +486,7 @@ export function cloudSyncCommand(input: CloudSyncCommand) {
         const provider: OAuthProvider = 'google'
         const label = OAUTH_PROVIDER_LABELS[provider]
         const refs = signInRefs[provider]
-        const url = CLOUD_DEPLOYMENT_URL
+        const url = activeDeploymentUrl()
         const originalUserId = session?.userId
         const login = http(url)
         const flow = await beginOAuthSignIn(provider, url, {
