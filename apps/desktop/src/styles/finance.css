@@ -122,3 +122,19 @@
   .finance-silos { grid-area: 3 / 9 / 4 / 13; }
   .finance-donut { grid-template-rows: auto minmax(100px, 1fr); }
 }
+
+/* At 800x600 desktop windows (sidebar + ~600px content), stack smoothly without sideways overflow. */
+@container (max-width: 680px) {
+  .finance-grid {
+    grid-template-rows: auto;
+    grid-auto-rows: minmax(14rem, auto);
+    overflow-y: auto;
+  }
+  .finance-cash { grid-area: 1 / 1 / 2 / 13; }
+  .finance-debt { grid-area: 2 / 1 / 3 / 13; }
+  .finance-bills { grid-area: 3 / 1 / 4 / 13; }
+  .finance-totals { grid-area: 4 / 1 / 5 / 7; }
+  .finance-goal { grid-area: 4 / 7 / 5 / 13; }
+  .finance-silos { grid-area: 5 / 1 / 6 / 13; }
+  .finance-donut { grid-template-columns: minmax(0, 1fr); }
+}

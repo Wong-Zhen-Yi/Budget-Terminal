@@ -1,5 +1,8 @@
 export interface CloudSyncStatus {
   url: string
+  /** True when the user configured a custom Convex deployment URL instead of the built-in default. */
+  customUrl?: boolean
+  defaultUrl?: string
   signedIn: boolean
   encryptionAvailable: boolean
   state: 'disconnected' | 'idle' | 'syncing' | 'synced' | 'conflict' | 'error'
@@ -30,6 +33,7 @@ export type CloudSyncCommand =
   | { type: 'revokeOtherSessions' }
   | { type: 'retrySession' }
   | { type: 'retryCredentialCleanup' }
+  | { type: 'setDeploymentUrl'; url: string }
 
 export interface CloudSnapshot { revision: number; payload: string; updatedAt: number }
 export interface LocalSyncSnapshot { payload: string; updatedAt: number; pristine: boolean }

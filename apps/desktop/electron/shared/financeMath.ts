@@ -22,7 +22,7 @@ import type {
   Quote,
   RecurringBill,
 } from './contract.js'
-import { usablePortfolioQuote, unavailablePortfolioQuoteReason } from './portfolioMath.js'
+import { usablePortfolioQuote } from './portfolioMath.js'
 
 /* ------------------------------------------------------------------ colours */
 
@@ -162,7 +162,11 @@ export function portfolioBreakdown(
         const shares = portfolio.holdings[ticker]?.shares ?? 0
         const quote = quotes[ticker]
         const price = usablePortfolioQuote(quote) ? quote.price : undefined
-        if (shares !== 0 && price === undefined) { missingMarks.push(unavailablePortfolioQuoteReason(ticker, quote)); continue }
+        if (shares !== 0 && price === undefined) {
+          const currencySuffix = quote?.currency && quote.currency.toUpperCase() !== 'USD' ? ` (${quote.currency})` : ''
+          missingMarks.push(`${ticker}${currencySuffix}`)
+          continue
+        }
         if (Number.isFinite(shares) && price !== undefined && Number.isFinite(price)) stocks += shares * price
       }
       return {
@@ -300,10 +304,10 @@ export function goalNetWorth(
   display: FinanceCurrency,
   rate: number | null,
 ): GoalStatus {
-  const missing = breakdown.flatMap(silo => silo.missingMarks ?? [])
+  const missing = [...new Set(breakdown.flatMap(silo => silo.missingMarks ?? []))]
   const incomplete = breakdown.some(silo => silo.complete === false)
   const incompleteReason = missing.length
-    ? `Excludes ${missing.join(', ')}: no market price.`
+    ? `Excludes ${missing.join(', ')} (no market price).`
     : 'Excludes positions without a market price.'
   const cashTotal = categoryTotal(book.cash)
   const debtTotal = categoryTotal(book.debt)

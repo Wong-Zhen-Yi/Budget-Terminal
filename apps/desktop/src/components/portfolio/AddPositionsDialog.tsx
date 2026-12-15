@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 
+import { validateTickerSymbol } from '@shared/inputValidation'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 
@@ -36,8 +37,16 @@ export function AddPositionsDialog({ existing, onClose, onSubmit }: AddPositions
   const [failures, setFailures] = useState<string[]>([])
 
   const held = useMemo(() => new Set(existing.map((ticker) => ticker.toUpperCase())), [existing])
-  const parsed = useMemo(() => parseTickers(raw), [raw])
-  const fresh = useMemo(() => parsed.filter((ticker) => !held.has(ticker)), [parsed, held])
+  const parsed = useMemo(() => parseTickers(raw).map((ticker) => validateTickerSymbol(ticker)), [raw])
+  const invalid = useMemo(() => parsed.filter((item) => !item.ok), [parsed])
+  const duplicateCount = useMemo(
+    () => parsed.filter((item) => item.ok && held.has(item.ticker)).length,
+    [parsed, held],
+  )
+  const fresh = useMemo(
+    () => parsed.filter((item) => item.ok && !held.has(item.ticker)).map((item) => item.ticker),
+    [parsed, held],
+  )
 
   const submit = async () => {
     if (!fresh.length || busy) return
@@ -45,7 +54,8 @@ export function AddPositionsDialog({ existing, onClose, onSubmit }: AddPositions
     try {
       const refused = await onSubmit(fresh)
       setFailures(refused)
-      if (!refused.length) onClose()
+      if (!refused.length && !invalid.length) onClose()
+      else if (!refused.length) setRaw(invalid.map((item) => item.ticker).join(', '))
       else setRaw(refused.map((entry) => entry.split(':')[0]).join(', '))
     } finally {
       setBusy(false)
@@ -62,11 +72,13 @@ export function AddPositionsDialog({ existing, onClose, onSubmit }: AddPositions
           <span className="mr-auto text-2xs text-text-dim">
             {parsed.length === 0
               ? 'Nothing to add yet'
-              : `${fresh.length} to add${
-                  parsed.length - fresh.length > 0
-                    ? ` · ${parsed.length - fresh.length} already held`
-                    : ''
-                }`}
+              : [
+                  `${fresh.length} to add`,
+                  duplicateCount > 0 ? `${duplicateCount} already held` : null,
+                  invalid.length > 0 ? `${invalid.length} invalid` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
           </span>
           <Button variant="accent" onClick={() => void submit()} disabled={!fresh.length || busy}>
             {busy ? 'Adding...' : fresh.length > 1 ? `Add ${fresh.length} Positions` : 'Add Position'}
@@ -85,6 +97,7 @@ export function AddPositionsDialog({ existing, onClose, onSubmit }: AddPositions
         rows={3}
         spellCheck={false}
         placeholder={EXAMPLE}
+        aria-invalid={invalid.length > 0 || undefined}
         value={raw}
         onChange={(event) => setRaw(event.target.value)}
         onKeyDown={(event) => {
@@ -94,32 +107,52 @@ export function AddPositionsDialog({ existing, onClose, onSubmit }: AddPositions
             void submit()
           }
         }}
-        className="mt-1 w-full resize-none border border-border-strong bg-surface px-2 py-1 text-2xs text-text uppercase outline-none focus:border-accent"
+        className={`mt-1 w-full resize-none border bg-surface px-2 py-1 text-2xs text-text uppercase outline-none ${
+          invalid.length > 0 ? 'border-down focus:border-down' : 'border-border-strong focus:border-accent'
+        }`}
       />
 
       {parsed.length ? (
         <ul className="mt-2 flex flex-wrap gap-1">
-          {parsed.map((ticker) => {
-            const duplicate = held.has(ticker)
+          {parsed.map((item) => {
+            const duplicate = item.ok && held.has(item.ticker)
             return (
               <li
-                key={ticker}
-                title={duplicate ? 'Already in this portfolio — it will be skipped' : undefined}
+                key={item.ticker}
+                title={
+                  !item.ok
+                    ? item.reason
+                    : duplicate
+                      ? 'Already in this portfolio — it will be skipped'
+                      : undefined
+                }
                 className={`num border px-1.5 py-0.5 text-2xs ${
-                  duplicate
-                    ? 'border-border bg-surface-raised text-text-dim line-through'
-                    : 'border-accent bg-accent-dim text-text'
+                  !item.ok
+                    ? 'border-down bg-down-bg text-down'
+                    : duplicate
+                      ? 'border-border bg-surface-raised text-text-dim line-through'
+                      : 'border-accent bg-accent-dim text-text'
                 }`}
               >
-                {ticker}
+                {item.ticker}
               </li>
             )
           })}
         </ul>
       ) : null}
 
+      {invalid.length ? (
+        <ul className="mt-2 flex flex-col gap-0.5" role="alert">
+          {invalid.map((item) => (
+            <li key={item.ticker} className="text-2xs text-down">
+              {item.reason}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       {failures.length ? (
-        <ul className="mt-2 flex flex-col gap-0.5">
+        <ul className="mt-2 flex flex-col gap-0.5" role="alert">
           {failures.map((failure) => (
             <li key={failure} className="text-2xs text-down">
               {failure}
@@ -129,7 +162,10 @@ export function AddPositionsDialog({ existing, onClose, onSubmit }: AddPositions
       ) : null}
 
       <p className="mt-2 text-2xs text-text-dim">
-        Each ticker lands with zero shares. Fill in shares and average price in the table.
+        Each ticker lands with zero shares. Fill in shares and average price in the table. For non-US
+        listings, include the exchange suffix (e.g. <span className="num text-text-muted">D05.SI</span>,{' '}
+        <span className="num text-text-muted">0700.HK</span>,{' '}
+        <span className="num text-text-muted">VOD.L</span>).
       </p>
     </Modal>
   )

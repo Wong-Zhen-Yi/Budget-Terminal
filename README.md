@@ -24,7 +24,7 @@
 
 <p align="center">
   <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe"><img src="https://img.shields.io/badge/Download_for-Windows-2f6fd0?style=for-the-badge" alt="Download Budget Terminal for Windows"></a>
-  <a href="#quick-start"><img src="https://img.shields.io/badge/Install_on-Linux-2f6fd0?style=for-the-badge" alt="Install Budget Terminal on Linux"></a>
+  <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage"><img src="https://img.shields.io/badge/Install_on-Linux-2f6fd0?style=for-the-badge" alt="Install Budget Terminal on Linux"></a>
   <a href="https://wong-zhen-yi.github.io/Budget-Terminal/"><img src="https://img.shields.io/badge/See_the-Website_%26_demo-172233?style=for-the-badge" alt="Budget Terminal website and demo"></a>
 </p>
 
@@ -112,12 +112,19 @@ no account, no hosted copy, nothing to leak from a server that doesn't exist.
 Agents still get to help: local [MCP](docs/local-mcp.md) tools let Claude Code,
 Codex, and similar clients query your research and records on your own machine,
 and optional [Tailscale mobile access](docs/mobile-access.md) puts the same
-workspace on your phone over your own network.
+workspace on your phone over your own network. Note: the MCP server runs locally,
+but records a cloud CLI agent reads are sent to that agent provider (such as
+Anthropic, OpenAI, or xAI), unless you run an on-device local GPU model.
 
 Sync is available if you want it, but it's **opt-in**: [Convex sync](docs/convex-sync.md)
-(Google sign-in) stores a whole snapshot of your data so your devices stay in
-step. It is **not end-to-end encrypted**, and the app says so plainly before you
-enable it. You can also run your own Convex database — the setup guide covers both.
+(Google sign-in) stores a whole snapshot of your data (up to 750 KB UTF-8) so
+your devices stay in step. **Status & limits:** it is **not end-to-end encrypted**
+(stated in Settings before you enable it), disconnect keeps the cloud copy (no
+one-click cloud deletion yet), local JSON files are unencrypted with an automatic
+backup written to Downloads on saved changes, and production rollout acceptance
+is still in progress ([production-release.md](docs/production-release.md)). You
+can point Settings → Cloud sync at your own Convex deployment URL without
+rebuilding from source.
 
 ## Honest limitations
 
@@ -142,16 +149,22 @@ covers the common ones; otherwise try
 
 ### Packaged install (no Node.js or Git)
 
-Prefer a **tagged release** (`v0.1.0` and later) from
-[Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases) for day-to-day use.
-The `latest-build` prerelease tracks every `main` push and can change without a
-version bump — use it only when you want the newest build.
+**System requirements:** Windows 10/11 64-bit (`x64`) or Linux 64-bit (`x64`).
+ARM64 machines and macOS launch from source. Allow ~200 MiB for the app plus
+local market caches.
 
-- **Windows (one click):** download
+Prefer a **tagged release** (`v0.1.0` and later) from
+[Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases) for day-to-day use —
+tagged installs stay on the **stable** update channel. The `latest-build`
+prerelease tracks every `main` push and can change without a version bump — use
+it only when you want the newest build. Each release includes `SHA256SUMS.txt`
+for manual verification.
+
+- **Windows (one click, ~150 MiB, x64):** download
   [Budget-Terminal-Setup.exe](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe)
   and open it. If SmartScreen appears, choose **More info**, then **Run anyway**.
   Or in PowerShell: `irm https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-windows-setup.ps1 | iex`
-- **Linux (one enter):** paste this in a terminal:
+- **Linux (one enter, ~183 MiB, x64):** paste this in a terminal:
 
 ```bash
 curl -fsSL https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh | bash
@@ -159,22 +172,26 @@ curl -fsSL https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/downl
 
 ### From source
 
+Manual `npm install` requires Node `22.23.4+`, `24.22.1+`, or `26.12.1+` and
+`npm >= 10.9.8` (the launchers install or repair a supported runtime automatically).
+
 ```bash
 git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
 cd Budget-Terminal
 ```
 
 - **Windows:** double-click [Launch Budget Terminal.cmd](launchers/windows/Launch%20Budget%20Terminal.cmd)
-  (or run `btd` after the first setup).
+  (or run `npm run setup` then `btd`).
 - **Linux:** double-click [Launch Budget Terminal.sh](launchers/linux/Launch%20Budget%20Terminal.sh),
   or run `npm run setup:linux` once for desktop shortcuts and `btd`.
 - **macOS:** `sh scripts/launch-posix.sh` from the checkout.
 
-The app loads every implemented page at launch. Startup progress stays in Settings.
-Try the [demo profile](docs/install.md#demo-data) (`btd -Demo`) for sample portfolios
-without touching your records.
+The app loads every implemented page at launch. Startup progress and build
+version/commit info stay in Settings. Try the [demo profile](docs/install.md#demo-data)
+(`btd -Demo`) for sample portfolios without touching your records.
 
-Platform notes (Steam Deck, AppArmor, updates, troubleshooting): [Install guide](docs/install.md).
+Requirements, SHA-256 verification, uninstall/data removal, and platform notes:
+[Install guide](docs/install.md).
 
 ## Explore the workspaces
 

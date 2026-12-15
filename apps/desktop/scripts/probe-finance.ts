@@ -309,6 +309,16 @@ const fixtureSilos = [{ id: 'p', name: 'P', stocks: 100, cash: 0, options: 0, ma
 assert.equal(totalsCenter(totalsSeries(fixtureBook, fixtureSilos, 'USD', null)), -50)
 assert.equal(goalNetWorth(fixtureBook, fixtureSilos, 'USD', null).value, -50)
 assert.equal(goalNetWorth(fixtureBook, [{ ...fixtureSilos[0], complete: false }], 'USD', null).available, false)
+const dedupedGoal = goalNetWorth(
+  fixtureBook,
+  [
+    { ...fixtureSilos[0], complete: false, missingMarks: ['VTI', 'AAPL option'] },
+    { ...fixtureSilos[0], id: 'p2', complete: false, missingMarks: ['VTI', 'SCHD'] },
+  ],
+  'USD',
+  null,
+)
+assert.equal(dedupedGoal.reason, 'Excludes VTI, AAPL option, SCHD (no market price).')
 assert.equal(billTotals([{ id: 'b', desc: 'Bill', amount: 120, frequency: 'yearly', currency: 'USD' }], 'SGD', null).available, false)
 if (!process.argv.includes('--offline')) await report()
 await exerciseWrites()

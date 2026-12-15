@@ -40,11 +40,13 @@
   .terminal-topbar .terminal-picker-hint { display: none; }
   .terminal-topbar .terminal-page-picker { gap: 0; }
 }
-@media (max-width: 800px) {
+@media (max-width: 860px) {
+  .terminal-topbar { gap: 4px; overflow: hidden; }
   .terminal-topbar [aria-label^='MCP:'] { display: none; }
   .terminal-topbar .terminal-picker-hint { display: none; }
-  .terminal-topbar .terminal-page-picker { gap: 0; padding: 6px; }
-  .terminal-agent-launcher { min-width: 120px; padding: 0; }
+  .terminal-topbar .terminal-page-picker { gap: 0; padding: 6px 8px; }
+  .terminal-agent-launcher { min-width: 0; padding: 0; }
+  .terminal-agent-activity { display: none; }
   .topbar-agent-heading span { display: none; }
   .topbar-agent-dropdown .agents-embedded .agents-transcript { padding: 12px; }
   .topbar-agent-dropdown .agents-embedded .agents-model-settings { width: 100%; }

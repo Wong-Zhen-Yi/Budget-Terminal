@@ -234,7 +234,7 @@ export function HeatmapPage({
           loading
             ? 'Loading index holdings...'
             : query.error || query.data?.meta.freshness === 'failed'
-              ? 'Heatmap unavailable.'
+              ? 'Index heatmap could not load right now — market data providers may be slow or unreachable. Press F5 (or use the title-bar reload) to try again, or check Settings.'
               : 'No index holdings available.'
         }
       />

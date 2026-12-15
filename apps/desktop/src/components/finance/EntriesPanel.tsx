@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import type { FinanceEntry } from '@shared/contract'
 import { MAX_ENTRY_DESC } from '@shared/contract'
+import { INPUT_LIMITS } from '@shared/inputValidation'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { NumberInput } from '@/components/ui/NumberInput'
@@ -40,6 +41,7 @@ export function EntriesPanel({
   className = '',
 }: EntriesPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectHint, setSelectHint] = useState(false)
 
   const columns: Array<Column<FinanceEntry>> = [
     {
@@ -71,6 +73,7 @@ export function EntriesPanel({
           aria-label={`${row.desc} amount`}
           value={row.amount}
           decimals={2}
+          max={INPUT_LIMITS.money}
           onCommit={(value) => onSetAmount(row.id, value)}
         />
       ),
@@ -83,14 +86,26 @@ export function EntriesPanel({
       className={className}
       actions={
         <>
+          {selectHint && !selectedId ? (
+            <span role="status" className="text-2xs text-warn">
+              Select a row first
+            </span>
+          ) : null}
           <Button variant="accent" onClick={onAdd}>
             + Add
           </Button>
           <Button
             variant="danger"
-            disabled={!selectedId}
+            aria-disabled={!selectedId}
+            title={selectedId ? 'Remove selected row' : 'Select a row first to remove it'}
+            className={!selectedId ? 'opacity-50' : ''}
             onClick={() => {
-              if (!selectedId) return
+              if (!selectedId) {
+                setSelectHint(true)
+                window.setTimeout(() => setSelectHint(false), 3000)
+                return
+              }
+              setSelectHint(false)
               onRemove(selectedId)
               setSelectedId(null)
             }}
@@ -108,7 +123,10 @@ export function EntriesPanel({
         layout="fixed"
         empty="No entries"
         defaultSort={{ key: 'amount', direction: 'desc' }}
-        onRowClick={(row) => setSelectedId(row.id === selectedId ? null : row.id)}
+        onRowClick={(row) => {
+          setSelectHint(false)
+          setSelectedId(row.id === selectedId ? null : row.id)
+        }}
         rowClassName={(row) => (row.id === selectedId ? 'bg-accent-dim' : '')}
       />
       {/* The debt footer carries a margin clause, so it may wrap to a second line instead of clipping. */}

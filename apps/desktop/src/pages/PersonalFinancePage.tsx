@@ -32,6 +32,7 @@ import { SilosPanel } from '@/components/finance/SilosPanel'
 import { TotalsPanel } from '@/components/finance/TotalsPanel'
 import { Button } from '@/components/ui/Button'
 import { PrivateNumber } from '@/components/ui/NumberPrivacy'
+import { UndoToast } from '@/components/ui/UndoToast'
 import { money, moneyExplicit } from '@/lib/format'
 import { easeOutCubic, useAnimatedProgress } from '@/lib/useAnimatedProgress'
 
@@ -71,6 +72,7 @@ export function PersonalFinancePage({
   const queryClient = useQueryClient()
   const pendingWrites = useRef(new Set<Promise<Envelope<PersonalFinancePayload>>>())
   const lastWriteError = useRef('')
+  const [undoToast, setUndoToast] = useState<{ message: string; undo: () => void } | null>(null)
 
   const finance = financeQuery.data?.data ?? emptyBook
   const portfolios = useMemo<Portfolio[]>(
@@ -282,7 +284,19 @@ export function PersonalFinancePage({
           rows={finance.cash}
           footer={<>Cash total: <PrivateNumber>{money(cashTotal, 'SGD')}</PrivateNumber></>}
           onAdd={() => void send({ type: 'addEntry', category: 'cash' })}
-          onRemove={(id) => void send({ type: 'removeEntry', category: 'cash', id })}
+          onRemove={(id) => {
+            const removed = finance.cash.find((row) => row.id === id)
+            void send({ type: 'removeEntry', category: 'cash', id })
+            if (removed) {
+              setUndoToast({
+                message: `Removed "${removed.desc}" from Cash.`,
+                undo: () => {
+                  setUndoToast(null)
+                  void send({ type: 'addEntry', category: 'cash', entry: removed })
+                },
+              })
+            }
+          }}
           onSetDesc={(id, desc) => void send({ type: 'setEntry', category: 'cash', id, desc })}
           onSetAmount={(id, amount) => void send({ type: 'setEntry', category: 'cash', id, amount })}
         />
@@ -292,7 +306,19 @@ export function PersonalFinancePage({
           rows={finance.debt}
           footer={debtFooter(debtTotal, margin, rate)}
           onAdd={() => void send({ type: 'addEntry', category: 'debt' })}
-          onRemove={(id) => void send({ type: 'removeEntry', category: 'debt', id })}
+          onRemove={(id) => {
+            const removed = finance.debt.find((row) => row.id === id)
+            void send({ type: 'removeEntry', category: 'debt', id })
+            if (removed) {
+              setUndoToast({
+                message: `Removed "${removed.desc}" from Debt.`,
+                undo: () => {
+                  setUndoToast(null)
+                  void send({ type: 'addEntry', category: 'debt', entry: removed })
+                },
+              })
+            }
+          }}
           onSetDesc={(id, desc) => void send({ type: 'setEntry', category: 'debt', id, desc })}
           onSetAmount={(id, amount) => void send({ type: 'setEntry', category: 'debt', id, amount })}
         />
@@ -302,7 +328,19 @@ export function PersonalFinancePage({
           totals={bills}
           display={display}
           onAdd={() => void send({ type: 'addBill' })}
-          onRemove={(id) => void send({ type: 'removeBill', id })}
+          onRemove={(id) => {
+            const removed = finance.recurringBills.find((row) => row.id === id)
+            void send({ type: 'removeBill', id })
+            if (removed) {
+              setUndoToast({
+                message: `Removed "${removed.desc}" from Recurring Bills.`,
+                undo: () => {
+                  setUndoToast(null)
+                  void send({ type: 'addBill', bill: removed })
+                },
+              })
+            }
+          }}
           onSetDesc={(id, desc) => void send({ type: 'setBill', id, desc })}
           onSetAmount={(id, amount) => void send({ type: 'setBill', id, amount })}
           onSetFrequency={(id, frequency) => void send({ type: 'setBill', id, frequency })}
@@ -337,6 +375,13 @@ export function PersonalFinancePage({
         />
         <SilosPanel className="finance-silos" bars={bars} display={display} complete={valuation.available} />
       </div>
+      {undoToast ? (
+        <UndoToast
+          message={undoToast.message}
+          onUndo={undoToast.undo}
+          onDismiss={() => setUndoToast(null)}
+        />
+      ) : null}
     </div>
   )
 }

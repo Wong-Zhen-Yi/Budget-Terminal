@@ -72,9 +72,9 @@
         access puts the same workspace on your phone.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Download for Windows</a>
-        <a class="btn btn-primary" href="#start-linux">Install on Linux</a>
-        <a class="btn btn-secondary" href="#start">Install steps</a>
+        <a class="btn btn-primary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Download for Windows (~150 MiB, x64)</a>
+        <a class="btn btn-primary" href="#start-linux">Install on Linux (~183 MiB, x64)</a>
+        <a class="btn btn-secondary" href="#start-macos">macOS (from source)</a>
         <a class="btn btn-secondary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">Star on GitHub</a>
       </div>
       <p class="trust-row">Free &middot; MIT-licensed &middot; No account needed &middot; Your data stays on your device &middot; Windows &amp; Linux (macOS from source)</p>
@@ -233,12 +233,12 @@
       <dl class="capabilities">
         <dt>Local by default</dt>
         <dd>Your portfolios, personal-finance records and notes are stored on your own computer. There is no Budget Terminal account and no hosted copy of your data.</dd>
-        <dt>Cloud sync is opt-in</dt>
-        <dd>Sync is off unless you turn it on. If you do, Budget Terminal uses <a href="https://www.convex.dev/">Convex</a> as an optional remote copy: sign in with Google in Settings and it stores a whole snapshot of your data so your devices stay in step. It is <strong>not end-to-end encrypted</strong>, and the app says so plainly before you enable it. You can also run your own Convex database instead — see the <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/convex-sync.md">Convex sync setup guide</a>.</dd>
+        <dt>Cloud sync is opt-in (status &amp; limits)</dt>
+        <dd>Sync is off unless you turn it on. If you do, Budget Terminal uses <a href="https://www.convex.dev/">Convex</a> with Google sign-in to store a whole snapshot of your data (up to 750 KB UTF-8). It is <strong>not end-to-end encrypted</strong>, disconnect keeps the cloud copy (no one-click cloud delete yet), local JSON files are unencrypted with an automatic backup in your Downloads folder, and production rollout acceptance is still in progress (<a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/production-release.md">status</a>). You can also point Settings → Cloud sync at your own Convex deployment URL — see the <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/convex-sync.md">Convex sync setup guide</a>.</dd>
         <dt>Phone access via Tailscale</dt>
         <dd>Optional phone access runs over your own Tailscale network, so your workspace is reachable by your devices — not published to the internet.</dd>
-        <dt>Agents stay local</dt>
-        <dd>The MCP tools run on your machine, so an AI agent can work with your research and records without uploading them to a Budget Terminal server. There isn't one.</dd>
+        <dt>Local MCP server (and what agents send)</dt>
+        <dd>The MCP server runs locally on your machine with no Budget Terminal server in between. Records your agent reads are still sent to your chosen agent provider (such as Anthropic, OpenAI, or xAI), just like anything else you share with that CLI — unless you run an on-device local GPU model. Market-data providers, YouTube, and the in-app Browser also see requests from your IP.</dd>
         <dt>Market data</dt>
         <dd>Quotes and charts come from public providers and may be delayed, incomplete or unavailable. Budget Terminal is a research and records workspace, not a broker and not investment advice.</dd>
       </dl>
@@ -252,7 +252,7 @@
         <dt>Is it really free?</dt>
         <dd>Yes. Budget Terminal is free and MIT-licensed, with no account and no paid tier. The full source is on <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal">GitHub</a>.</dd>
         <dt>Does it work on Mac?</dt>
-        <dd>Not as a packaged download yet. macOS currently launches from source using the same shared path as Windows and Linux; see the <a href="#start">install steps</a>.</dd>
+        <dd>Not as a packaged download yet. macOS launches from source with <code>sh scripts/launch-posix.sh</code>; see the <a href="#start-macos">macOS install steps</a>.</dd>
         <dt>Why does Windows warn me?</dt>
         <dd>The Windows installer is not code-signed yet, so SmartScreen shows a warning for an unrecognised app. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. The source and releases are public if you want to inspect or build it yourself.</dd>
         <dt>Where does the data come from? Is it real-time?</dt>
@@ -275,10 +275,10 @@
       </div>
       <div class="start">
         <div class="start-block">
-          <h3>Windows</h3>
-          <p>Click the button, open the downloaded setup, and finish the installer. If SmartScreen appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
-          <p>Prefer a tagged release for day-to-day use. The <code>latest-build</code> prerelease tracks every main-branch push.</p>
-          <p><a class="btn btn-primary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Download for Windows</a></p>
+          <h3>Windows (x64, ~150 MiB)</h3>
+          <p>Requires Windows 10/11 64-bit (x64). Click the button, open the downloaded setup, and finish the installer. If SmartScreen appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+          <p>Tagged releases stay on the <strong>stable</strong> update channel. The <code>latest-build</code> prerelease tracks every main-branch push. Verify downloads with <code>SHA256SUMS.txt</code> on each release.</p>
+          <p><a class="btn btn-primary" href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe">Download for Windows (~150 MiB)</a></p>
           <p>Or paste this in PowerShell and press Enter:</p>
           <div class="copy-command">
             <pre><code>irm https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-windows-setup.ps1 | iex</code></pre>
@@ -286,23 +286,35 @@
           </div>
         </div>
         <div class="start-block" id="start-linux">
-          <h3>Linux</h3>
-          <p>Paste this in a terminal and press Enter. It downloads the AppImage, installs it under your home folder, and opens the app.</p>
+          <h3>Linux (x64, ~183 MiB)</h3>
+          <p>Requires 64-bit Linux (x64). Paste this in a terminal and press Enter. It downloads the AppImage into <code>~/.local/share/budget-terminal/</code>, extracts it automatically if FUSE 2 is missing, and opens the app.</p>
           <div class="copy-command">
             <pre><code>curl -fsSL https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh | bash</code></pre>
             <button type="button" class="btn btn-secondary copy-btn" data-copy>Copy</button>
           </div>
-          <p>Advanced: <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage">download the AppImage</a> only if you already have FUSE 2, or use the one-enter command above (it extracts when FUSE is missing).</p>
+          <p>Advanced: <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage">download the AppImage (~183 MiB)</a> only if you already have FUSE 2, or use the one-enter command above.</p>
         </div>
       </div>
       <div class="start" style="margin-top: 1.25rem">
-        <div class="start-block">
-          <h3>From source</h3>
-          <p>For development. The launchers install or repair a supported Node.js runtime when needed.</p>
-          <pre><code>git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
+        <div class="start-block" id="start-macos">
+          <h3>macOS (from source)</h3>
+          <p>No packaged DMG yet. Requires Git; the POSIX launcher checks Homebrew/Volta/fnm/nvm or downloads a verified Node.js runtime automatically.</p>
+          <div class="copy-command">
+            <pre><code>git clone https://github.com/Wong-Zhen-Yi/Budget-Terminal.git
 cd Budget-Terminal
-npm run setup
-btd</code></pre>
+sh scripts/launch-posix.sh</code></pre>
+            <button type="button" class="btn btn-secondary copy-btn" data-copy>Copy</button>
+          </div>
+        </div>
+        <div class="start-block">
+          <h3>From source (Windows &amp; Linux / ARM64)</h3>
+          <p>For development or ARM64 machines. Manual <code>npm install</code> requires Node <code>22.23.4+</code>, <code>24.22.1+</code>, or <code>26.12.1+</code> and <code>npm &gt;= 10.9.8</code>.</p>
+          <pre><code># Windows (PowerShell):
+npm run setup &amp;&amp; btd
+
+# Linux:
+npm run setup:linux &amp;&amp; btd</code></pre>
+          <p>System requirements, SHA-256 verification, and full <a href="https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/install.md#uninstall-and-remove-your-data">uninstall &amp; data-removal instructions</a> are in <code>docs/install.md</code>.</p>
         </div>
       </div>
     </section>

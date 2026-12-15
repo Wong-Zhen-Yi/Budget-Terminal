@@ -1,5 +1,10 @@
 # Agents
 
+> **5-minute path & prerequisites**
+> - **Option A — Cloud CLI (fastest):** Install and sign in once in a terminal to **Claude Code** (`claude` → `/login`), **Codex CLI** (`codex login`), or **Grok Build** (`grok login`), then open **Agents** and click **Connect**. No API key is needed; usage counts toward your CLI account.
+> - **Option B — On-device local model:** Requires a discrete NVIDIA, AMD, or Intel Arc GPU or Apple silicon (integrated graphics are not supported). Enable under **Settings → Labs → Local agent**.
+> - **Privacy note:** The MCP server runs locally, but records read by Claude Code, Codex, or Grok are sent to that provider. Only local models keep inference completely on this computer.
+
 Live Agents status always updates the desktop conversation and controls, including during an intermittent Telegram failure. Telegram connection errors remain in **Agents > Telegram** instead of becoming a desktop chat query error or freezing an older transcript. Startup failures still appear in Settings, and failed startup status is retained so unvisited Agents pages can show the current connection details. This does not retry Telegram messages or screenshots.
 
 ## Claude Code, Codex, Grok and local models

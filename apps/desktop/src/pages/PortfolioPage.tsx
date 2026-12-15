@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/Button'
 import { MobileDisclosure } from '@/components/ui/MobileDisclosure'
 import { PrivateNumber } from '@/components/ui/NumberPrivacy'
 import { Panel } from '@/components/ui/Panel'
+import { UndoToast } from '@/components/ui/UndoToast'
 import { currency, decimals, percent, plainPercent } from '@/lib/format'
 
 const SUB_TABS = [
@@ -74,6 +75,7 @@ export function PortfolioPage({
   const [saving, setSaving] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [exportStatus, setExportStatus] = useState('')
+  const [undoToast, setUndoToast] = useState<{ message: string; undo: () => void } | null>(null)
 
   const rows = useMemo(
     () =>
@@ -132,17 +134,17 @@ export function PortfolioPage({
     return values
   }, [includedRows, cashAmount])
 
-  /** Allocation slices, rebased across weight-included positions plus counted cash. */
+  /** Allocation slices, rebased across priced weight-included positions plus counted cash. */
   const allocation = useMemo(() => {
     const total = Object.values(currentValues).reduce((sum, value) => sum + value, 0)
-    if (total <= 0 || !summary?.complete) return { slices: [], total }
+    if (total <= 0) return { slices: [], total }
     return {
       slices: Object.entries(currentValues)
         .map(([label, value]) => ({ label, value: (value / total) * 100 }))
         .sort((a, b) => b.value - a.value),
       total,
     }
-  }, [currentValues, summary])
+  }, [currentValues])
 
   useEffect(() => {
     onStatusChange(
@@ -446,6 +448,30 @@ export function PortfolioPage({
             onToggleWeight={(ticker, includeInWeight) =>
               void send({ type: 'setPosition', portfolioId: selected.id, ticker, includeInWeight })
             }
+            onRemove={(ticker) => {
+              const holding = selected.holdings[ticker]
+              const portfolioId = selected.id
+              void send({ type: 'removePosition', portfolioId, ticker })
+              setUndoToast({
+                message: `Removed ${ticker} from ${selected.name}.`,
+                undo: () => {
+                  setUndoToast(null)
+                  void (async () => {
+                    await send({ type: 'addPosition', portfolioId, ticker })
+                    if (holding && (holding.shares || holding.avgPrice || !holding.includeInWeight)) {
+                      await send({
+                        type: 'setPosition',
+                        portfolioId,
+                        ticker,
+                        shares: holding.shares,
+                        avgPrice: holding.avgPrice,
+                        includeInWeight: holding.includeInWeight,
+                      })
+                    }
+                  })()
+                },
+              })
+            }}
           />
           </div>
           <DayContribution rows={rows} />
@@ -475,9 +501,20 @@ export function PortfolioPage({
             onPatch={(rowId, patch: Partial<OptionPosition>) =>
               void send({ type: 'setOption', portfolioId: selected.id, rowId, patch })
             }
-            onRemove={(rowId) =>
-              void send({ type: 'removeOption', portfolioId: selected.id, rowId })
-            }
+            onRemove={(rowId) => {
+              const removed = selected.options.find((option) => option.rowId === rowId)
+              const portfolioId = selected.id
+              void send({ type: 'removeOption', portfolioId, rowId })
+              if (removed) {
+                setUndoToast({
+                  message: `Removed ${removed.ticker || 'option'} position.`,
+                  undo: () => {
+                    setUndoToast(null)
+                    void send({ type: 'addOption', portfolioId, option: removed })
+                  },
+                })
+              }
+            }}
           />
         </Panel>
       ) : null}
@@ -496,8 +533,15 @@ export function PortfolioPage({
             </span>
           }
         >
-          {summary.complete ? <Donut slices={allocation.slices} />
-            : <p className="p-4 text-2xs text-warn">Allocation unavailable. {summary.missingReasons.join(' ')}</p>}
+          {allocation.slices.length ? (
+            <Donut slices={allocation.slices} />
+          ) : (
+            <p className="p-4 text-2xs text-text-muted">
+              {summary.missingReasons.length
+                ? `No priced holdings available yet (${summary.missingReasons.join(' ')}). Use the title-bar reload (F5) when markets or quotes are reachable.`
+                : 'Add weighted holdings with shares or enable cash weight to see portfolio allocation.'}
+            </p>
+          )}
         </Panel>
       ) : null}
 
@@ -564,6 +608,13 @@ export function PortfolioPage({
           onDelete={(id) => void send({ type: 'delete', id })}
           onSetMain={(id) => void send({ type: 'setMain', id })}
           onReorder={(order) => void send({ type: 'reorder', order })}
+        />
+      ) : null}
+      {undoToast ? (
+        <UndoToast
+          message={undoToast.message}
+          onUndo={undoToast.undo}
+          onDismiss={() => setUndoToast(null)}
         />
       ) : null}
     </div>

@@ -1,3 +1,4 @@
+import { INPUT_LIMITS } from '@shared/inputValidation'
 import type { Portfolio } from '@shared/contract'
 import type { PortfolioSummary } from '@shared/portfolioMath'
 import { MobileDisclosure } from '@/components/ui/MobileDisclosure'
@@ -60,6 +61,7 @@ export function SummaryBar({
             aria-label="Brokerage cash"
             value={portfolio.cashBalance}
             decimals={2}
+            max={INPUT_LIMITS.money}
             prefix="$"
             onCommit={onSetCash}
             className="portfolio-balance-input w-32"
@@ -77,6 +79,7 @@ export function SummaryBar({
             aria-label="Margin debt"
             value={portfolio.marginDebt}
             decimals={2}
+            max={INPUT_LIMITS.money}
             prefix="$"
             onCommit={onSetMargin}
             className="portfolio-balance-input w-32"
@@ -91,16 +94,24 @@ export function SummaryBar({
           ) : null}
         </Chip>
 
-        <Metric label="Stock P&L" tone={!summary.complete ? 'text-text-muted' : summary.stockPnl >= 0 ? 'text-up' : 'text-down'}>
-          {summary.complete ? signedCurrency(summary.stockPnl) : '--'}
+        <Metric
+          label="Stock P&L"
+          tone={summary.stockPnl >= 0 ? 'text-up' : 'text-down'}
+          title={summary.complete ? undefined : `Excludes unpriced holdings: ${summary.missingReasons.join(' ')}`}
+        >
+          {signedCurrency(summary.stockPnl)}
         </Metric>
         <Metric label="Options P&L" tone={optionsPnl === null ? 'text-text-muted' : optionsPnl >= 0 ? 'text-up' : 'text-down'}>
           {optionsPnl === null ? '--' : signedCurrency(optionsPnl)}
         </Metric>
         <Metric label="Positions">{integer(summary.positionCount)}</Metric>
-        <Metric label={summary.complete ? 'Included stocks + cash − margin' : 'Known stocks + cash − margin'}>{total}</Metric>
+        <Metric
+          label={summary.complete ? 'Included stocks + cash − margin' : 'Known stocks + cash − margin'}
+          title={summary.complete ? undefined : `Excludes unpriced holdings: ${summary.missingReasons.join(' ')}`}
+        >
+          {total}
+        </Metric>
         {portfolio.options.some(option => option.ticker && option.contracts) && <span className="text-2xs text-text-muted">Options equity is included in Personal Finance net worth.</span>}
-        {!summary.complete && <span className="text-2xs text-warn">Incomplete: {summary.missingReasons.join(' ')}</span>}
       </MobileDisclosure>
     </div>
   )
@@ -126,13 +137,15 @@ function Metric({
   label,
   children,
   tone = 'text-text',
+  title,
 }: {
   label: string
   children: React.ReactNode
   tone?: string
+  title?: string
 }) {
   return (
-    <div className="flex items-center gap-2 border border-border bg-surface px-2 py-1">
+    <div className="flex items-center gap-2 border border-border bg-surface px-2 py-1" title={title}>
       <span className="text-2xs tracking-wide text-text-muted uppercase">{label}</span>
       <span className={`num text-2xs font-semibold ${tone}`}><PrivateNumber>{children}</PrivateNumber></span>
     </div>

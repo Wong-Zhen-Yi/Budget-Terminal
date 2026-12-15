@@ -6,17 +6,40 @@ macOS uses the shared POSIX launcher from a Git checkout.
 For a short overview, see the [README Quick start](../README.md#quick-start).
 This page covers packaged installs, launchers, updates, demo mode, and platform notes.
 
+## System requirements
+
+- **Packaged builds (no Node.js or Git):**
+  - **Windows:** Windows 10 or 11, 64-bit (`x64` only). Download size ~150 MiB (`Budget-Terminal-Setup.exe`).
+  - **Linux:** 64-bit (`x64` only). Download size ~183 MiB (`Budget-Terminal.AppImage`). FUSE 2 is optional if you use the one-enter installer below (it extracts automatically when FUSE 2 is absent).
+  - **ARM64 & macOS:** No packaged download yet; launch from source using the steps below.
+- **RAM & disk:** 4 GB RAM minimum (8 GB+ recommended); ~200–400 MiB for the app plus up to a few GiB for local market-data SQLite caches and Chromium caches over time (optional local AI models require a discrete GPU and additional disk space).
+- **Manual source installs:** Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` and `npm >= 10.9.8` (the double-click / POSIX launchers install or repair a supported Node runtime automatically).
+
 ## Packaged install (no Node.js or Git)
 
 Packaged builds ship on
 [GitHub Releases](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases).
 
-- **Stable:** version tags (`v0.1.0`, …). Prefer these for normal use.
+- **Stable:** version tags (`v0.1.0`, …). Prefer these for normal use — tagged installs stay on the **stable** update channel.
 - **Rolling:** the `latest-build` prerelease, refreshed on every `main` push.
   Useful for trying the tip of `main`; not a versioned support target.
 
 Windows installers are **not code-signed** yet. SmartScreen may show an
 unrecognized-app warning — choose **More info**, then **Run anyway**.
+
+### Verify downloads (SHA-256)
+
+Each release publishes `SHA256SUMS.txt` alongside the packages (the in-app updater also verifies SHA-256 automatically):
+
+```bash
+# Linux / macOS
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+```powershell
+# Windows (PowerShell)
+Get-FileHash .\Budget-Terminal-Setup.exe -Algorithm SHA256
+```
 
 ### Windows — one click
 
@@ -256,5 +279,36 @@ npm run preview --workspace budget-terminal-desktop
 ```
 
 Source updates remain available through Settings and the launcher commands above.
-Packaged v0.1.0 installers and their update channel are described in
+Packaged installers, their release channel, and in-app build/commit info are described in
 [updates.md](updates.md).
+
+## Uninstall and remove your data
+
+Uninstalling the app keeps your financial records by default so you do not lose data during a reinstall. To remove Budget Terminal **and** all local records, caches, and backups, remove the paths for your platform below.
+
+### 1. Remove the app
+
+- **Windows (packaged):** uninstall **Budget Terminal** in **Settings → Apps → Installed apps** (if you used the PowerShell installer, you can also delete `%LOCALAPPDATA%\BudgetTerminal\Budget-Terminal-Setup.exe`).
+- **Windows (source `btd`):** run `powershell -File scripts\install-bt.ps1 -Uninstall` and delete your Git checkout.
+- **Linux (packaged):** delete `~/.local/share/budget-terminal/` (contains `Budget-Terminal.AppImage` and any extracted `appimage-root/`).
+- **Linux (source):** delete `~/.local/bin/btd`, `~/.local/state/BudgetTerminal/` (or `$XDG_STATE_HOME/BudgetTerminal`), `~/.config/systemd/user/budget-terminal-background.service` (if startup service was enabled), any `/etc/apparmor.d/budget-terminal-*` profile, and your Git checkout.
+- **macOS (source):** delete `~/Library/Application Support/BudgetTerminal/` and your Git checkout.
+
+### 2. Remove saved records, caches, and automatic backups
+
+- **Saved financial records & settings (JSON):**
+  - Windows: `%APPDATA%\BudgetTerminalElectron\`
+  - Linux / macOS: `~/.budget-terminal/data/BudgetTerminalElectron/`
+- **Automatic backup in Downloads:**
+  - `<Downloads>/budget-terminal-backup.json`
+- **Market SQLite & provider caches:**
+  - Windows: `%LOCALAPPDATA%\BudgetTerminalElectron\`
+  - Linux / macOS: `~/.budget-terminal/cache/BudgetTerminalElectron/`
+- **Diagnostic logs & optional local AI models:**
+  - Windows: `%LOCALAPPDATA%\BudgetTerminal\logs` and `%LOCALAPPDATA%\BudgetTerminal\local-models`
+  - Linux / macOS: `~/.budget-terminal/cache/BudgetTerminal/logs` and `~/.budget-terminal/cache/BudgetTerminal/local-models`
+- **Electron profile (in-app Browser sessions, encrypted API keys, update staging):**
+  - Windows: `%APPDATA%\Budget Terminal\` (packaged) or `%APPDATA%\budget-terminal-desktop\` (source)
+  - Linux: `~/.config/Budget Terminal/` (packaged) or `~/.config/budget-terminal-desktop/` (source)
+  - macOS: `~/Library/Application Support/Budget Terminal/` (packaged) or `~/Library/Application Support/budget-terminal-desktop/` (source)
+- **Cloud sync (if enabled):** click **Disconnect sync** in **Settings → Data & storage → Cloud sync** before uninstalling. Note that disconnect keeps your cloud copy (see [database.md](database.md#privacy-retention-and-support)).

@@ -72,6 +72,7 @@ jobs:
       - name: Package
         env:
           BUDGET_TERMINAL_BUILD_COMMIT: ${{ github.sha }}
+          BUDGET_TERMINAL_RELEASE_CHANNEL: ${{ (github.ref_type == 'tag' || inputs.tag != '') && 'stable' || 'latest' }}
           CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.WIN_CSC_LINK != '' && 'true' || 'false' }}
@@ -155,6 +156,8 @@ jobs:
             --out dist-packages/budget-terminal-update.json
           node scripts/write-update-manifest.cjs "${common[@]}" --channel stable \
             --out dist-packages/budget-terminal-update.stable.json
+          (cd dist-packages && sha256sum Budget-Terminal-Setup.exe Budget-Terminal.AppImage > SHA256SUMS.txt)
+          cat dist-packages/SHA256SUMS.txt
           cat dist-packages/budget-terminal-update.json
 
       - name: Publish versioned release
@@ -166,22 +169,33 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          notes="Budget Terminal ${TAG} packaged build (${COMMIT}).
+          win_mib="$(awk "BEGIN { printf \"%.0f\", $(stat -c%s dist-packages/Budget-Terminal-Setup.exe) / 1048576 }")"
+          linux_mib="$(awk "BEGIN { printf \"%.0f\", $(stat -c%s dist-packages/Budget-Terminal.AppImage) / 1048576 }")"
+          sums="$(cat dist-packages/SHA256SUMS.txt)"
+          notes="Budget Terminal ${TAG} packaged build (\`${COMMIT:0:7}\`).
+
+          ## System requirements
+          - **Windows:** Windows 10/11 64-bit (x64 only; ARM64 must launch from source).
+          - **Linux:** 64-bit (x64 only) with FUSE 2, or use the one-enter installer below which extracts automatically when FUSE 2 is absent.
+          - **macOS:** No packaged download yet; launch from source with \`sh scripts/launch-posix.sh\`.
 
           ## One-step install
-          - **Windows (one click):** download [Budget-Terminal-Setup.exe](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe) and open it. If SmartScreen appears, choose **More info**, then **Run anyway**. Or in PowerShell: \`irm https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-windows-setup.ps1 | iex\`
-          - **Linux (one enter):** \`curl -fsSL https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh | bash\`
+          - **Windows (one click, ~${win_mib} MiB):** download [Budget-Terminal-Setup.exe](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe) and open it. The installer is unsigned; if SmartScreen appears, choose **More info**, then **Run anyway**. Or in PowerShell: \`irm https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-windows-setup.ps1 | iex\`
+          - **Linux (one enter, ~${linux_mib} MiB):** \`curl -fsSL https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh | bash\`
 
-          ## Downloads
-          - Windows: [Budget-Terminal-Setup.exe](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal-Setup.exe) · [install-windows-setup.ps1](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-windows-setup.ps1)
-          - Linux: [Budget-Terminal.AppImage](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/Budget-Terminal.AppImage) · [install-linux-appimage.sh](https://github.com/Wong-Zhen-Yi/Budget-Terminal/releases/latest/download/install-linux-appimage.sh)
+          ## SHA-256 checksums
+          \`\`\`
+          ${sums}
+          \`\`\`
 
-          Packaged auto-update tracks the rolling \`latest-build\` release. See [docs/install.md](https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/install.md)."
+          ## Update channel & docs
+          Tagged releases stay on the **stable** update channel (\`budget-terminal-update.stable.json\`). Rolling \`latest-build\` installs track every \`main\` push. See [docs/install.md](https://github.com/Wong-Zhen-Yi/Budget-Terminal/blob/main/docs/install.md) for verification, uninstall/data removal, and source-launch instructions."
           cp scripts/install-linux-appimage.sh scripts/install-windows-setup.ps1 dist-packages/
-          # Versioned releases archive the stable-channel manifest under the usual filename.
           assets=(
             dist-packages/Budget-Terminal-Setup.exe
             dist-packages/Budget-Terminal.AppImage
+            dist-packages/SHA256SUMS.txt
+            dist-packages/budget-terminal-update.stable.json
             "dist-packages/budget-terminal-update.stable.json#budget-terminal-update.json"
             dist-packages/install-linux-appimage.sh
             dist-packages/install-windows-setup.ps1
@@ -210,6 +224,7 @@ jobs:
           gh release create latest-build \
             dist-packages/Budget-Terminal-Setup.exe \
             dist-packages/Budget-Terminal.AppImage \
+            dist-packages/SHA256SUMS.txt \
             --title "Latest build" \
             --notes "Rolling packaged build for auto-update (commit ${COMMIT}). Manifest uploaded after both packages. Refreshed on every main push and version tag." \
             --prerelease

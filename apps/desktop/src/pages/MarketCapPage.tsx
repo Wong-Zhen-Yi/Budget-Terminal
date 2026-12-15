@@ -64,7 +64,7 @@ function buildColumns(largestCap: number): Column<MetricsRow>[] {
       align: 'right',
       width: '13%',
     },
-    { key: 'price', header: 'Price', cell: (row) => <span title={row.priceSource}>{currency(row.price)}{row.priceBasis === 'equity-perp-mark' ? <span className="ml-1 text-[9px] text-accent">PERP</span> : null}</span>, sortValue: (row) => row.price, numeric: true, align: 'right', width: '12%' },
+    { key: 'price', header: 'Price', cell: (row) => <span title={row.priceSource}>{currency(row.price)}{row.priceBasis === 'equity-perp-mark' ? <span className="ml-1 cursor-help text-[9px] text-accent" title="24/7 perpetual mark used while US equity markets are closed.">PERP</span> : null}</span>, sortValue: (row) => row.price, numeric: true, align: 'right', width: '12%' },
     {
       key: 'trailingEps',
       header: <span title="Reported earnings per share over the trailing twelve months">EPS (TTM)</span>,

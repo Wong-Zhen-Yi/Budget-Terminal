@@ -81,17 +81,52 @@ export function AgentsPage({ onStatusChange, favorite = false, savingFavorite = 
         {onToggleFavorite && <button type="button" disabled={savingFavorite} onClick={onToggleFavorite} aria-pressed={favorite} aria-label={favorite ? 'Remove page from favorites' : 'Add page to favorites'} title={favorite ? 'Remove page from favorites' : 'Add page to favorites'}>{favorite ? '★' : '☆'}</button>}
       </div>
     </header>
-    <LocalModelBar agent={agent} locked={settingsLocked} perform={perform} />
-    {rawError && <div role="alert" className="agents-error">{friendlyAgentError(rawError, label)}<span className="agents-error-detail" title={rawError}>{rawError}</span></div>}
+    {(agentRuntimeOf(agent?.model) === 'local' || showControls) && (
+      <LocalModelBar agent={agent} locked={settingsLocked} perform={perform} />
+    )}
+    {rawError && (
+      <div role="alert" className="agents-error">
+        <span>{friendlyAgentError(rawError, label)}</span>
+        <details className="mt-1 text-2xs text-text-muted">
+          <summary className="cursor-pointer select-none hover:text-text">Technical details</summary>
+          <span className="agents-error-detail mt-1 block" title={rawError}>{rawError}</span>
+        </details>
+      </div>
+    )}
     <AgentWorkspacePanel agent={agent} locked={locked} perform={perform} setDraft={setDraft} showTelegram={!embedded} pending={pending} />
     <div className={`agents-layout${showControls ? ' with-controls' : ''}`}>
       <section className="agents-chat" aria-label={`Chat with ${label}`}>
         <div ref={transcript} className="agents-transcript" role="log" aria-label="Conversation" aria-live="polite">
-          {!agent?.messages.some(message => message.role !== 'activity') && <div className="agents-welcome"><div className="agents-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6h16v11H9l-5 4V6Z" strokeLinejoin="round"/><path d="m8 10 3 2-3 2m5 0h3" strokeLinecap="round" strokeLinejoin="round"/></svg></div><h2>What would you like to explore?</h2><p>{agentRuntimeOf(agent?.model) === 'local' ? 'Research your watchlist. Understand your portfolio. Read your saved records.' : 'Research your watchlist. Understand your portfolio. Read the web and your saved records.'}</p>
-            <div className="agents-suggestions">{agentQuickPrompts.map(({ label, prompt }) => <button key={label} type="button" onClick={() => {
-              setDraft(prompt)
-              document.getElementById(`${idPrefix}-message`)?.focus()
-            }}>{label} <span aria-hidden="true">↗</span></button>)}</div>
+          {!agent?.messages.some(message => message.role !== 'activity') && <div className="agents-welcome"><div className="agents-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6h16v11H9l-5 4V6Z" strokeLinejoin="round"/><path d="m8 10 3 2-3 2m5 0h3" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
+            {!agent?.connected ? (
+              <>
+                <h2>Connect an agent</h2>
+                <p>Use an AI assistant with your watchlist, portfolio, and saved records. The MCP server runs locally; records your agent reads are sent to your chosen agent provider, unless you use a local GPU model.</p>
+                <div className="mt-2 grid w-full max-w-xl grid-cols-1 gap-2 text-left text-2xs sm:grid-cols-2">
+                  <div className="border border-border bg-surface-raised p-2.5">
+                    <p className="font-semibold text-text">Option A · Cloud CLI (fastest)</p>
+                    <p className="mt-1 text-text-muted">Install and sign in once to <strong>Claude Code</strong>, <strong>Codex CLI</strong>, or <strong>Grok Build</strong> in a terminal, then click <strong>Connect</strong> above.</p>
+                  </div>
+                  <div className="border border-border bg-surface-raised p-2.5">
+                    <p className="font-semibold text-text">Option B · On-device local model</p>
+                    <p className="mt-1 text-text-muted">Requires a discrete NVIDIA/AMD/Intel Arc GPU or Apple silicon. Enable in <strong>Settings → Labs → Local agent</strong>.</p>
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                  <button type="button" className="agents-primary" disabled={locked} onClick={() => void perform({ type: 'connect' })}>Check connection</button>
+                  <button type="button" onClick={() => setShowControls(true)}>Setup steps &amp; CLI settings</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2>What would you like to explore?</h2>
+                <p>{agentRuntimeOf(agent?.model) === 'local' ? 'Research your watchlist. Understand your portfolio. Read your saved records on this computer.' : 'Research your watchlist. Understand your portfolio. The MCP server runs locally; records your agent reads are sent to your chosen agent provider.'}</p>
+                <div className="agents-suggestions">{agentQuickPrompts.map(({ label, prompt }) => <button key={label} type="button" onClick={() => {
+                  setDraft(prompt)
+                  document.getElementById(`${idPrefix}-message`)?.focus()
+                }}>{label} <span aria-hidden="true">↗</span></button>)}</div>
+              </>
+            )}
           </div>}
           <AgentMessages assistant={label} messages={visibleMessages} imagesLocked={locked || readingImages || images.length >= 4} onUseImage={onUseImage} />
           {readingSelection && agent?.busy && <p className="agents-thinking" role="status">Reply display paused while highlighting. Clear the selection to show the latest reply.</p>}
