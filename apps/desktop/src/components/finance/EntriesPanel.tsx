@@ -16,7 +16,7 @@ interface EntriesPanelProps {
   footer: ReactNode
   /** Green for the asset table, red for the liability one. */
   onAdd: () => void
-  onRemove: (id: string) => void
+  onRemove: (id: string, description: string) => void
   onSetDesc: (id: string, desc: string) => void
   onSetAmount: (id: string, amount: number) => void
   className?: string
@@ -40,7 +40,9 @@ export function EntriesPanel({
   onSetAmount,
   className = '',
 }: EntriesPanelProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [pickedId, setSelectedId] = useState<string | null>(null)
+  const selected = rows.find((row) => row.id === pickedId)
+  const selectedId = selected?.id
   const [selectHint, setSelectHint] = useState(false)
 
   const columns: Array<Column<FinanceEntry>> = [
@@ -72,6 +74,7 @@ export function EntriesPanel({
         <NumberInput
           aria-label={`${row.desc} amount`}
           value={row.amount}
+          currencyPrefix="S$"
           decimals={2}
           max={INPUT_LIMITS.money}
           onCommit={(value) => onSetAmount(row.id, value)}
@@ -96,18 +99,14 @@ export function EntriesPanel({
           </Button>
           <Button
             variant="danger"
-            aria-disabled={!selectedId}
             title={selectedId ? 'Remove selected row' : 'Select a row first to remove it'}
-            className={!selectedId ? 'opacity-50' : ''}
             onClick={() => {
-              if (!selectedId) {
+              if (!selected) {
                 setSelectHint(true)
-                window.setTimeout(() => setSelectHint(false), 3000)
                 return
               }
               setSelectHint(false)
-              onRemove(selectedId)
-              setSelectedId(null)
+              onRemove(selected.id, selected.desc)
             }}
           >
             Remove

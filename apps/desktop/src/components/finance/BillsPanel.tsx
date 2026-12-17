@@ -50,7 +50,8 @@ export function BillsPanel({
   onSetCurrency,
   className = '',
 }: BillsPanelProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [pickedId, setSelectedId] = useState<string | null>(null)
+  const selectedId = rows.find((row) => row.id === pickedId)?.id
   const [selectHint, setSelectHint] = useState(false)
   const maskNumbers = useNumberPrivacy()
 
@@ -140,18 +141,14 @@ export function BillsPanel({
           </Button>
           <Button
             variant="danger"
-            aria-disabled={!selectedId}
             title={selectedId ? 'Remove selected bill' : 'Select a row first to remove it'}
-            className={!selectedId ? 'opacity-50' : ''}
             onClick={() => {
               if (!selectedId) {
                 setSelectHint(true)
-                window.setTimeout(() => setSelectHint(false), 3000)
                 return
               }
               setSelectHint(false)
               onRemove(selectedId)
-              setSelectedId(null)
             }}
           >
             Remove

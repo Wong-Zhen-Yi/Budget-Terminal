@@ -12,18 +12,24 @@ try {
     import React, { useState } from 'react'
     import { createRoot } from 'react-dom/client'
     import { Modal } from './src/components/ui/Modal'
+    import { RemovePositionsDialog } from './src/components/portfolio/RemovePositionsDialog'
     import { NumberInput } from './src/components/ui/NumberInput'
     import { TextInput } from './src/components/ui/TextInput'
     window.commits = []
     function Fixture() {
-      const [modal, setModal] = useState<'none' | 'plain' | 'autofocus'>('none')
+      const [modal, setModal] = useState<'none' | 'plain' | 'autofocus' | 'remove'>('none')
       return <>
-        <NumberInput value={100} onCommit={v => window.commits.push(v)} />
+        <NumberInput value={100.004} decimals={2} max={100_000_000} onCommit={v => window.commits.push(v)} />
         <TextInput value="Original" onCommit={v => window.commits.push(v)} />
         <TextInput wrap value="Original" onCommit={v => window.commits.push(v)} />
         <button id="blur-target">Blur</button>
         <button id="open-plain" onClick={() => setModal('plain')}>Open Plain</button>
         <button id="open-autofocus" onClick={() => setModal('autofocus')}>Open AutoFocus</button>
+        <button id="open-remove" onClick={() => setModal('remove')}>Remove Positions</button>
+        {modal === 'remove' ? (
+          <RemovePositionsDialog rows={[{ ticker: 'GOOGL', shares: 1, marketValue: 100 }]} onClose={() => setModal('none')}
+            onSubmit={async (tickers) => { window.commits.push(tickers); return [] }} />
+        ) : null}
         {modal === 'plain' ? (
           <Modal title="Plain Modal" onClose={() => setModal('none')} footer={<button id="modal-save">Save</button>}>
             <button id="modal-body">Action</button>
@@ -42,6 +48,8 @@ try {
   await writeFile(join(directory, 'main.cjs'), `
     const { app, BrowserWindow } = require('electron')
     const assert = require('node:assert/strict')
+    app.setPath('userData', ${JSON.stringify(join(directory, 'profile'))})
+    app.setPath('sessionData', ${JSON.stringify(join(directory, 'session'))})
     app.whenReady().then(async () => {
       const win = new BrowserWindow({ show: true, webPreferences: { backgroundThrottling: false } })
       const pause = () => new Promise(r => setTimeout(r, 100))
@@ -65,9 +73,46 @@ try {
             await pause()
             const commits = await win.webContents.executeJavaScript('window.commits')
             assert.deepEqual(commits, mode === 'Escape' ? [] : [index === 0 ? 999 : 'Discard me'])
-            if (mode === 'Escape') assert.equal(await win.webContents.executeJavaScript('el.value'), index === 0 ? '100' : 'Original')
+            if (mode === 'Escape') assert.equal(await win.webContents.executeJavaScript('el.value'), index === 0 ? '100.00' : 'Original')
           }
         }
+        const run = (code) => win.webContents.executeJavaScript(code)
+        await run('window.commits=[]; el=document.querySelector("input"); el.focus()')
+        await sendKey('Enter')
+        assert.deepEqual(await run('window.commits'), [], 'Leaving a rounded field untouched must preserve stored precision')
+        for (const value of ['', '-5', '1.234,56', '1,234', '1000000000', '1 2', '1e6', '0x10', '£100', '0']) {
+          await run('el.focus()')
+          await run('Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, ' + JSON.stringify(value) + '); el.dispatchEvent(new Event("input", { bubbles: true }))')
+          if (value === '1.234,56') {
+            await sendKey('Enter')
+            assert.equal(await run('document.activeElement === el && el.value === "1.234,56"'), true, 'Invalid Enter keeps the draft available for correction')
+          }
+          await run('document.getElementById("blur-target").focus()')
+          const message = await run('document.getElementById(el.getAttribute("aria-describedby"))?.textContent')
+          if (value === '0') {
+            assert.equal(message, undefined)
+            assert.deepEqual(await run('window.commits'), [0], 'Only an explicit zero writes zero')
+          } else {
+            assert.equal(await run('el.value'), '100.00', 'Invalid blur restores the saved value')
+            assert.equal(await run('el.getAttribute("aria-invalid")'), 'true')
+            assert.ok(message, 'Invalid entry needs inline feedback: ' + value)
+            assert.deepEqual(await run('window.commits'), [], 'Invalid entry never writes: ' + value)
+          }
+        }
+
+        await run('window.commits=[]; document.getElementById("open-remove").click()')
+        await pause()
+        await run('[...document.querySelectorAll("label span")].find(span => span.textContent === "GOOGL").click()')
+        await pause()
+        assert.equal(await run('document.querySelector("input[aria-label=GOOGL]").checked'), true, 'Clicking the ticker must select it inside the dialog')
+        await run('[...document.querySelectorAll("[role=dialog] button")].find(button => button.textContent === "Remove 1").click()')
+        await pause()
+        assert.deepEqual(await run('window.commits'), [], 'Selection and first Remove do not delete')
+        await run('[...document.querySelectorAll("[role=dialog] button")].find(button => button.textContent === "Confirm removing 1").click()')
+        await pause()
+        assert.deepEqual(await run('window.commits'), [['GOOGL']], 'Confirm removes the selected ticker')
+        assert.equal(await run('document.querySelector("[role=dialog]")'), null)
+
         // Modal without autoFocus: moves focus into dialog, traps Tab/Shift+Tab, restores focus on Escape.
         await win.webContents.executeJavaScript('document.getElementById("open-plain").focus(); document.getElementById("open-plain").click()')
         await pause()
@@ -107,7 +152,7 @@ try {
         })\`)
         assert.equal(await win.webContents.executeJavaScript('document.activeElement?.id'), 'open-autofocus', 'Closing autoFocus modal should restore focus to trigger')
 
-        console.log('PASS: focused number, text and wrapping textarea cancel Escape and commit Enter/blur; modal traps Tab and restores focus')
+        console.log('PASS: numeric validation, draft editing, ticker removal confirmation and modal focus')
         app.exit(0)
       } catch(e) { console.error(e); app.exit(1) }
     })

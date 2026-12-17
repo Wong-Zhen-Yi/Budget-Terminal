@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/Button'
 import { MobileDisclosure } from '@/components/ui/MobileDisclosure'
 import { PrivateNumber } from '@/components/ui/NumberPrivacy'
 import { Panel } from '@/components/ui/Panel'
-import { UndoToast } from '@/components/ui/UndoToast'
+import { ConfirmRemovalDialog, type RemovalRequest } from '@/components/ui/ConfirmRemovalDialog'
 import { currency, decimals, percent, plainPercent } from '@/lib/format'
 
 const SUB_TABS = [
@@ -75,7 +75,7 @@ export function PortfolioPage({
   const [saving, setSaving] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [exportStatus, setExportStatus] = useState('')
-  const [undoToast, setUndoToast] = useState<{ message: string; undo: () => void } | null>(null)
+  const [removal, setRemoval] = useState<RemovalRequest | null>(null)
 
   const rows = useMemo(
     () =>
@@ -237,8 +237,12 @@ export function PortfolioPage({
       if (!selected) return []
       const failures: string[] = []
       for (const ticker of tickers) {
-        const result = await mutate({ type: mutation, portfolioId: selected.id, ticker })
-        if (result.meta.failureReason) failures.push(`${ticker}: ${result.meta.failureReason}`)
+        try {
+          const result = await mutate({ type: mutation, portfolioId: selected.id, ticker })
+          if (result.meta.failureReason) failures.push(`${ticker}: ${result.meta.failureReason}`)
+        } catch (cause) {
+          failures.push(`${ticker}: ${cause instanceof Error ? cause.message : 'The write failed.'}`)
+        }
       }
       // The dialog reports its own failures, so the page-level line stays clear.
       setError('')
@@ -448,30 +452,12 @@ export function PortfolioPage({
             onToggleWeight={(ticker, includeInWeight) =>
               void send({ type: 'setPosition', portfolioId: selected.id, ticker, includeInWeight })
             }
-            onRemove={(ticker) => {
-              const holding = selected.holdings[ticker]
-              const portfolioId = selected.id
-              void send({ type: 'removePosition', portfolioId, ticker })
-              setUndoToast({
-                message: `Removed ${ticker} from ${selected.name}.`,
-                undo: () => {
-                  setUndoToast(null)
-                  void (async () => {
-                    await send({ type: 'addPosition', portfolioId, ticker })
-                    if (holding && (holding.shares || holding.avgPrice || !holding.includeInWeight)) {
-                      await send({
-                        type: 'setPosition',
-                        portfolioId,
-                        ticker,
-                        shares: holding.shares,
-                        avgPrice: holding.avgPrice,
-                        includeInWeight: holding.includeInWeight,
-                      })
-                    }
-                  })()
-                },
-              })
-            }}
+            onRemove={(ticker) => setRemoval({
+              description: `Remove ${ticker} and its holding details from ${selected.name}?`,
+              submit: async () => (await send({
+                type: 'removePosition', portfolioId: selected.id, ticker,
+              })).meta.failureReason,
+            })}
           />
           </div>
           <DayContribution rows={rows} />
@@ -502,18 +488,16 @@ export function PortfolioPage({
               void send({ type: 'setOption', portfolioId: selected.id, rowId, patch })
             }
             onRemove={(rowId) => {
-              const removed = selected.options.find((option) => option.rowId === rowId)
-              const portfolioId = selected.id
-              void send({ type: 'removeOption', portfolioId, rowId })
-              if (removed) {
-                setUndoToast({
-                  message: `Removed ${removed.ticker || 'option'} position.`,
-                  undo: () => {
-                    setUndoToast(null)
-                    void send({ type: 'addOption', portfolioId, option: removed })
-                  },
-                })
-              }
+              const option = selected.options.find((row) => row.rowId === rowId)
+              if (!option) return
+              setRemoval({
+                description: option.ticker
+                  ? `Remove the ${option.ticker} option position?`
+                  : 'Remove this option position?',
+                submit: async () => (await send({
+                  type: 'removeOption', portfolioId: selected.id, rowId,
+                })).meta.failureReason,
+              })
             }}
           />
         </Panel>
@@ -588,6 +572,7 @@ export function PortfolioPage({
 
       {removingPositions ? (
         <RemovePositionsDialog
+          key={selected.id}
           rows={rows}
           onClose={() => setRemovingPositions(false)}
           onSubmit={(tickers) => eachTicker('removePosition', tickers)}
@@ -610,12 +595,8 @@ export function PortfolioPage({
           onReorder={(order) => void send({ type: 'reorder', order })}
         />
       ) : null}
-      {undoToast ? (
-        <UndoToast
-          message={undoToast.message}
-          onUndo={undoToast.undo}
-          onDismiss={() => setUndoToast(null)}
-        />
+      {removal ? (
+        <ConfirmRemovalDialog request={removal} onClose={() => setRemoval(null)} />
       ) : null}
     </div>
   )

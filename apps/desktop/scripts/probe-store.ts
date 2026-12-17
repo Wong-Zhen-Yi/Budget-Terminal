@@ -55,6 +55,17 @@ async function regressionChecks(): Promise<void> {
   await mutatePersonalFinance({ type: 'addEntry', category: 'cash' })
   const baseline = await exportUserData()
   const disk = await readFile(storePath(), 'utf8')
+  const cash = (await readPersonalFinance()).cash[0]
+  await assert.rejects(
+    mutatePortfolios({ type: 'setCash', portfolioId: 'portfolio_1', cashBalance: 1_000_000_000 }),
+    /Cash balance must be between/,
+  )
+  await assert.rejects(
+    mutatePersonalFinance({ type: 'setEntry', category: 'cash', id: cash.id, desc: 'Must not save', amount: -5 }),
+    /Amount must be between/,
+  )
+  assert.equal(await readFile(storePath(), 'utf8'), disk, 'Invalid mutations leave the file intact')
+  assert.deepEqual((await readPersonalFinance()).cash[0], cash, 'Invalid combined edits leave all fields intact')
   if (process.platform !== 'win32') {
     assert.equal((await stat(storePath())).mode & 0o777, 0o600, 'portfolio.json must be owner-only')
     await writeFile(storePath(), disk, { mode: 0o644 })
@@ -272,22 +283,19 @@ async function main(): Promise<void> {
     process.exitCode = 1
   }
 
-  // A patch is partial: untouched fields survive, and a junk number is ignored rather
-  // than blanking the cell the user did not edit.
-  await mutatePortfolios({
+  const option = (await readPortfolios()).portfolios
+    .find((p) => p.id === id)!
+    .options.find((row) => row.rowId === added.rowId)!
+  await assert.rejects(mutatePortfolios({
     type: 'setOption',
     portfolioId: id,
     rowId: added.rowId,
     patch: { strike: Number.NaN, premium: 13.5 },
-  })
-  const patched = (await readPortfolios()).portfolios
+  }), /Strike must be between/)
+  const unchanged = (await readPortfolios()).portfolios
     .find((p) => p.id === id)!
-    .options.find((option) => option.rowId === added.rowId)!
-  console.log(
-    `   ${patched.strike === 640 && patched.premium === 13.5 && patched.ticker === 'SPY' ? 'ok   ' : 'FAIL '} ` +
-      `a NaN strike is ignored and the rest of the row survives (strike=${patched.strike} premium=${patched.premium})`,
-  )
-  if (patched.strike !== 640 || patched.premium !== 13.5) process.exitCode = 1
+    .options.find((row) => row.rowId === added.rowId)!
+  assert.deepEqual(unchanged, option, 'An invalid option patch must leave the entire row intact')
 
   // The Combined view restates every portfolio's rows under a prefixed id, so the
   // Personal Finance page can key its live marks without two portfolios colliding.

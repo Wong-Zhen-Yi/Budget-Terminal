@@ -15,7 +15,22 @@ try {
     import { PersonalFinancePage } from './src/pages/PersonalFinancePage'
     import { queryKeys } from './src/api/client'
     const envelope = data => ({ data, meta: { freshness: 'fresh', fetchedAt: Date.now(), source: 'Fixture' }, errors: [] })
-    window.api = { onPortfolioChanged: () => () => {} }
+    const writes = []
+    let refuseRemoval = false
+    window.api = {
+      onPortfolioChanged: () => () => {},
+      mutatePersonalFinance: async (request) => {
+        writes.push(request)
+        const data = client.getQueryData(queryKeys.personalFinance).data
+        if (refuseRemoval) {
+          const result = envelope(data)
+          result.meta.failureReason = 'Fixture refused removal'
+          return result
+        }
+        const key = request.type === 'removeBill' ? 'recurringBills' : request.category
+        return envelope({ ...data, [key]: data[key].filter(row => row.id !== request.id) })
+      },
+    }
     const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } })
     client.setQueryData(queryKeys.personalFinance, envelope({
       cash: [{ id: 'cash', desc: 'Savings account', amount: 25000 }],
@@ -31,6 +46,50 @@ try {
     })), sourcePath: '' }))
     client.setQueryData(queryKeys.fx, envelope({ usdSgd: 1.3, collectedAt: Date.now() }))
     createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><PersonalFinancePage onStatusChange={() => {}} /></QueryClientProvider>)
+    window.checkRemovals = async () => {
+      const wait = () => new Promise(resolve => setTimeout(resolve, 400))
+      const check = (value, message) => { if (!value) throw Error(message) }
+      const button = (scope, label) => [...scope.querySelectorAll('button')].find(node => node.textContent.trim() === label)
+      const dialog = () => document.querySelector('[role="dialog"]')
+      const cash = document.querySelector('.finance-cash')
+      const remove = button(cash, 'Remove')
+      remove.click()
+      await wait()
+      check(cash.querySelector('[role="status"]')?.textContent.includes('Select a row first'), 'Remove explains missing selection')
+      check(writes.length === 0 && !dialog(), 'Remove with no selection leaves the records intact')
+      cash.querySelector('tbody tr').click()
+      await wait()
+      remove.click()
+      await wait()
+      check(dialog()?.textContent.includes('Savings account'), 'Confirmation identifies the selected entry')
+      button(dialog(), 'Cancel').click()
+      await wait()
+      check(writes.length === 0 && !dialog(), 'Cancel leaves the entry intact')
+      remove.click()
+      await wait()
+      refuseRemoval = true
+      button(dialog(), 'Confirm removal').click()
+      await wait()
+      check(dialog()?.querySelector('[role="alert"]')?.textContent === 'Fixture refused removal', 'A failed write stays visible inside the dialog')
+      check(cash.querySelector('tbody tr textarea').value === 'Savings account', 'Refused deletion leaves the entry intact')
+      refuseRemoval = false
+      button(dialog(), 'Confirm removal').click()
+      await wait()
+      check(!dialog() && writes.length === 2 && writes.every(write => write.id === 'cash'), 'Retry confirms the original entry and closes only on success')
+      remove.click()
+      await wait()
+      check(cash.querySelector('[role="status"]')?.textContent.includes('Select a row first'), 'Removed rows cannot remain selected')
+      const bills = document.querySelector('.finance-bills')
+      bills.querySelector('tbody tr').click()
+      await wait()
+      button(bills, 'Remove').click()
+      await wait()
+      check(dialog()?.textContent.includes('recurring bill') && writes.length === 2, 'Bill deletion also requires confirmation')
+      button(dialog(), 'Confirm removal').click()
+      await wait()
+      check(writes.length === 3 && writes[2].type === 'removeBill' && !dialog(), 'Confirming removes the selected bill')
+      return 'PASS: finance selection, confirmation, cancellation and retry'
+    }
     window.checkLayout = () => {
       const check = (value, message) => { if (!value) throw Error(message) }
       const page = document.querySelector('.finance-page')
@@ -95,6 +154,7 @@ try {
           if (!result.startsWith('PASS:')) throw Error(result)
 
         }
+        console.log(await win.webContents.executeJavaScript('window.checkRemovals()'))
         app.exit(0)
       } catch (error) { console.error(error); app.exit(1) }
     })

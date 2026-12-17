@@ -355,6 +355,10 @@ Article edits continue to use their per-article revision numbers. Incidental pat
 and backup timestamps do not invalidate saved-record revisions. These checks apply
 to MCP edits; manual editing retains the existing UI contract.
 
+Portfolio and personal-finance mutations reject numeric values outside the accepted
+field range. The failed envelope reports the field and limit, and the mutation
+leaves the saved record intact.
+
 ## Research response controls
 
 Ordinary read tools accept an optional `response` object outside `request`:

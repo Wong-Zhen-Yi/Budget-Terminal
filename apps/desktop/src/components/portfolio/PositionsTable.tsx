@@ -103,6 +103,7 @@ export function PositionsTable({
           <NumberInput
             aria-label={`${row.ticker} average price`}
             value={row.avgPrice}
+            currencyPrefix="$"
             decimals={2}
             max={INPUT_LIMITS.price}
             onCommit={(value) => onSetAvgPrice(row.ticker, value)}

@@ -553,6 +553,8 @@ function offlineInputValidation(): void {
   assert.equal(parseStrictNumber('1e6').ok, false, 'Scientific notation rejected')
   assert.equal(parseStrictNumber('0x10').ok, false, 'Hex notation rejected')
   assert.equal(parseStrictNumber('1000000000', { max: INPUT_LIMITS.money }).ok, false, 'Out-of-cap input rejected')
+  assert.equal(parseStrictNumber('£100', { currencyPrefix: '$' }).ok, false, 'Foreign currency must not become USD')
+  assert.deepEqual(parseStrictNumber('SG$ 100.25', { currencyPrefix: 'S$' }), { ok: true, value: 100.25 })
   const valid = parseStrictNumber('$1,250.50', { max: INPUT_LIMITS.money })
   assert.equal(valid.ok, true)
   if (valid.ok) assert.equal(valid.value, 1250.5)

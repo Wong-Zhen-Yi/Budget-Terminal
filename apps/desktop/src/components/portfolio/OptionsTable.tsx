@@ -145,6 +145,7 @@ export function OptionsTable({
           <NumberInput
             aria-label="Strike"
             value={row.strike}
+            currencyPrefix="$"
             decimals={1}
             max={INPUT_LIMITS.strike}
             onCommit={(value) => onPatch(row.rowId, { strike: value })}
@@ -182,6 +183,7 @@ export function OptionsTable({
           <NumberInput
             aria-label="Premium"
             value={row.premium}
+            currencyPrefix="$"
             decimals={2}
             max={INPUT_LIMITS.price}
             onCommit={(value) => onPatch(row.rowId, { premium: value })}
