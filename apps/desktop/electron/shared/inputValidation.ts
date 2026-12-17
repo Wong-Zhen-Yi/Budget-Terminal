@@ -17,7 +17,7 @@ export type ParsedNumberResult =
   | { ok: true; value: number }
   | { ok: false; empty: boolean; reason: string }
 
-const CURRENCY_PREFIX = /^(?:US\$|SG\$|HK\$|A\$|C\$|S\$|[$€£¥])\s*/i
+const CURRENCY_PREFIX = /^(US\$|SG\$|HK\$|A\$|C\$|S\$|[$€£¥])\s*/i
 const PLAIN_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/
 const GROUPED_THOUSANDS = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?$/
 
@@ -27,19 +27,26 @@ const GROUPED_THOUSANDS = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?$/
  */
 export function parseStrictNumber(
   raw: string,
-  { min = 0, max = Number.POSITIVE_INFINITY }: { min?: number; max?: number } = {},
+  { min = 0, max = Number.POSITIVE_INFINITY, currencyPrefix = '$' }: {
+    min?: number; max?: number; currencyPrefix?: string
+  } = {},
 ): ParsedNumberResult {
   const trimmed = raw.trim()
   if (!trimmed) {
     return { ok: false, empty: true, reason: 'Empty input reverted — enter 0 to clear.' }
   }
 
-  // Strip a single leading currency symbol (before or after a sign, e.g. "-$5" or "$-5").
-  let normalized = trimmed.replace(/\s+/g, '')
-  if (normalized.startsWith('-') || normalized.startsWith('+')) {
-    normalized = normalized[0] + normalized.slice(1).replace(CURRENCY_PREFIX, '')
-  } else {
-    normalized = normalized.replace(CURRENCY_PREFIX, '')
+  // A pasted currency label must agree with the denomination of the field.
+  const sign = /^[+-]/.test(trimmed) ? trimmed[0] : ''
+  const unsigned = trimmed.slice(sign.length).trimStart()
+  const currency = unsigned.match(CURRENCY_PREFIX)
+  let normalized = trimmed
+  if (currency) {
+    const canonical = (prefix: string) => prefix.toUpperCase().replace(/^US\$$/, '$').replace(/^SG\$$/, 'S$')
+    if (!currencyPrefix || (currency[1] !== '$' && canonical(currency[1]) !== canonical(currencyPrefix))) {
+      return { ok: false, empty: false, reason: 'Enter a number in the currency shown, without a currency symbol.' }
+    }
+    normalized = sign + unsigned.slice(currency[0].length)
   }
 
   if (!normalized) {
@@ -54,6 +61,9 @@ export function parseStrictNumber(
   if (normalized.includes(',')) {
     const lastComma = normalized.lastIndexOf(',')
     const lastDot = normalized.lastIndexOf('.')
+    if (lastDot === -1 && lastComma === normalized.indexOf(',')) {
+      return { ok: false, empty: false, reason: 'Use 1234.56 for decimals or 1234 for whole numbers.' }
+    }
     if (lastDot !== -1 && lastComma > lastDot) {
       return { ok: false, empty: false, reason: 'Use a period for decimals (e.g. 1234.56).' }
     }

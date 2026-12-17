@@ -575,13 +575,12 @@ function requireEditable(document: StoredDocument, id: string): StoredPortfolio 
   return entry
 }
 
-function cleanNumber(
-  value: number | undefined,
-  { min = 0, max = Number.POSITIVE_INFINITY } = {},
-): number | undefined {
+function requireNumber(value: number | undefined, field: string, max: number): number | undefined {
   if (value === undefined) return undefined
-  if (!Number.isFinite(value)) return undefined
-  return Math.min(max, Math.max(min, value))
+  if (!Number.isFinite(value) || value < 0 || value > max) {
+    throw new Error(`${field} must be between 0 and ${max.toLocaleString('en-US')}.`)
+  }
+  return value
 }
 
 function apply(document: StoredDocument, mutation: PortfolioMutation): void {
@@ -685,8 +684,8 @@ function apply(document: StoredDocument, mutation: PortfolioMutation): void {
         avgPrice: 0,
         includeInWeight: true,
       }
-      const shares = cleanNumber(mutation.shares, { max: INPUT_LIMITS.shares })
-      const avgPrice = cleanNumber(mutation.avgPrice, { max: INPUT_LIMITS.price })
+      const shares = requireNumber(mutation.shares, 'Shares', INPUT_LIMITS.shares)
+      const avgPrice = requireNumber(mutation.avgPrice, 'Average price', INPUT_LIMITS.price)
       entry.holdings[ticker] = {
         ...holding,
         shares: shares ?? holding.shares,
@@ -697,12 +696,12 @@ function apply(document: StoredDocument, mutation: PortfolioMutation): void {
     }
     case 'setCash': {
       const entry = requireEditable(document, mutation.portfolioId)
-      entry.cashBalance = cleanNumber(mutation.cashBalance, { max: INPUT_LIMITS.money }) ?? entry.cashBalance
+      entry.cashBalance = requireNumber(mutation.cashBalance, 'Cash balance', INPUT_LIMITS.money) ?? entry.cashBalance
       return
     }
     case 'setMargin': {
       const entry = requireEditable(document, mutation.portfolioId)
-      entry.marginDebt = cleanNumber(mutation.marginDebt, { max: INPUT_LIMITS.money }) ?? entry.marginDebt
+      entry.marginDebt = requireNumber(mutation.marginDebt, 'Margin debt', INPUT_LIMITS.money) ?? entry.marginDebt
       return
     }
     case 'setIncludeCash': {
@@ -720,9 +719,9 @@ function apply(document: StoredDocument, mutation: PortfolioMutation): void {
               ticker: restored.ticker.trim().toUpperCase(),
               strategy: restored.strategy || 'Calls',
               expiry: restored.expiry || '',
-              strike: cleanNumber(restored.strike, { max: INPUT_LIMITS.strike }) ?? 0,
-              contracts: cleanNumber(restored.contracts, { max: INPUT_LIMITS.contracts }) ?? 1,
-              premium: cleanNumber(restored.premium, { max: INPUT_LIMITS.price }) ?? 0,
+              strike: requireNumber(restored.strike, 'Strike', INPUT_LIMITS.strike) ?? 0,
+              contracts: requireNumber(restored.contracts, 'Contracts', INPUT_LIMITS.contracts) ?? 1,
+              premium: requireNumber(restored.premium, 'Premium', INPUT_LIMITS.price) ?? 0,
               status: restored.status || 'Open',
               openDate: restored.openDate || todayIso(),
             }
@@ -767,9 +766,9 @@ function apply(document: StoredDocument, mutation: PortfolioMutation): void {
         ticker: nextTicker,
         strategy: patch.strategy ?? current.strategy,
         expiry: patch.expiry ?? current.expiry,
-        strike: cleanNumber(patch.strike, { max: INPUT_LIMITS.strike }) ?? current.strike,
-        contracts: cleanNumber(patch.contracts, { max: INPUT_LIMITS.contracts }) ?? current.contracts,
-        premium: cleanNumber(patch.premium, { max: INPUT_LIMITS.price }) ?? current.premium,
+        strike: requireNumber(patch.strike, 'Strike', INPUT_LIMITS.strike) ?? current.strike,
+        contracts: requireNumber(patch.contracts, 'Contracts', INPUT_LIMITS.contracts) ?? current.contracts,
+        premium: requireNumber(patch.premium, 'Premium', INPUT_LIMITS.price) ?? current.premium,
         status: patch.status ?? current.status,
         openDate: patch.openDate ?? current.openDate,
       }
@@ -865,7 +864,7 @@ function applyFinance(finance: StoredFinance, mutation: PersonalFinanceMutation)
           ? {
               id: restored.id || randomUUID(),
               desc: requireDesc(restored.desc),
-              amount: cleanNumber(restored.amount, { max: INPUT_LIMITS.money }) ?? 0,
+              amount: requireNumber(restored.amount, 'Amount', INPUT_LIMITS.money) ?? 0,
             }
           : { id: randomUUID(), desc: 'New Item', amount: 0 },
       )
@@ -874,7 +873,7 @@ function applyFinance(finance: StoredFinance, mutation: PersonalFinanceMutation)
     case 'setEntry': {
       const row = requireRow(finance[mutation.category], mutation.id, 'row')
       if (mutation.desc !== undefined) row.desc = requireDesc(mutation.desc)
-      const amount = cleanNumber(mutation.amount, { max: INPUT_LIMITS.money })
+      const amount = requireNumber(mutation.amount, 'Amount', INPUT_LIMITS.money)
       if (amount !== undefined) row.amount = amount
       return
     }
@@ -893,7 +892,7 @@ function applyFinance(finance: StoredFinance, mutation: PersonalFinanceMutation)
           ? {
               id: restored.id || randomUUID(),
               desc: requireDesc(restored.desc),
-              amount: cleanNumber(restored.amount, { max: INPUT_LIMITS.bill }) ?? 0,
+              amount: requireNumber(restored.amount, 'Amount', INPUT_LIMITS.bill) ?? 0,
               frequency: restored.frequency,
               currency: restored.currency,
             }
@@ -911,7 +910,7 @@ function applyFinance(finance: StoredFinance, mutation: PersonalFinanceMutation)
     case 'setBill': {
       const bill = requireRow(finance.recurringBills, mutation.id, 'bill')
       if (mutation.desc !== undefined) bill.desc = requireDesc(mutation.desc)
-      const amount = cleanNumber(mutation.amount, { max: INPUT_LIMITS.bill })
+      const amount = requireNumber(mutation.amount, 'Amount', INPUT_LIMITS.bill)
       if (amount !== undefined) bill.amount = amount
       if (mutation.frequency) bill.frequency = mutation.frequency
       if (mutation.currency) bill.currency = mutation.currency
@@ -929,7 +928,7 @@ function applyFinance(finance: StoredFinance, mutation: PersonalFinanceMutation)
       if (mutation.title !== undefined) {
         finance.goal.title = mutation.title.trim().slice(0, MAX_GOAL_TITLE) || 'Net Worth Goal'
       }
-      const target = cleanNumber(mutation.targetAmount, { max: INPUT_LIMITS.money })
+      const target = requireNumber(mutation.targetAmount, 'Goal target', INPUT_LIMITS.money)
       if (target !== undefined) finance.goal.targetAmount = target
       if (mutation.currency) finance.goal.currency = mutation.currency
       return

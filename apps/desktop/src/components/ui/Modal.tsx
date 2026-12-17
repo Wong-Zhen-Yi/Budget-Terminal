@@ -11,6 +11,7 @@ interface ModalProps {
   children: ReactNode
   footer?: ReactNode
   width?: string
+  dismissible?: boolean
 }
 
 function prefersReducedMotion() {
@@ -18,7 +19,7 @@ function prefersReducedMotion() {
 }
 
 /** A centred dialog over a dimmed backdrop. Escape and a backdrop click both close it. */
-export function Modal({ title, onClose, children, footer, width = '520px' }: ModalProps) {
+export function Modal({ title, onClose, children, footer, width = '520px', dismissible = true }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const closed = useRef(false)
   const [closing, setClosing] = useState(false)
@@ -36,13 +37,13 @@ export function Modal({ title, onClose, children, footer, width = '520px' }: Mod
   }, [onClose])
 
   const requestClose = useCallback(() => {
-    if (closing || closed.current) return
+    if (!dismissible || closing || closed.current) return
     if (prefersReducedMotion()) {
       finishClose()
       return
     }
     setClosing(true)
-  }, [closing, finishClose])
+  }, [closing, dismissible, finishClose])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -119,6 +120,7 @@ export function Modal({ title, onClose, children, footer, width = '520px' }: Mod
         role="dialog"
         aria-label={title}
         aria-modal="true"
+        inert={closing}
         tabIndex={-1}
         onKeyDown={handleDialogKeyDown}
         // The backdrop closes on click, so a click inside must not bubble up to it.
@@ -131,6 +133,7 @@ export function Modal({ title, onClose, children, footer, width = '520px' }: Mod
           <button
             type="button"
             aria-label="Close"
+            disabled={!dismissible}
             onClick={requestClose}
             className="ml-auto px-2 text-text-muted hover:text-text"
           >

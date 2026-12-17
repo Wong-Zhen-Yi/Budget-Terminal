@@ -118,7 +118,9 @@ try {
           await click('- Remove Position'); noAmounts()
           const removal = document.querySelector('[role="dialog"]')
           check(removal.innerText.includes('DEMO'), 'Removal identifies the ticker')
-          removal.querySelector('li input[type="checkbox"]').click(); await settle()
+          const ticker = [...removal.querySelectorAll('label span')].find(span => span.textContent === 'DEMO')
+          ticker.click(); await settle()
+          check(removal.querySelector('input[aria-label="DEMO"]').checked, 'Clicking the ticker selects it within the dialog')
           await click('Remove 1')
           check(body().includes('Confirm removing 1'), 'Removal requires explicit confirmation')
           check(!mutations.some(mutation => mutation.type === 'removePosition'), 'Selection must not delete holdings before confirmation')
@@ -205,6 +207,12 @@ try {
           financePage = false; hidden = false; render(); await settle()
           await click('Momentum Tracker')
           check(document.querySelector('[data-candle="portfolio"]').getBoundingClientRect().height > 5, 'Value candles remain visible in the page layout')
+          await click('Options')
+          document.querySelector('button[aria-label="Remove option position"]').click(); await settle()
+          check(body().includes('Remove the DEMO option position?'), 'Option deletion identifies the selected record')
+          check(!mutations.some(mutation => mutation.type === 'removeOption'), 'Option removal requires confirmation')
+          await click('Confirm removal')
+          check(mutations.some(mutation => mutation.type === 'removeOption' && mutation.rowId === option.rowId), 'Confirmed option removal targets the selected row')
           return 'PASS: Portfolio all eight tabs; clipboard exports, failures and recovery; daily value candles, EMA and OHLC privacy; Personal Finance cash, debt, margin, bills, totals, goals, chart labels, FX failures, live updates and reveal/edit/hide; scoped privacy'
         }
       `,

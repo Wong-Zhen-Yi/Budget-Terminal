@@ -20,8 +20,8 @@ export function RemovePositionsDialog({ rows, onClose, onSubmit }: RemovePositio
   const [busy, setBusy] = useState(false)
   const [failures, setFailures] = useState<string[]>([])
 
-  const chosen = useMemo(() => new Set(picked), [picked])
-  const allPicked = rows.length > 0 && picked.length === rows.length
+  const chosen = useMemo(() => new Set(rows.filter((row) => picked.includes(row.ticker)).map((row) => row.ticker)), [rows, picked])
+  const allPicked = rows.length > 0 && chosen.size === rows.length
 
   const toggle = (ticker: string) => {
     setConfirming(false)
@@ -33,10 +33,10 @@ export function RemovePositionsDialog({ rows, onClose, onSubmit }: RemovePositio
   }
 
   const submit = async () => {
-    if (!picked.length || busy) return
+    if (!chosen.size || busy) return
     setBusy(true)
     try {
-      const refused = await onSubmit(picked)
+      const refused = await onSubmit([...chosen])
       setFailures(refused)
       if (!refused.length) onClose()
       else {
@@ -53,10 +53,11 @@ export function RemovePositionsDialog({ rows, onClose, onSubmit }: RemovePositio
       title="Remove Positions"
       width="560px"
       onClose={onClose}
+      dismissible={!busy}
       footer={
         <>
           <span className="mr-auto text-2xs text-text-dim">
-            {picked.length ? `${picked.length} selected` : 'Select the positions to remove'}
+            {chosen.size ? `${chosen.size} selected` : 'Select the positions to remove'}
           </span>
           {confirming ? (
             <Button
@@ -64,18 +65,18 @@ export function RemovePositionsDialog({ rows, onClose, onSubmit }: RemovePositio
               disabled={busy}
               className="border-down text-down"
             >
-              {busy ? 'Removing...' : `Confirm removing ${picked.length}`}
+              {busy ? 'Removing...' : `Confirm removing ${chosen.size}`}
             </Button>
           ) : (
             <Button
               variant="danger"
               onClick={() => setConfirming(true)}
-              disabled={!picked.length}
+              disabled={!chosen.size}
             >
-              Remove {picked.length || ''}
+              Remove {chosen.size || ''}
             </Button>
           )}
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose} disabled={busy}>Cancel</Button>
         </>
       }
     >
@@ -85,6 +86,7 @@ export function RemovePositionsDialog({ rows, onClose, onSubmit }: RemovePositio
             <Button
               variant="toggle"
               active={allPicked}
+              disabled={busy}
               onClick={() => {
                 setConfirming(false)
                 setPicked(allPicked ? [] : rows.map((row) => row.ticker))
@@ -101,12 +103,13 @@ export function RemovePositionsDialog({ rows, onClose, onSubmit }: RemovePositio
             {rows.map((row) => (
               <li key={row.ticker}>
                 <label
-                  onClick={(event) => event.stopPropagation()}
                   className="flex cursor-pointer items-center gap-2 border border-border bg-surface-raised px-2 py-1 hover:border-accent-dim"
                 >
                   <input
                     type="checkbox"
                     checked={chosen.has(row.ticker)}
+                    aria-label={row.ticker}
+                    disabled={busy}
                     onChange={() => toggle(row.ticker)}
                     className="accent-accent"
                   />
@@ -127,7 +130,7 @@ export function RemovePositionsDialog({ rows, onClose, onSubmit }: RemovePositio
       )}
 
       {failures.length ? (
-        <ul className="mt-2 flex flex-col gap-0.5">
+        <ul role="alert" className="mt-2 flex flex-col gap-0.5">
           {failures.map((failure) => (
             <li key={failure} className="text-2xs text-down">
               {failure}
