@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.exchange.coinbase.com http://127.0.0.1:48173">
+<title>Paper Trader · Trading desk</title>
+<style>/* styles */</style>
+</head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 30 32"><path stroke-width="5" d="M4 12v15M14 4v16M24 8v16"/><path d="M4 7v24M14 0v26M24 4v24"/></svg>Paper Trader</div>
+<nav><button id="replay" aria-pressed="true">Historical replay</button><button id="live" aria-pressed="false">Live paper</button></nav>
+<span class="spacer"></span><span class="safe">Simulated funds only</span>
+<button id="archive" class="plain"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Live reports</button>
+<button id="help" class="plain" title="How it works" aria-label="How it works"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2q-2 1-2 3m0 3h.05"/></svg></button>
+</header>
+<main>
+<div class="bar">
+<button id="markets"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Assets <b id="marketCount"></b></button>
+<button id="methods"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Strategies <b id="methodCount"></b></button>
+<button id="builder" class="plain">＋ Create strategy</button>
+<select id="period" aria-label="Replay period"><option value="90">Last 90 days</option><option value="365" selected>Last 365 days</option><option value="since2022">Since 2022</option><option value="since2018">Since 2018</option></select>
+<button id="options" title="Costs and trading settings" aria-label="Costs and trading settings"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></button>
+<div class="launch"><label for="capital">USD per strategy</label><input type="number" id="capital" min="1" max="100000000" step="0.01" value="10000" required><button class="primary" id="go">▶ Go</button></div>
+</div>
+<p id="warning" role="status" hidden></p>
+<div class="workspace">
+<section class="views">
+<div id="windows"></div>
+<div id="transport" class="panel"><button id="play" aria-label="Play">▶</button><button id="step" aria-label="Next session">▸│</button><time id="stamp"></time><input type="range" id="cursor" min="1" aria-label="Replay progress"><select id="speed" aria-label="Replay speed"><option value="2">2 days/s</option><option value="10" selected>10 days/s</option><option value="30">30 days/s</option></select><button id="finish">End ⇥</button></div>
+<div id="forward" class="panel" hidden><b>Live paper</b><span id="feed" role="status"></span></div>
+</section>
+<aside>
+<section class="panel ranking">
+<div class="heading"><h2>Strategy ranking</h2><button class="link" id="equity">Compare ↗</button></div>
+<div id="basis"></div>
+<div id="ranks"></div>
+<div id="benchmark"></div>
+</section>
+<section class="panel detail"><div class="heading"><h2 id="current"></h2><span id="result"></span></div><dl id="stats"></dl></section>
+<section class="panel tape">
+<div class="heading"><h2>Trade log <span id="count"></span></h2><button class="link" id="log">View all ↗</button></div>
+<div id="storageWarning" role="alert" hidden>Local saving failed. Export CSV before leaving.</div>
+<div id="recent"></div>
+</section>
+</aside>
+</div>
+</main>
+<dialog id="choose" aria-labelledby="chooseTitle"><div class="heading"><h2 id="chooseTitle"></h2><button data-close aria-label="Close">✕</button></div>
+<p id="chooseHelp"></p><div id="choices"></div><p role="alert" id="choiceError"></p><div class="heading"><button id="create" class="link">＋ Create strategy</button><button class="primary" id="accept">Apply</button></div></dialog>
+<dialog id="config"><div class="heading"><h2>Simulation settings</h2><button data-close>✕</button></div>
+<form id="settings">
+<div class="fields">
+<label>Maximum allocation (%)<input type="number" id="allocation" min="1" max="100" step="0.1" required></label>
+<label>Breakout risk target (%)<input type="number" id="risk" min="0.1" max="100" step="0.1" required></label>
+<label>Fee per fill (%)<input type="number" id="fee" min="0" max="5" step="0.01" required></label>
+<label>Slippage per fill (%)<input type="number" id="slip" min="0" max="5" step="0.01" required></label>
+<label>Fast / exit window<input type="number" id="fast" min="1" max="59" required></label>
+<label>Slow / entry window<input type="number" id="slow" min="2" max="60" required></label>
+</div>
+<p>Each asset has its own equal share of cash. Costs and allocation apply to all strategies. Custom rules use their saved windows.</p>
+<div class="heading"><button id="reset" type="button" class="link">Restore defaults</button><button class="primary">Apply settings</button></div>
+</form></dialog>
+<dialog id="ledger"><div class="heading"><h2>Trade log</h2><button data-close>✕</button></div>
+<div class="filters"><select id="filterMethod" aria-label="Strategy"></select><select id="filterSymbol" aria-label="Asset"></select><button class="primary" id="download">Export CSV</button></div>
+<div class="tableWrap"><table><thead><tr><th>UTC</th><th>Strategy</th><th>Asset</th><th>Side</th><th>Fill</th><th>Quantity</th><th>Fee</th><th>Realized</th><th>Trigger</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="heading"><button id="newer">Newer</button><span id="pageNum"></span><button id="older">Older</button></div></dialog>
+<dialog id="comparison"><div class="heading"><h2>Portfolio performance</h2><button data-close>✕</button></div>
+<p id="chartCaption"></p>
+<div id="returns"></div>
+<div class="tableWrap"><table id="score"></table></div>
+<button id="compare" class="link">Compare full years</button>
+<p id="annual" hidden>Each cell shows return and maximum drawdown for a fresh equal-budget run. Select a period to replay it.</p>
+<div class="tableWrap"><table id="results"></table></div></dialog>
+<!-- dialogs -->
+<dialog id="guide"><div class="heading"><h2>Using the trading desk</h2><button data-close>✕</button></div>
+<h3>One budget per strategy</h3>
+<p>Pick the assets and strategies, then enter a virtual USD budget. Each strategy starts with that amount, divided evenly across assets without transfers. Each uses the same prices and fees. Rankings include open gains and losses. Click a strategy to see its positions and trade markers. Buy &amp; hold invests each share at the first available price.</p>
+<h3>Read the charts</h3>
+<p>Green candles close higher and red candles close lower. Wicks show highs and lows. The lower bars show historical volume. Hover for exact prices, scroll to zoom or expand a chart. Triangles mark buys and sells. Dense charts sample markers. View all lists every fill.</p>
+<h3>Historical replay</h3>
+<p>Go starts at the beginning. End shows the completed run. Daily Coinbase and Yahoo Finance candles use the session date. Stocks keep their last mark between sessions. Prices exclude dividend income. Decisions use completed closes and fill on the next available open. History before the start initializes indicators.</p>
+<h3>Live paper</h3>
+<p>Open Launch Paper Trader.cmd for stock quotes. Keep this tab awake. Coinbase prices are sampled about every five seconds. Nasdaq stocks accept one fresh timestamp per minute, including available extended hours. Closed or unavailable markets wait in cash or keep their last mark. The dashed Start line separates prior chart history from live candles built from received samples. Prior chart history never triggers live trades. Crypto candles span one minute and stock candles five minutes. Strategy windows count samples. Stop freezes positions. Go starts fresh.</p>
+<h3>Trading rules</h3>
+<p>Every quote buys on the first price and alternates sells and buys even at a loss. Costs can drain the account. Breakout buys above the previous slow-window high when the range covers estimated costs and exits below the fast-window low. It sizes entries to a loss estimate at that low. Gaps can exceed the target. Crossover buys when the fast average exceeds the slow one and exits otherwise. Custom strategies accept supported JSON rules only.</p>
+<p>All orders are hypothetical. The model assumes fractional fills and ignores taxes, latency and liquidity constraints. Export reports before clearing browser storage.</p></dialog>
+<script>
+const historyData = /* data */
+ /* engine */
+ /* ui */
+</script>
+</body></html>

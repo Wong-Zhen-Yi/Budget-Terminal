@@ -1,0 +1,19 @@
+<dialog id="maker" aria-labelledby="makeTitle">
+  <div class="heading"><h2 id="makeTitle">Create a strategy</h2><button id="closeMaker" aria-label="Close">✕</button></div>
+  <p>Describe a trading idea, then copy the prompt into your preferred LLM. Paste its JSON reply below or edit the example by hand. Nothing is sent from this app.</p>
+  <label for="idea">Trading idea</label>
+  <textarea id="idea" rows="2" maxlength="2000" placeholder="Buy after a dip and sell after a recovery or 20 samples."></textarea>
+  <div class="heading"><button id="copy">Copy LLM prompt</button><span id="copied" role="status"></span></div>
+  <details id="promptBox"><summary>View full prompt</summary><textarea id="prompt" rows="7" readonly aria-label="LLM prompt"></textarea></details>
+  <div class="heading"><label for="json">Strategy JSON</label><button id="example">Load example</button></div>
+  <textarea id="json" rows="10" maxlength="8000" spellcheck="false"></textarea>
+  <p id="validation" role="status"></p>
+  <div class="heading"><button id="useRule">Save strategy</button><button id="copyRule">Copy JSON</button></div>
+  <p>Rules are saved locally in this browser. Use a unique name for each strategy. Copy JSON to back up a rule.</p>
+</dialog>
+<dialog id="historyDialog" aria-labelledby="historyTitle">
+  <div class="heading"><h2 id="historyTitle">Live paper reports</h2><button id="closeHistory" aria-label="Close">✕</button></div>
+  <p>Live fills are saved in this browser. CSV reports include every buy and sell, fees, balances and realized results. Use Export CSV for a replay.</p>
+  <button id="allTrades">Download all live trades</button>
+  <div id="sessions"></div>
+</dialog>
