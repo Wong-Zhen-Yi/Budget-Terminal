@@ -665,14 +665,22 @@ export type AppSettingsMutation =
   | { type: 'setQuantPage'; value: QuantPageSettings }
   | { type: 'setYouTubePage'; value: YouTubePageSettings }
 
-/** The four User Data buttons. Each one prompts in the renderer before it is sent. */
+export interface BackupVersion {
+  id: string
+  savedAt: number
+  portfolios: number
+  articles: number
+}
 export type MaintenanceAction =
   | 'exportUserData'
   | 'importUserData'
+  | 'listVersions'
+  | `restoreVersion:${string}`
   | 'clearUserData'
   | 'resetCache'
 
 export interface MaintenanceResult {
+  versions?: BackupVersion[]
   action: MaintenanceAction
   /** False when the user dismissed the file dialog, so nothing was read or written. */
   performed: boolean

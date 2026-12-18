@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { listVersions, versionPath } from '../services/backupHistory.js'
 import { AUTOMATIC_BACKUP_FILENAME, EXPORT_SAVED_DATA_TITLE, IMPORT_SAVED_DATA_TITLE } from '../services/automaticBackup.js'
 import type { Envelope, LocalModelSearch, MaintenanceAction, MaintenanceResult, StoredDataVerification, WindowAction } from '../shared/contract.js'
 import { CHANNELS } from '../shared/contract.js'
@@ -167,7 +168,7 @@ export function registerIpcHandlers(
       const notify = async (pending: Promise<Envelope<MaintenanceResult>>) => {
         const result = await pending
         if (result.data.performed) publishSavedDataChanged(
-          action === 'importUserData' || action === 'clearUserData'
+          action === 'importUserData' || action === 'clearUserData' || action.startsWith('restoreVersion:')
             ? ['articles', 'portfolio', 'cards', 'personalFinance', 'settings'] : ['settings'],
         )
         return result
@@ -175,6 +176,21 @@ export function registerIpcHandlers(
       const cancelled = (message: string) =>
         ok({ action, performed: false, message, path: '' }, 'settings store')
 
+      if (action === 'listVersions') {
+        return ok({ action, performed: false, message: '', path: '', versions: await listVersions() }, 'settings store')
+      }
+      if (action.startsWith('restoreVersion:')) {
+        const version = await versionPath(action.slice('restoreVersion:'.length))
+        if (!version) return cancelled('This version is no longer available.')
+        const options = {
+          type: 'warning' as const, title: 'Restore saved version', buttons: ['Cancel', 'Restore'], defaultId: 0, cancelId: 0,
+          message: 'Replace saved records and settings with the version from ' + new Date(version.savedAt).toLocaleString() + '?',
+          detail: 'This replaces portfolios, personal finance, watchlists, cards, articles and preferences. A recovery copy is saved first. Connected cloud accounts may sync these changes.',
+        }
+        const choice = window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options)
+        if (choice.response !== 1) return cancelled('Restore cancelled.')
+        return notify(provider.importUserData(version.path))
+      }
       if (action === 'exportUserData') {
         const options = {
           title: EXPORT_SAVED_DATA_TITLE,

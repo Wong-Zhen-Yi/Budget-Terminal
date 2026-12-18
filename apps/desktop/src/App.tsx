@@ -90,6 +90,7 @@ import { NumberPrivacy } from '@/components/ui/NumberPrivacy'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
 import { PortfolioChartsObserver } from '@/components/chrome/PortfolioChartsStatus'
 import { TabBar } from '@/components/chrome/TabBar'
+import { useCommand } from '@/stores/commands'
 import { TabPicker } from '@/components/chrome/TabPicker'
 import { SymbolContextMenu } from '@/components/chrome/SymbolContextMenu'
 import { WorkspaceHeader, WorkspaceSidebar } from '@/components/chrome/WorkspaceNavigation'
@@ -548,9 +549,10 @@ export function App() {
         <TabPicker
           tabs={visibleTabs.map((tab) => ({ ...tab }))}
           recent={recent}
-          onSelect={(id) => {
+          onSelect={destination => {
             setPickerOpen(false)
-            if (TAB_BY_ID.get(id)?.implemented) setActiveTab(id)
+            useCommand.setState({ pending: destination.action ? destination : undefined })
+            handleStocksNavigate(destination.id, destination.symbol)
           }}
           onClose={() => setPickerOpen(false)}
         />
@@ -611,7 +613,7 @@ function renderPage({
     ) : tabId === 'browser' ? (
       isMobileTerminal() ? <MobileBrowserPage /> : <BrowserPage active={active} onStatusChange={onStatusChange} />
     ) : tabId === 'articles' ? (
-      <ArticlesPage onStatusChange={onStatusChange} />
+      <ArticlesPage onNavigate={onNavigate} onStatusChange={onStatusChange} />
     ) : tabId === 'dashboard' || tabId === 'dashboard-2' || tabId === 'dashboard-lite' ? (
       <DashboardPage onStatusChange={onStatusChange} onNavigate={onNavigate} newsFocused={tabId === 'dashboard-2'} lite={tabId === 'dashboard-lite'} />
     ) : tabId === FOCUS_DASHBOARD_TAB_ID ? (

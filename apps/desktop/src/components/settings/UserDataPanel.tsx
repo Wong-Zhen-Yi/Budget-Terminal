@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
-import type { AutomaticBackupStatus, MaintenanceAction } from '@shared/contract'
+import { api } from '@/api/client'
+import type { BackupVersion, AutomaticBackupStatus, MaintenanceAction } from '@shared/contract'
 import { SectionHeader } from '@/components/settings/SettingsSection'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
@@ -47,6 +48,16 @@ export function UserDataPanel({
   automaticBackup?: AutomaticBackupStatus
   mode?: 'all' | 'backups' | 'maintenance'
 }) {
+  const [history, setHistory] = useState<BackupVersion[] | null>(null)
+  const [historyError, setHistoryError] = useState('')
+  const openHistory = async () => {
+    setHistoryError('')
+    try {
+      const result = await api.maintenance('listVersions')
+      if (!result.data.versions) throw new Error('No version list')
+      setHistory(result.data.versions)
+    } catch { setHistoryError('Could not read local backup history.') }
+  }
   const [pending, setPending] = useState<MaintenanceAction | null>(null)
   const confirmation = pending ? CONFIRMATIONS[pending] : undefined
   const latestBackupAt = Math.max(lastBackupAt ?? 0, automaticBackup?.savedAt ?? 0)
@@ -67,13 +78,33 @@ export function UserDataPanel({
         {mode !== 'maintenance' && <>
         {automaticBackup ? (
           <div className="text-2xs text-text-muted">
-            <p>Automatic backup rewrites one JSON file after every saved change, including articles.</p>
+            <p>Each save updates the Downloads copy and keeps rolling versions of your records, including articles, on this computer.</p>
             <details className="settings-path"><summary>Show backup location</summary><p className="break-all select-text">{automaticBackup.path}</p></details>
             {automaticBackup.error ? (
               <p role="alert" className="text-warn">Automatic backup failed: {automaticBackup.error}</p>
             ) : null}
           </div>
         ) : null}
+        <Button disabled={busy !== null} onClick={() => void openHistory()}>Version history</Button>
+        {historyError && <p role="alert" className="text-2xs text-warn">{historyError}</p>}
+        {history && <Modal title="Local version history" onClose={() => setHistory(null)}>
+          <div className="flex flex-col gap-2 p-3 text-2xs">
+            <p className="text-text-muted">Eight recent saves, plus the latest save from seven days, four weeks and six months with activity. Restore replaces all saved records and settings after confirmation.</p>
+            {!history.length && <p>Versions appear after the next automatic save.</p>}
+            <div className="max-h-[50vh] overflow-auto">
+              {history.map(version => <div key={version.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2">
+                <div>
+                  <strong>{new Date(version.savedAt).toLocaleString()}</strong>
+                  <p className="text-text-muted">{version.portfolios} portfolios · {version.articles} articles</p>
+                </div>
+                <Button disabled={busy !== null} onClick={() => {
+                  setHistory(null)
+                  onRun(`restoreVersion:${version.id}`)
+                }}>Restore…</Button>
+              </div>)}
+            </div>
+          </div>
+        </Modal>}
         <p className={`text-2xs ${backupDue ? 'text-warn' : 'text-text-muted'}`}>
           {backupDue ? 'Backup recommended. ' : ''}
           {latestBackupAt ? `Last backup prepared: ${timestampLabel(latestBackupAt)}.` : 'No backup export recorded yet.'}

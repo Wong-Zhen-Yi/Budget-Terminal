@@ -63,6 +63,11 @@ research pages.
 | **Track your money** | Portfolios, personal finance, Cards, and projections with local records. |
 | **Extend the workspace** | Local [MCP](docs/local-mcp.md) tools, [Agents](docs/agents.md) on your CLI sign-in, and [phone access](docs/mobile-access.md). |
 
+On desktop, press **Ctrl+K** (⌘K on Mac) and try `NVDA valuation`,
+`portfolio exposure`, `add holding`, `MSFT journal` or `backup`.
+[Dashboard customization, portfolio analysis and journal reviews](docs/user-guide.md#daily-workflows)
+use the existing workspaces.
+
 ## Screenshots
 
 Captured from the rendered desktop app with the checked-in

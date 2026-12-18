@@ -1,0 +1,12 @@
+/* Keep space for the selected workspace even after restoring wide splitter settings. */
+.dashboard-news-layout { container: dashboard / inline-size; min-width: 0; }
+.dashboard-news-layout .dashboard-holdings { max-width: 36cqw; }
+.dashboard-news-layout .dashboard-heatmap-column { max-width: min(40cqw, calc(100% - 360px)); }
+.dashboard-agents-column .agents-embedded .agents-header h1 { flex-shrink: 1; }
+
+/* On compact desktops the chart switch keeps both allocation views accessible. */
+@container dashboard (max-width: 1100px) {
+  .dashboard-news-layout .dashboard-main > [role="separator"],
+  .dashboard-news-layout .dashboard-heatmap-column { display: none; }
+  .dashboard-news-layout .dashboard-holdings { max-width: 49cqw; }
+}

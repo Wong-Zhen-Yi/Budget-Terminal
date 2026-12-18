@@ -8,6 +8,14 @@ import { build } from 'esbuild'
 import { adjacentPage, DEFAULT_TAB_ID, EMPTY_PAGE_HISTORY, favoriteShortcutPages, PAGE_HISTORY_LIMIT, pagesInVisualOrder, pushPageHistory, startupPages, stepPageHistory, workspaceFor } from '../electron/shared/navigation.js'
 import { FOCUS_DASHBOARD_TAB_ID, TABS } from '../electron/shared/contract.js'
 
+import { paletteCommands } from '../src/stores/commands.js'
+
+assert.equal(paletteCommands('NVDA valuation', [...TABS])[0].id, 'valuation')
+assert.equal(paletteCommands('journal MSFT', [...TABS])[0].symbol, 'MSFT')
+assert.equal(paletteCommands('add holding', [...TABS])[0].action, 'add')
+assert.equal(paletteCommands('backup', [...TABS])[0].action, 'backup')
+assert.deepEqual(paletteCommands('NVDA valuation', TABS.filter(tab => tab.id !== 'valuation')), [])
+
 assert.equal(workspaceFor('dashboard-2')?.id, 'overview')
 assert.equal(DEFAULT_TAB_ID, 'dashboard-2', 'Dashboard 2.0 must be the default opening page')
 assert(TABS.some(tab => tab.id === DEFAULT_TAB_ID && tab.label === 'Dashboard 2.0' && tab.implemented))

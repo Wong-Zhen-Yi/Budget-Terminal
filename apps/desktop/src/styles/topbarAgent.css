@@ -2,9 +2,12 @@
 .terminal-brand img { flex-shrink: 0; width: auto; height: 32px; max-width: none; }
 .terminal-brand-icon { display: none; flex-shrink: 0; width: 36px; height: 36px; border-radius: 3px; }
 .terminal-agent-launcher { display: flex; justify-content: center; flex: 1; min-width: 140px; padding: 0 8px; -webkit-app-region: no-drag; }
-.terminal-agent-input-wrap { display: flex; align-items: center; width: 100%; max-width: 460px; min-width: 0; height: 34px; border: 1px solid var(--color-border-strong); border-radius: 4px; background: var(--color-bg); }
+.terminal-agent-input-wrap { container-type: inline-size; display: flex; align-items: center; width: 100%; max-width: 460px; min-width: 0; height: 34px; border: 1px solid var(--color-border-strong); border-radius: 4px; background: var(--color-bg); }
 .terminal-agent-input-wrap:focus-within { border-color: var(--color-accent-hover); }
 .terminal-agent-activity { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; margin-right: 5px; padding: 3px 6px; border-radius: 3px; background: var(--color-surface-raised); color: var(--color-text-muted); font-size: 11px; line-height: 16px; white-space: nowrap; }
+@container (max-width: 235px) {
+  .terminal-agent-activity { max-width: 18px; gap: 0; overflow: hidden; font-size: 0; }
+}
 .terminal-agent-light { flex-shrink: 0; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .terminal-agent-activity.is-active { color: var(--color-accent-hover); }
 .terminal-agent-activity.is-active .terminal-agent-light { animation: terminal-agent-pulse 1.4s ease-in-out infinite; }

@@ -21,7 +21,14 @@ const MAX_OPTIONS_WIDTH = 1000
 const DEFAULT_WIDTHS = { leftWidth: MIN_LEFT_WIDTH, optionsWidth: MIN_OPTIONS_WIDTH }
 const STORE_VERSION = 4
 
+export const dashboardViews = ['Agents', 'Exposure', 'News'] as const
+type DashboardView = typeof dashboardViews[number]
+
 interface DashboardState {
+  center: DashboardView
+  swapCharts: boolean
+  setCenter: (center: DashboardView) => void
+  toggleCharts: () => void
   /** The ticker the chart and the options tables are showing. */
   symbol: string
   timeframe: TimeframeLabel
@@ -50,6 +57,10 @@ interface DashboardState {
 export const useDashboard = create<DashboardState>()(
   persist(
     (set) => ({
+      center: 'Agents',
+      swapCharts: false,
+      setCenter: center => set({ center }),
+      toggleCharts: () => set(state => ({ swapCharts: !state.swapCharts })),
       symbol: DEFAULT_SYMBOL,
       timeframe: DEFAULT_TIMEFRAME,
       indicators: { volume: true, rsi: true, ma200: true },

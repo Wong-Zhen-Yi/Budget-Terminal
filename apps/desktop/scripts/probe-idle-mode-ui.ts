@@ -87,8 +87,19 @@ const downloads = join(session.directory, 'downloads')
 await mkdir(profile, { recursive: true })
 await writeFile(idleFile, JSON.stringify({ enabled: true, timeoutMinutes: 1 }))
 const entry = join(session.directory, 'idle-probe.cjs')
+const quitMarker = join(session.directory, 'request-quit')
 await writeFile(entry, `
   const { app } = require('electron')
+  // Windows child.kill('SIGTERM') terminates immediately, bypassing Electron's save drain.
+  if (process.platform === 'win32') {
+    const timer = setInterval(() => {
+      if (require('node:fs').existsSync(${JSON.stringify(quitMarker)})) {
+        clearInterval(timer)
+        app.quit()
+      }
+    }, 100)
+    timer.unref()
+  }
   app.setAppPath(${JSON.stringify(root)})
   // Regular profiles back up into Downloads; keep that inside the synthetic profile.
   app.setPath('downloads', ${JSON.stringify(downloads)})
@@ -176,7 +187,8 @@ try {
   console.log('ok - turning idle mode off persists')
   desktop.close(); desktop = undefined
   phone.close(); phone = undefined
-  child.kill('SIGTERM')
+  if (process.platform === 'win32') await writeFile(quitMarker, 'quit')
+  else child.kill('SIGTERM')
   await Promise.race([exited, wait(30_000)])
   assert.equal(exitCode, 0, 'Quit drains and exits cleanly')
   console.log('ok - quit still drains and exits cleanly')

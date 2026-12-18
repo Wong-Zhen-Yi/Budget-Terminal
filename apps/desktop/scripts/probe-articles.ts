@@ -1,3 +1,4 @@
+import { journalSymbol, thesis } from '../src/lib/journal.js'
 import assert from 'node:assert/strict'
 import { mkdtemp, readdir, readFile, stat, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -10,6 +11,9 @@ const original = { APPDATA: process.env.APPDATA, LOCALAPPDATA: process.env.LOCAL
 process.env.APPDATA = directory
 process.env.LOCALAPPDATA = directory
 try {
+  const entry = thesis('BRK.B')
+  assert.equal(journalSymbol(entry.topic), 'BRK.B')
+  assert.ok(thesis('BRK.B', entry).content.endsWith(entry.content))
   appZetaVisuals.forEach(visual => assert(articleVisualSchema.safeParse(visual).success))
   assert(Math.abs(sensitivityReturn(20, -25) - (-10)) < 1e-9)
   assert.equal(parseArticleVisual('```article-visual\n{broken}\n```'), null)

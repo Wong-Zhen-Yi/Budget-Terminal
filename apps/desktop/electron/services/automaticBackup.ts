@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path'
 
 import type { AutomaticBackupStatus, Envelope } from '../shared/contract.js'
 import { describeError, err, partial } from '../shared/envelope.js'
+import { archiveVersion } from './backupHistory.js'
 import { captureSavedData, readLocalSyncData } from './cloudSyncData.js'
 
 export const AUTOMATIC_BACKUP_FILENAME = 'budget-terminal-backup.json'
@@ -46,7 +47,7 @@ export function readUserDataBackup() {
   return enqueue(() => backupDocument())
 }
 
-async function writeSnapshot(target: string, captured?: Awaited<ReturnType<typeof captureSavedData>>): Promise<void> {
+async function writeSnapshot(target: string, captured?: Awaited<ReturnType<typeof captureSavedData>>) {
   const directory = dirname(target)
   const temporary = join(directory, `.${basename(target)}.${process.pid}.tmp`)
   try {
@@ -54,6 +55,7 @@ async function writeSnapshot(target: string, captured?: Awaited<ReturnType<typeo
     await mkdir(directory, { recursive: true })
     await writeFile(temporary, JSON.stringify(bundle, null, 2), 'utf8')
     await rename(temporary, target)
+    return bundle
   } finally {
     await rm(temporary, { force: true }).catch(() => {})
   }
@@ -62,8 +64,9 @@ async function writeSnapshot(target: string, captured?: Awaited<ReturnType<typeo
 async function save(captured?: Awaited<ReturnType<typeof captureSavedData>>): Promise<void> {
   if (!status) return
   try {
-    await writeSnapshot(status.path, captured)
+    const bundle = await writeSnapshot(status.path, captured)
     status = { path: status.path, savedAt: Date.now() }
+    await archiveVersion(bundle)
   } catch (error) {
     status = { ...status, error: describeError(error) }
     throw error
@@ -72,7 +75,10 @@ async function save(captured?: Awaited<ReturnType<typeof captureSavedData>>): Pr
 
 /** Manual exports share the queue so they cannot overwrite a newer automatic snapshot. */
 export function writeUserDataBackup(target: string): Promise<void> {
-  return enqueue(() => target === status?.path ? save() : writeSnapshot(target))
+  return enqueue(async () => {
+    if (target === status?.path) await save()
+    else await writeSnapshot(target)
+  })
 }
 
 export function writeAutomaticBackup(): Promise<void> {

@@ -582,7 +582,11 @@ const { useDashboard } = await import('../src/stores/dashboard.js')
 const previousDashboardPortfolio = useDashboard.getState().portfolioId
 const dashboardStorage = useDashboard.persist.getOptions().storage
 useDashboard.persist.setOptions({ storage: { getItem: () => null, setItem() {}, removeItem() {} } })
-useDashboard.setState({ portfolioId: 'alternate' })
+useDashboard.setState({ center: 'News' })
+assert(buildTasks(portfolio, undefined, { stocks: 'AAPL', fundamentals: 'AAPL' },
+  { year: 2026, month: 9, earningsYear: 2026, ipoYear: 2026 })
+  .some(task => task.tab === 'dashboard-2' && task.label === 'Dashboard news'))
+useDashboard.setState({ portfolioId: 'alternate', center: 'Agents' })
 const customTasks = buildTasks({ ...portfolio, portfolios: [...portfolio.portfolios,
   { ...portfolio.portfolios[0], id: 'alternate', tickers: ['MSFT'] }] }, undefined,
   { stocks: 'AAPL', fundamentals: 'AAPL' }, { year: 2026, month: 9, earningsYear: 2026, ipoYear: 2026 })

@@ -1,3 +1,4 @@
+import { takeCommand, useCommand } from '@/stores/commands'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -131,6 +132,11 @@ export function SettingsPage({
     setSearch(value)
     scrollRef.current?.scrollTo({ top: 0 })
   }
+
+  const command = useCommand(state => state.pending?.id === 'settings' ? state.pending : undefined)
+  useEffect(() => {
+    if (command && takeCommand('settings')) updateSearch('backups')
+  }, [command])
 
   const clearSearch = () => {
     updateSearch('')

@@ -73,16 +73,16 @@ try {
       check(visible(document.querySelector('.controller-host')) && visible(settingsSearch) && !settingsSearch.disabled, 'Controller controls must be searchable and keep Settings search available')
       await setSearch('check for updates')
       clickText(document.querySelector('.settings-search-destinations'), 'App dashboard'); await wait(80)
-      check(visible(document.querySelector('.settings-update')), 'Searching for updates must take you to the update control')
-      check(document.querySelector('.settings-update').textContent === 'Check for updates', 'Without a found update the button checks for one')
+      check(visible(document.querySelector('[data-update-state]')), 'Searching for updates must take you to the update control')
+      check(document.querySelector('[data-update-state]').textContent === 'Check for updates', 'Without a found update the button checks for one')
       await setSearch('packaged install')
       check([...document.querySelectorAll('.settings-search-destinations button')].some(button => button.textContent === 'App dashboard'),
         'Searching for packaged install must find the App dashboard update control')
       clickText(document.querySelector('.settings-search-destinations'), 'App dashboard'); await wait(80)
-      check(visible(document.querySelector('.settings-update')), 'Packaged-install search must open the update control')
+      check(visible(document.querySelector('[data-update-state]')), 'Packaged-install search must open the update control')
       await setSearch('gamepad')
       clickText(document.querySelector('.settings-search-destinations'), 'Controller controls'); await wait(80)
-      check(visible(document.querySelector('.settings-update')), 'Update control stays available outside App dashboard')
+      check(visible(document.querySelector('[data-update-state]')), 'Update control stays available outside App dashboard')
       // An older snapshot can finish after a newer main-process notification.
       let finishUpdateRead
       const snapshot = window.api.appUpdateStatus
@@ -95,7 +95,7 @@ try {
       window.api.appUpdateStatus = snapshot
       await setSearch('check for updates')
       clickText(document.querySelector('.settings-search-destinations'), 'App dashboard'); await wait(80)
-      const updateButton = document.querySelector('.settings-update')
+      const updateButton = document.querySelector('[data-update-state]')
       const updateStatus = () => document.querySelector('.settings-update-status')
       check(updateButton.textContent === 'Restart to update' && updateButton.title.includes('bbbbbbb'), 'A background update check must turn the button into Restart to update')
       check(updateStatus()?.textContent?.includes('bbbbbbb'), 'An available update must show its status beside the button')
@@ -260,19 +260,20 @@ try {
       check(showAuth.checked && JSON.parse(localStorage.getItem('budget-terminal:auth-prompt-v2')).state.hidden === false, 'Popup preference must persist when enabled')
       showAuth.click(); await wait(40)
       check(!showAuth.checked && JSON.parse(localStorage.getItem('budget-terminal:auth-prompt-v2')).state.hidden === true, 'Disabling the popup must persist')
-      check(!sync.querySelector('input[type=url]'), 'Settings must use the shared endpoint without asking for a URL')
+      const endpoint = sync.querySelector('input[type=url]')
+      check(endpoint && endpoint.closest('details')?.open === false && !endpoint.required, 'Custom deployment URL must be optional and collapsed by default')
       window.googleNotConfigured = true
       clickText(sync, 'Sign in with Google'); await wait(80)
       check(sync.textContent.includes('cloud sign-in is unavailable') && !sync.textContent.includes('Cancel sign-in'), 'Unavailable cloud sign-in must show an error before opening a browser')
       window.googleNotConfigured = false
       clickText(sync, 'Sign in with Google'); await wait(80)
-      check(sync.textContent.includes('Complete Google sign-in') && !sync.querySelector('input[type=url]'), 'Browser approval status missing')
+      check(sync.textContent.includes('Complete Google sign-in') && endpoint.disabled, 'Browser approval status missing')
       clickText(sync, 'Cancel sign-in'); await wait(80)
-      check(sync.querySelector('button[type=submit]') && !sync.querySelector('input[type=url]'), 'Cancelled sign-in must restore the Google button without a URL field')
+      check(sync.querySelector('button[type=submit]') && !endpoint.disabled, 'Cancelled sign-in must restore the Google button with an optional deployment URL')
       clickText(sync, 'Sign in with Google'); await wait(80)
       window.fixtureSync = { ...window.fixtureSync, state: 'synced', signedIn: true, signInPending: false, cloudUpdatedAt: Date.now(), localUpdatedAt: Date.now(), revision: 3 }
       await wait(2100)
-      check(!sync.querySelector('input[type=url]'), 'Browser sign-in must update Settings without reloading')
+      check(endpoint.disabled, 'Browser sign-in must update Settings without reloading')
       check(sync.textContent.includes('Cloud data updated') && sync.textContent.includes('Revision 3') && sync.textContent.includes('Local data updated'), 'Data timestamps and server revision must be visible in Settings')
       window.fixtureSync = { ...window.fixtureSync, state: 'idle', pending: true }
       await wait(2100)
@@ -291,7 +292,7 @@ try {
       clickText(sync, 'Confirm replacement'); await wait(80)
       check(window.syncCommands.some(command => command.type === 'resolve' && command.use === 'cloud'), 'Cloud choice did not reach the host')
       clickText(sync, 'Disconnect sync'); await wait(80)
-      check(sync.querySelector('button[type=submit]') && !sync.querySelector('input[type=url]') && sync.textContent.includes('Not connected'), 'Disconnect must retain local operation and restore sign-in without a URL field')
+      check(sync.querySelector('button[type=submit]') && !endpoint.disabled && sync.textContent.includes('Not connected'), 'Disconnect must retain local operation and restore sign-in with an optional deployment URL')
       check(sync.textContent.includes('Sign in with Google') && !sync.textContent.includes('GitHub') && !sync.querySelector('input[type=email]'), 'Only Google sign-in must be available after disconnect')
       clickText(card('maintenance'), 'Reset Cache'); await wait(80)
       clickText(document.querySelector('[role=dialog]'), 'Reset Cache'); await wait(80)

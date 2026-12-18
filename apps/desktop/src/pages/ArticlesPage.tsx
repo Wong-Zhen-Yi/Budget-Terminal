@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { takeCommand, useCommand } from '@/stores/commands'
+import { useNavigation } from '@/stores/navigation'
+import { journalSymbol, thesis } from '@/lib/journal'
 import { create } from 'zustand'
 import type { Article, ArticleFields } from '@shared/articles'
 import { useArticles, useArticlesMutation } from '@/api/articlesQueries'
@@ -21,18 +24,20 @@ const useEditor = create<{
   setReading: (reading: boolean) => void
 }>((set) => ({ selected: null, draft: null, reading: true, set: (selected, draft) => set({ selected, draft }), setReading: reading => set({ reading }) }))
 
-export function ArticlesPage({ onStatusChange }: { onStatusChange: (panels: PanelStatus[], path: string) => void }) {
+export function ArticlesPage({ onStatusChange, onNavigate }: { onNavigate?: (page: string, symbol: string) => void; onStatusChange: (panels: PanelStatus[], path: string) => void }) {
   const mobile = isMobileTerminal()
   const query = useArticles()
   const mutate = useArticlesMutation()
   const { selected, draft, reading, set, setReading } = useEditor()
   const [search, setSearch] = useState('')
+  const [ticker, setTicker] = useState('')
+  const command = useCommand(state => state.pending?.id === 'articles' ? state.pending : undefined)
   const [filter, setFilter] = useState('all')
   const [libraryOpen, setLibraryOpen] = useState(true)
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState<'one' | 'all' | null>(null)
   const [message, setMessage] = useState('')
-  const [pending, setPending] = useState<{ article: Article | null } | null>(null)
+  const [pending, setPending] = useState<{ article: Article | null; initial?: ArticleFields } | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [largeText, setLargeText] = useState(false)
   const [dualPage, setDualPage] = useState(!mobile)
@@ -67,8 +72,8 @@ export function ArticlesPage({ onStatusChange }: { onStatusChange: (panels: Pane
   }
   useEffect(() => { readerScroller()?.scrollTo({ top: 0 }) }, [selected?.id, reading])
 
-  const open = (article: Article | null) => {
-    set(article, article ? fieldsOf(article) : blank())
+  const open = (article: Article | null, initial?: ArticleFields) => {
+    set(article, article ? fieldsOf(article) : initial ?? blank())
     setReading(!!article)
     setMessage('')
     setDeleting(false)
@@ -81,6 +86,23 @@ export function ArticlesPage({ onStatusChange }: { onStatusChange: (panels: Pane
     if (dirty) setPending({ article })
     else open(article)
   }
+  const showJournal = (symbol = '') => {
+    setFilter('journal')
+    setTicker(symbol)
+    setSearch('')
+    setLibraryOpen(true)
+  }
+  useEffect(() => {
+    if (command && takeCommand('articles')) showJournal(command.symbol)
+  }, [command])
+
+  const draftSymbol = journalSymbol(draft?.topic ?? '')
+  const startEntry = (symbol: string, previous?: ArticleFields) => {
+    const initial = thesis(symbol, previous)
+    if (dirty) setPending({ article: null, initial })
+    else open(null, initial)
+  }
+
   const save = async () => {
     if (!draft || !draft.title.trim() || busy) return
     setBusy(true)
@@ -115,7 +137,13 @@ export function ArticlesPage({ onStatusChange }: { onStatusChange: (panels: Pane
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not export PDFs.') }
     finally { setExporting(null) }
   }
-  const visible = articles.filter(row => (filter === 'all' || row.status === filter) && `${row.title} ${row.topic} ${row.content}`.toLowerCase().includes(search.toLowerCase()))
+  const visible = articles.filter(row => {
+    if (filter === 'journal') {
+      const symbol = journalSymbol(row.topic)
+      if (!symbol || (ticker && ticker !== symbol)) return false
+    } else if (filter !== 'all' && row.status !== filter) return false
+    return `${row.title} ${row.topic} ${row.content}`.toLowerCase().includes(search.toLowerCase())
+  })
     .sort((a, b) => b.updatedAt - a.updatedAt)
   const words = wordCount(draft?.content ?? '')
   const update = (fields: Partial<ArticleFields>) => { if (draft) set(selected, { ...draft, ...fields }) }
@@ -125,7 +153,7 @@ export function ArticlesPage({ onStatusChange }: { onStatusChange: (panels: Pane
     <div className={`articles-layout ${showLibrary ? 'articles-library-open' : ''}`}>
       <header className="articles-header">
         <div><span className="articles-eyebrow">RESEARCH & IDEAS</span><h1>Articles</h1></div>
-        <p>Your library. Your thinking.</p>
+        <button className="articles-button" onClick={() => showJournal(useNavigation.getState().symbol)}>Investment journal</button>
         <button className="articles-button" disabled={busy || !!exporting || unavailable || !articles.length} title={mobile ? 'Download the saved articles as a ZIP of PDFs' : 'Choose a folder for one PDF per saved article, including drafts and articles hidden by filters'} onClick={() => void exportArticles(true)}>{exporting === 'all' ? 'Exporting all…' : 'Export all Articles'}</button>
         <button className="articles-button articles-primary" disabled={busy || unavailable} onClick={() => choose(null)}>New article</button>
       </header>
@@ -136,8 +164,14 @@ export function ArticlesPage({ onStatusChange }: { onStatusChange: (panels: Pane
             <div className="articles-library-heading"><h2>Library <span>{articles.length}</span></h2><button className="articles-link" onClick={() => setLibraryOpen(false)} aria-label="Hide library">Hide</button></div>
             <input aria-label="Search articles" placeholder="Search your articles" className="articles-input" value={search} onChange={event => setSearch(event.target.value)} />
             <select aria-label="Filter articles" className="articles-input" value={filter} onChange={event => setFilter(event.target.value)}>
-              <option value="all">All articles ({articles.length})</option><option value="draft">Drafts ({counts.draft})</option><option value="finished">Finished ({counts.finished})</option>
+              <option value="journal">Investment journal</option><option value="all">All articles ({articles.length})</option><option value="draft">Drafts ({counts.draft})</option><option value="finished">Finished ({counts.finished})</option>
             </select>
+            {filter === 'journal' && <>
+              <input className="articles-input" placeholder="Ticker · all symbols" aria-label="Journal ticker" value={ticker}
+                maxLength={15} onChange={event => setTicker(event.target.value.trim().toUpperCase())} />
+              <button className="articles-button articles-primary" disabled={busy || unavailable || !journalSymbol('Journal · ' + ticker)}
+                onClick={() => startEntry(ticker)}>New thesis{ticker && ' · ' + ticker}</button>
+            </>}
           </div>
           <div className="articles-list" tabIndex={0} aria-label="Saved articles">
             {visible.map(article => <button key={article.id} disabled={busy || unavailable} onClick={() => choose(article)} aria-pressed={selected?.id === article.id} className={`articles-card ${selected?.id === article.id ? 'is-selected' : ''}`}>
@@ -164,7 +198,7 @@ export function ArticlesPage({ onStatusChange }: { onStatusChange: (panels: Pane
             </>}
           </div>
           {(pending || deleting || message) && <div className="articles-notices">
-            {pending && <div role="alert" className="articles-notice articles-warning"><span>You have unsaved changes.</span><button className="articles-button" onClick={() => open(pending.article)}>Discard changes and continue</button><button className="articles-button articles-primary" onClick={() => {
+            {pending && <div role="alert" className="articles-notice articles-warning"><span>You have unsaved changes.</span><button className="articles-button" onClick={() => open(pending.article, pending.initial)}>Discard changes and continue</button><button className="articles-button articles-primary" onClick={() => {
               setPending(null)
               if (mobile) setLibraryOpen(false)
             }}>Keep editing</button></div>}
@@ -184,6 +218,12 @@ export function ArticlesPage({ onStatusChange }: { onStatusChange: (panels: Pane
                 <div className="articles-paper-meta"><span className={`articles-badge ${draft.status}`}>{draft.status}</span><span>{words.toLocaleString()} words · {Math.max(1, Math.ceil(words / 200))} min read</span></div>
                 <h2>{draft.title || 'Untitled article'}</h2>
                 {draft.topic && <p className="articles-topic">{draft.topic}</p>}
+                {draftSymbol && <div className="flex flex-wrap gap-2">
+                  <button className="articles-button" onClick={() => showJournal(draftSymbol)}>History</button>
+                  <button className="articles-button" onClick={() => onNavigate?.('fundamentals', draftSymbol)}>Fundamentals</button>
+                  <button className="articles-button" onClick={() => onNavigate?.('valuation', draftSymbol)}>Valuation</button>
+                  <button className="articles-button" disabled={busy || dirty || unavailable} onClick={() => startEntry(draftSymbol, draft)}>New review</button>
+                </div>}
                 {selected && <p className="articles-updated">Updated {new Date(selected.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</p>}
                 </> : <p className="articles-running-title">{draft.title || 'Untitled article'}</p>}
                 {page.length ? <ArticleContent blocks={page} /> : <p className="articles-topic">This article has no content yet. Open the editor to start writing.</p>}
@@ -191,7 +231,7 @@ export function ArticlesPage({ onStatusChange }: { onStatusChange: (panels: Pane
                 </section>)}</div>
                 <div className="articles-end">End of article<button className="articles-link" onClick={() => readerScroller()?.scrollTo({ top: 0 })}>Back to top ↑</button></div>
               </article> : <fieldset disabled={busy || unavailable} className="articles-editor">
-                <div className="articles-editor-intro"><span className="articles-eyebrow">{selected ? 'EDIT YOUR ARTICLE' : 'A NEW IDEA'}</span><h2>{selected ? 'Make it your own' : 'Start with a thought'}</h2><p>Plain text or Markdown. Preview your work in the reader.</p></div>
+                {draftSymbol ? <div className="articles-editor-intro"><span className="articles-eyebrow">INVESTMENT JOURNAL</span><h2>{draftSymbol}</h2><p>Keep the topic to link this entry to its history. Save and choose New review to preserve the original.</p></div> : <div className="articles-editor-intro"><span className="articles-eyebrow">{selected ? 'EDIT YOUR ARTICLE' : 'A NEW IDEA'}</span><h2>{selected ? 'Make it your own' : 'Start with a thought'}</h2><p>Plain text or Markdown. Preview your work in the reader.</p></div>}
                 <label>Title<input className="articles-input articles-title-input" value={draft.title} maxLength={300} onChange={event => update({ title: event.target.value })} placeholder="Article title" /></label>
                 <div className="articles-editor-details"><label>Topic<input className="articles-input" value={draft.topic} maxLength={500} onChange={event => update({ topic: event.target.value })} placeholder="What is this article about?" /></label><label>Status<select className="articles-input" value={draft.status} onChange={event => update({ status: event.target.value as ArticleFields['status'] })}><option value="draft">Draft</option><option value="finished">Finished</option></select></label></div>
                 <label>Article<textarea className="articles-input articles-body-input" value={draft.content} maxLength={1_000_000} onChange={event => update({ content: event.target.value })} placeholder="Write here or paste your AI-generated article…" /></label>

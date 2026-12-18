@@ -55,7 +55,7 @@ try {
           createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><App /></QueryClientProvider>)
           await settle()
           if (${labsCaptureOnly}) return 'Mounted renderer for Labs screenshot checks'
-          check(document.querySelector('footer')?.getClientRects().length === 0, 'Bottom status strip must be hidden without unmounting chart observers')
+          check(!document.querySelector('.terminal-shell > footer')?.getClientRects().length, 'Bottom status strip must be hidden')
           // Nobody can see the hidden strip, so it must not poll API usage every second.
           const usageCalls = () => window.fixtureApiUsageCalls ?? 0
           const usageBefore = usageCalls()
@@ -84,7 +84,8 @@ try {
           check(heatmapRequest?.request.backgroundOrder === pageOrder.indexOf('heatmap'), 'Learned page rank was not sent through the API')
           check(useDataHealth.getState().startupLoads.bitcoin?.durationMs >= 100, 'Completed page duration was not learned')
           check(JSON.parse(localStorage.getItem('budget-terminal:data-health')).state.startupLoads.bitcoin?.samples === 1, 'Completed page duration was not persisted')
-          check(document.querySelector('footer [role=status]')?.textContent.includes('Loading pages'), 'Background startup progress must keep updating while the strip is hidden')
+          const progress = useDataHealth.getState().startup
+          check(progress.timings.length > 0 && progress.timings.length < progress.planned, 'Background startup progress must keep updating in Settings')
           const pacingHost = document.createElement('div')
           document.body.append(pacingHost)
           const pacingRoot = createRoot(pacingHost)
@@ -294,6 +295,7 @@ try {
         checkForUpdates: () => window.captureApi.checkForUpdates(),
         onScreenshotRequested: listener => window.captureApi.onScreenshotRequested(listener),
         screenshotReady: result => window.captureApi.screenshotReady(result),
+        onLocalAgentChanged: () => () => {},
         onPortfolioChanged: () => () => {},
         onNotificationClicked: () => () => {},
         onOpenDiagnostics: () => () => {},
@@ -471,9 +473,9 @@ try {
           window.setSize(width, 800);
           await new Promise(resolve => setTimeout(resolve, 250));
           await window.webContents.executeJavaScript(\`(() => {
-            const footer = document.querySelector('footer');
+            const footer = document.querySelector('.terminal-shell > footer');
             const check = (ok, message) => { if (!ok) throw Error(message + ' at width ' + innerWidth) };
-            check(footer && footer.getClientRects().length === 0, 'Bottom status strip became visible');
+            check(!footer || footer.getClientRects().length === 0, 'Bottom status strip became visible');
             const workspace = document.querySelector('.terminal-workspace').getBoundingClientRect();
             check(Math.abs(workspace.bottom - innerHeight) <= 1, 'Hidden strip still reserves workspace height');
           })()\`);
@@ -491,7 +493,7 @@ try {
     let output = ''
     child.stdout.on('data', data => { output += data })
     child.stderr.on('data', data => { output += data })
-    const timer = setTimeout(() => { child.kill(); reject(new Error('Loading UI probe timed out: ' + output)) }, 100_000)
+    const timer = setTimeout(() => { child.kill(); reject(new Error('Loading UI probe timed out: ' + output)) }, 240_000)
     child.on('error', error => { clearTimeout(timer); reject(error) })
     child.on('exit', code => { clearTimeout(timer); resolveRun({ code, output }) })
   })

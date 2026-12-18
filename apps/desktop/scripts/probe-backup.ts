@@ -46,6 +46,12 @@ try {
   await initializeAutomaticBackup()
   await checkComplete()
   const portfolioId = (await provider.portfolio()).data.mainId!
+  const { listVersions, versionPath, retainedVersions } = await import('../electron/services/backupHistory.js')
+  assert.equal(await versionPath('../test'), undefined)
+  const first = (await listVersions())[0]
+  const history = Array.from({ length: 400 }, (_, i) => ({ ...first, id: String(i), savedAt: first.savedAt - i * 86400000 }))
+  const retained = retainedVersions(history)
+  assert.ok(retained.size <= 25 && retained.size > 8 && retained.has('0') && !retained.has('399'))
   const chartsWatchlists = { watchlist: ['SPY', 'QQQ'], multiCustomSymbols: ['AAPL', 'MSFT'], multiOrder: ['MSFT', 'AAPL'] }
   succeeded(await provider.mutatePortfolio({ type: 'setChartsWatchlists', value: {
     watchlist: ['spy', 'SPY', ' qqq '], multiCustomSymbols: ['aapl', 'MSFT'], multiOrder: ['MSFT', 'AAPL'],
@@ -53,6 +59,11 @@ try {
   assert.deepEqual((await snapshot()).userData.chartsWatchlists, chartsWatchlists)
   succeeded(await provider.mutatePortfolio({ type: 'setChartsWatchlists', value: { watchlist: ['OLD'], multiCustomSymbols: [], multiOrder: [] }, migrateOnly: true }))
   assert.deepEqual((await provider.portfolio()).data.chartsWatchlists, chartsWatchlists, 'Migration must not overwrite saved lists')
+  const restore = await versionPath(first.id)
+  assert.ok(restore)
+  succeeded(await provider.importUserData(restore.path))
+  assert.deepEqual((await provider.portfolio()).data.chartsWatchlists?.watchlist, [])
+  succeeded(await provider.mutatePortfolio({ type: 'setChartsWatchlists', value: chartsWatchlists }))
   const { readSyncData } = await import('../electron/services/cloudSyncData.js')
   assert.deepEqual(JSON.parse(await readSyncData()).userData.chartsWatchlists, chartsWatchlists)
   succeeded(await provider.mutatePortfolio({ type: 'addPosition', portfolioId, ticker: 'TEST' }))

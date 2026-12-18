@@ -18,11 +18,14 @@ import type { PanelStatus } from '@/components/chrome/StatusBar'
 import { Button } from '@/components/ui/Button'
 import { Panel } from '@/components/ui/Panel'
 import { Splitter } from '@/components/ui/Splitter'
-import { useDashboard } from '@/stores/dashboard'
+import { Exposure } from '@/components/portfolio/Exposure'
+import { buildPositionRows } from '@shared/portfolioMath'
+import { dashboardViews, useDashboard } from '@/stores/dashboard'
 import { AgentsPage } from '@/lib/lazyPages'
 import { isMobileTerminal } from '@/mobile/client'
 import { MobileAgentsPage } from '@/mobile/MobileShell'
 import '@/components/dashboard/ChartPanel.css'
+import '@/styles/personalDashboard.css'
 
 /** Show a panel's warning dot only when something actually went wrong. */
 function warningOf(envelope: Envelope<unknown> | undefined): string | undefined {
@@ -46,6 +49,7 @@ export function DashboardPage({
 }) {
   const [showAgentsAnyway, setShowAgentsAnyway] = useState(false)
   const {
+    center, setCenter, swapCharts, toggleCharts,
     symbol,
     timeframe,
     indicators,
@@ -81,7 +85,8 @@ export function DashboardPage({
   const chartQuery = useChart(newsFocused ? '' : symbol, timeframe)
   const optionsQuery = useOptions(newsFocused ? '' : symbol)
   const targetsQuery = useTargets(newsFocused ? [] : holdings)
-  const newsQuery = useNews(newsFocused ? [] : holdings, true)
+  const showNews = !newsFocused || (center === 'News' && !isMobileTerminal())
+  const newsQuery = useNews(showNews ? holdings : [], !newsFocused)
   const macroCharts = useMacroCharts(!newsFocused)
   const macroChartStatus = useMemo(() => macroCharts.map((query, index) => ({
     label: `${MACRO_SYMBOLS[index].label} history`,
@@ -100,9 +105,9 @@ export function DashboardPage({
         ...(!newsFocused ? [
           { label: 'Chart', envelope: chartQuery.data, error: chartQuery.error, enabled: chartQuery.isEnabled, loading: chartQuery.isFetching },
           { label: 'Options', envelope: optionsQuery.data, error: optionsQuery.error, enabled: optionsQuery.isEnabled, loading: optionsQuery.isFetching },
-        ] : [...agentPanels, ...heatmapPanels]),
+        ] : [...(center === 'Agents' ? agentPanels : []), ...heatmapPanels]),
         ...(!newsFocused ? [{ label: 'Targets', envelope: targetsQuery.data, error: targetsQuery.error, enabled: targetsQuery.isEnabled, loading: targetsQuery.isFetching }] : []),
-        ...(!newsFocused ? [{ label: 'News', envelope: newsQuery.data, error: newsQuery.error, enabled: newsQuery.isEnabled, loading: newsQuery.isFetching }] : []),
+        ...(showNews ? [{ label: 'News', envelope: newsQuery.data, error: newsQuery.error, enabled: newsQuery.isEnabled, loading: newsQuery.isFetching }] : []),
         ...(!newsFocused ? macroChartStatus : []),
       ],
       portfolioQuery.data?.data.sourcePath ?? '',
@@ -110,6 +115,7 @@ export function DashboardPage({
   }, [
     onStatusChange,
     newsFocused,
+    center, showNews,
     agentPanels,
     heatmapPanels,
     portfolioQuery.data,
@@ -307,7 +313,7 @@ export function DashboardPage({
               <p className="text-2xs text-text-muted">Connect Claude Code, Codex, Grok, or a local model, or restore a backup in Settings.</p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <Button onClick={() => setShowAgentsAnyway(true)}>Agents</Button>
+              <Button onClick={() => { setCenter('Agents'); setShowAgentsAnyway(true) }}>Agents</Button>
               <Button onClick={() => onNavigate?.('settings')}>Settings</Button>
             </div>
           </li>
@@ -330,7 +336,7 @@ export function DashboardPage({
         style={{ width: leftWidth }}
       >
         {holdingsPanel}
-        {newsFocused ? piePanel : targetsPanel}
+        {newsFocused ? (swapCharts ? heatmapPanel : piePanel) : targetsPanel}
         {!newsFocused ? (
           <NewsPanel
             className="min-h-24 flex-[3]"
@@ -348,17 +354,28 @@ export function DashboardPage({
         {!newsFocused ? <MacroBar macro={quotesQuery.data?.data.macro ?? {}} loading={quotesQuery.isLoading} charts={macroCharts} /> : null}
 
         <div className="dashboard-main flex min-h-0 min-w-0 flex-1 gap-1">
-          <div className={`flex min-h-0 min-w-0 flex-1 flex-col gap-1 ${newsFocused ? 'dashboard-agents-column overflow-hidden border border-border' : 'dashboard-chart'}`} aria-label={newsFocused ? (isEmptyProfile && !showAgentsAnyway ? 'Start here' : 'Dashboard Agents') : undefined}>
+          <div className={`flex min-h-0 min-w-0 flex-1 flex-col gap-1 ${newsFocused ? 'dashboard-agents-column overflow-hidden border border-border' : 'dashboard-chart'}`} aria-label={newsFocused ? (isEmptyProfile && !showAgentsAnyway ? 'Start here' : 'Dashboard ' + center) : undefined}>
             {newsFocused ? (
-              isEmptyProfile && !showAgentsAnyway ? startHerePanel : <AgentsPage embedded onStatusChange={setAgentPanels} />
+              isEmptyProfile && !showAgentsAnyway ? startHerePanel : <>
+                <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-surface p-1 text-2xs">
+                  {dashboardViews.map(view => <button key={view} type="button" aria-pressed={center === view}
+                    className="rounded px-2 py-1 hover:bg-surface-hover aria-pressed:bg-accent-dim"
+                    onClick={() => setCenter(view)}>{view}</button>)}
+                  <button type="button" className="ml-auto px-2 py-1 text-text-muted hover:text-text"
+                    title="Change the chart below holdings" onClick={toggleCharts}>{swapCharts ? 'Show pie here' : 'Show heatmap here'}</button>
+                </div>
+                {center === 'Exposure' && <Exposure rows={selected ? buildPositionRows(selected, portfolioView.quotes, {}) : []} onNavigate={onNavigate} />}
+                {center === 'News' && <NewsPanel className="min-h-0 flex-1" items={newsQuery.data?.data.items ?? []} loading={newsQuery.isLoading} />}
+                {center === 'Agents' && <AgentsPage embedded onStatusChange={setAgentPanels} />}
+              </>
             ) : chartPanel}
           </div>
 
           <Splitter onDrag={dragRight} />
 
           {newsFocused ? (
-            <aside className="dashboard-heatmap-column flex min-h-0 min-w-0 shrink-0 flex-col" style={{ width: heatmapWidth }} aria-label="Dashboard portfolio heatmap">
-              {heatmapPanel}
+            <aside className="dashboard-heatmap-column flex min-h-0 min-w-0 shrink-0 flex-col" style={{ width: heatmapWidth }} aria-label={swapCharts ? 'Dashboard allocation' : 'Dashboard portfolio heatmap'}>
+              {swapCharts ? piePanel : heatmapPanel}
             </aside>
           ) : (
             <div className="dashboard-options-column flex min-h-0 shrink-0 flex-col" style={{ width: optionsWidth }}>

@@ -1,3 +1,4 @@
+import { takeCommand, useCommand } from '@/stores/commands'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -15,6 +16,7 @@ import { ManagePortfoliosDialog } from '@/components/portfolio/ManagePortfoliosD
 import { MetricsTab } from '@/components/portfolio/MetricsTab'
 import { MomentumTab } from '@/components/portfolio/MomentumTab'
 import { buildOptionRows, OptionsTable, totalOptionsPnl } from '@/components/portfolio/OptionsTable'
+import { Exposure } from '@/components/portfolio/Exposure'
 import { DayContribution } from '@/components/portfolio/DayContribution'
 import { PositionsTable } from '@/components/portfolio/PositionsTable'
 import { MovePositionsDialog } from '@/components/portfolio/MovePositionsDialog'
@@ -30,6 +32,7 @@ import { currency, decimals, percent, plainPercent } from '@/lib/format'
 const SUB_TABS = [
   { id: 'stocks', label: 'Stocks' },
   { id: 'options', label: 'Options' },
+  { id: 'exposure', label: 'Exposure' },
   { id: 'weight', label: 'Portfolio Weight' },
   { id: 'dip-finder', label: 'Dip Finder' },
   { id: 'pie', label: 'Pie Chart' },
@@ -76,6 +79,19 @@ export function PortfolioPage({
   const [exporting, setExporting] = useState(false)
   const [exportStatus, setExportStatus] = useState('')
   const [removal, setRemoval] = useState<RemovalRequest | null>(null)
+
+  const command = useCommand(state => state.pending?.id === 'portfolio' ? state.pending : undefined)
+  useEffect(() => {
+    if (!selected || !command) return
+    const request = takeCommand('portfolio')
+    if (!request) return
+    setAnalyticsPanels([])
+    setSubTab(request.action === 'exposure' ? 'exposure' : 'stocks')
+    if (request.action === 'add') {
+      if (selected.readOnly) setError('Select an editable portfolio to add a position.')
+      else setAddingPositions(true)
+    }
+  }, [command, selected])
 
   const rows = useMemo(
     () =>
@@ -502,6 +518,8 @@ export function PortfolioPage({
           />
         </Panel>
       ) : null}
+
+      {subTab === 'exposure' && <Exposure rows={rows} onNavigate={onNavigate} />}
 
       {subTab === 'weight' ? <WeightPanel portfolio={selected} rows={rows} /> : null}
 

@@ -186,6 +186,7 @@ Cloud payloads are validated by `cloudSnapshot.ts` and capped at 750 KB. Larger 
 ### Retention
 
 - Local automatic backup: one `budget-terminal-backup.json` in Downloads, rewritten after saved changes; keep an off-machine copy yourself.
+- Local version history: `backup-history/` stores full JSON packages after automatic saves. The newest eight saves and the last save per active UTC day (7), ISO week (4) and month (6) share files. Only matching regular files in this directory are eligible for selection. Older versions are pruned after a successful archive write. These files are local and clearing saved data retains them.
 - Local sync recovery copies: under the private app-data `sync-backups` directory after cloud restores and **Clear all saved data**. The newest 20 copies are kept.
 - Cloud snapshots: latest accepted revision per account (whole-package replace). Write allowances: 60 changed snapshots / 60 seconds and 100,000,000 UTF-8 payload bytes / 24 hours per account ([convex-sync.md](convex-sync.md#snapshot-validation-and-write-allowances)).
 - OAuth request and grant rows expire and are cleaned by the five-minute cron.

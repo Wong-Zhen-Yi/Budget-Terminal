@@ -2,6 +2,13 @@
 
 [Back to the README](../README.md)
 
+## Daily workflows
+
+- In a populated desktop **Dashboard 2.0**, choose Agents, Exposure or News in the center. Swap charts exchanges the pie and heatmap. Both choices persist on this device. An empty profile still opens Start here.
+- Press **Ctrl+K** (⌘K on Mac) to search visible pages and actions. Try `add holding`, `portfolio exposure`, `net worth`, `backup`, `AAPL charts` or `NVDA valuation`. Use the arrow keys and Enter to select. Ticker suggestions interpret your input without verifying that the symbol exists.
+- **Portfolio → Exposure** ranks included long positions by unrealized dollar gain or market value. Percentage point contributions divide each gain by total cost. They sum to the simple return on cost before rounding. These figures exclude cash, debt, options, closed trades, dividends and currency conversion. Missing USD marks suppress weights and overall returns. Sectors uses heatmap classifications. Change the slider to estimate the impact of moving each group independently while the rest stays flat. Funds count once, without underlying holdings.
+- Choose **Journal** beside a position or type `MSFT journal` in the picker. In **Articles → Investment journal**, type a ticker and choose New thesis. Fill in the Markdown prompts and save. In reading mode choose New review for a dated draft based on the saved entry. Save that draft as a separate article to keep both versions. History filters the library by the exact ticker. Leave the `Journal · MSFT` topic intact to keep the link. Journal entries follow normal article permissions, exports, optional sync and backups.
+
 ## Startup and data freshness
 
 Startup begins loading every implemented page, including hidden and unvisited
@@ -98,7 +105,9 @@ backup was at least seven days ago. Every saved change to portfolios, options,
 Personal Finance, Cards, articles or settings also updates `budget-terminal-backup.json` in
 Downloads. The app replaces that same file atomically and reports failures without
 discarding the local save or the previous backup. Imports and clearing saved data
-update the file too. Keep a copy outside this computer. Renderer
+update the file too. Keep a copy outside this computer. Open **Version history** in Backups & saved data for dated local copies with portfolio and article counts. Choose Restore and confirm to replace the saved package. A complete recovery copy is written first. Connected accounts may sync restored records. The history keeps the eight newest saves and the latest save in each of the seven most recent active days, four active weeks and six active months (UTC). These copies contain private records and remain on disk after clearing the library. They are ordinary JSON files in the local app data folder.
+
+Renderer
 preferences such as recent pages, chart drawings and data-health history are local
 to the Electron profile and are not included in the JSON backup.
 

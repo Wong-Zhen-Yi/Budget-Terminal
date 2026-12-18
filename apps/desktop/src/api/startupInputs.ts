@@ -42,7 +42,7 @@ const INPUTS = {
   ipoYear: input(useIpoPage, s => s.completedYear),
   scorecard: input(useScorecard, s => s.symbols),
   defeatbeta: input(useDefeatBetaTerminal, s => s.symbol),
-  dashboard: input(useDashboard, ({ symbol, timeframe, portfolioId }) => ({ symbol, timeframe, portfolioId })),
+  dashboard: input(useDashboard, ({ symbol, timeframe, portfolioId, center }) => ({ symbol, timeframe, portfolioId, showNews: center === 'News' })),
   etf: input(useEtfPage, s => s.ticker),
   upDown: input(useUpDownPage, ({ activeSource, interval, customSymbols }) =>
     ({ source: activeSource, interval, customSymbols: activeSource === 'custom' ? customSymbols : [] })),

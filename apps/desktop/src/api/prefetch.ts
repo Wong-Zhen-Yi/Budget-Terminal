@@ -451,6 +451,7 @@ export function buildTasks(
 
   // Dashboard 2 uses the warmed portfolio holdings and quotes, plus the shared Agents task.
   const dashboard2Labels = new Set(['Quotes', 'Dashboard holdings'])
+  if (dashboard.showNews) dashboard2Labels.add('Dashboard news')
   tasks.push(...tasks.filter((task) => task.tab === 'agents' ||
     (task.tab === 'dashboard' && dashboard2Labels.has(task.label)))
     .map((task) => ({ ...task, tab: 'dashboard-2' })))

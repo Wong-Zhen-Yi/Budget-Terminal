@@ -30,6 +30,11 @@ export function SummaryBar({
   onToggleIncludeCash,
 }: SummaryBarProps) {
   const readOnly = portfolio.readOnly
+  const included = portfolio.tickers.filter(ticker => {
+    const holding = portfolio.holdings[ticker]
+    return holding?.includeInWeight && holding.shares > 0
+  })
+  const priced = included.length - summary.missingTickers.length
   const total = `${currency(summary.total)} USD`
 
   return (
@@ -95,11 +100,11 @@ export function SummaryBar({
         </Chip>
 
         <Metric
-          label="Stock P&L"
+          label={summary.complete ? 'Stock P&L' : `Stock P&L · ${priced}/${included.length} priced`}
           tone={summary.stockPnl >= 0 ? 'text-up' : 'text-down'}
           title={summary.complete ? undefined : `Excludes unpriced holdings: ${summary.missingReasons.join(' ')}`}
         >
-          {signedCurrency(summary.stockPnl)}
+          {priced > 0 ? signedCurrency(summary.stockPnl) : '—'}
         </Metric>
         <Metric label="Options P&L" tone={optionsPnl === null ? 'text-text-muted' : optionsPnl >= 0 ? 'text-up' : 'text-down'}>
           {optionsPnl === null ? '--' : signedCurrency(optionsPnl)}

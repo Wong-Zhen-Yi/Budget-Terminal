@@ -12,6 +12,7 @@
  * reference app does, in `dashboard_presenters.py` and `_p4_build_tracker_metrics_map`
  * respectively.
  */
+import { exposureReport } from '../electron/shared/exposure.js'
 import assert from 'node:assert/strict'
 
 import type { OptionPosition, Portfolio, Quote } from '../electron/shared/contract.js'
@@ -452,6 +453,12 @@ function offlineAllocation(): void {
     AAPL: { symbol: 'AAPL', price: 100, change: 0, absChange: 0, currency: 'USD' },
     MSFT: { symbol: 'MSFT', price: 100, change: 0, absChange: 0 },
   }
+  const report = exposureReport(buildPositionRows(portfolio, quotes))
+  assert.equal(report.value, 300)
+  assert.equal(report.growth, 50)
+  assert.equal(report.positions[0].contribution, 50)
+  assert.equal(report.groups[0].amount, 300)
+  assert.equal(exposureReport(buildPositionRows(portfolio, {})).gain, null)
   const allocation = buildPortfolioAllocation(portfolio, quotes)
   assert.equal(allocation.complete, true, 'Excluded and zero-share holdings need no market marks')
   assert.equal(allocation.total, 400, 'Use market value plus counted cash, not cost or net equity')
@@ -460,6 +467,10 @@ function offlineAllocation(): void {
   assert.equal(buildPortfolioAllocation({ ...portfolio, cashBalance: -100 }, quotes).total, 300)
   for (const missing of [undefined, { ...quotes.MSFT, price: NaN }, { ...quotes.MSFT, currency: 'EUR' }]) {
     const invalid = { AAPL: quotes.AAPL, ...(missing ? { MSFT: missing } : {}) }
+    const partial = exposureReport(buildPositionRows(portfolio, invalid))
+    assert.deepEqual(partial.missing, ['MSFT'])
+    assert.equal(partial.topThree, null)
+    assert.equal(partial.positions[0].contribution, null)
     const result = buildPortfolioAllocation(portfolio, invalid)
     assert.equal(result.complete, false)
     assert.equal(result.slices.length, 0, 'Never rebase the chart around a missing or unconverted holding')

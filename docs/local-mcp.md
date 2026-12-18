@@ -527,6 +527,8 @@ Initial filtering and pagination shape service results after retrieval and do no
 
 ## Category permissions and structured errors
 
+Journal entries are ordinary articles with a topic such as `Journal · MSFT`. Existing article permissions, revision checks and sync rules apply. The desktop command palette, local dashboard layout and version history are desktop controls. MCP has no operation for listing or restoring those local versions. Exposure uses the same portfolio records and marks as the desktop and adds no provider endpoint.
+
 Settings > Local MCP independently controls market research, portfolio/Card reads, personal-finance reads, saved articles/settings, screenshots, browser content/actions and record edits. Omitted category values retain existing access for compatibility; read-only remains the default and still blocks edits and browser actions. Workflows enforce permissions for their child tools. Screenshots require all private read categories and browser access to prevent visual disclosure of denied data. Revoking access also invalidates snapshots; a read finishing after category revocation cannot return its result.
 
 Errors return `structuredContent.error` with `code`, `message`, `retryable` and `nextStep`, plus the same details in text and `isError: true`. Codes include APP_CLOSED, INVALID_ARGUMENTS, UNKNOWN_TOOL, STALE_REVISION, APPROVAL_DENIED, ACCESS_DENIED, RATE_LIMITED, CANCELLED, CONNECTION_INTERRUPTED, JOURNAL_UNAVAILABLE and SERVICE_FAILED. Retry guidance never authorizes repeating an uncertain write. Provider failed/partial envelopes keep their original source errors.
