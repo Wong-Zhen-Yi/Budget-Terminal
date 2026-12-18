@@ -1,9 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { probePoliticsLive } from './politics-live.js'
 
 import {
   buildPoliticsThemeFlow,
@@ -157,29 +152,5 @@ function runOffline(): void {
   console.log('offline checks passed: RSC parser, normalization, filters, summaries, theme flow, export')
 }
 
-async function runLive(): Promise<void> {
-  const temporary = await mkdtemp(join(tmpdir(), 'budget-terminal-politics-'))
-  try {
-    // Capitol Trades' Vercel edge challenges Node's bare TLS client. The shipped page uses
-    // Electron's Chromium network stack, so the live probe runs the real service under the
-    // same runtime rather than reporting a false HTTP 429 from `tsx`'s Node process.
-    const require = createRequire(import.meta.url)
-    const electronPath = require('electron') as string
-    const helper = fileURLToPath(new URL('./probe-politics-electron.cjs', import.meta.url))
-    const result = spawnSync(electronPath, [helper], {
-      cwd: process.cwd(),
-      env: { ...process.env, APPDATA: temporary },
-      encoding: 'utf8',
-      timeout: 60_000,
-    })
-    if (result.stdout) process.stdout.write(result.stdout)
-    if (result.stderr) process.stderr.write(result.stderr)
-    if (result.error) throw result.error
-    equal(result.status, 0, 'Electron live probe exit code')
-  } finally {
-    await rm(temporary, { recursive: true, force: true })
-  }
-}
-
 runOffline()
-if (!process.argv.includes('--offline')) await runLive()
+if (!process.argv.includes('--offline')) await probePoliticsLive()

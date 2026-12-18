@@ -82,7 +82,7 @@ try {
         check(document.activeElement.id === 'dialogButton', 'Modal focus escaped')
         action('nextPage'); action('picker'); check(page === 0 && pickerToggles === 1, 'Page switch or picker escaped modal')
         byId('dialog').hidden = true
-        flushSync(() => root.render(<TabPicker tabs={[{ id: 'stocks', label: 'Stocks', implemented: true }, { id: 'settings', label: 'Settings', implemented: true }]} onSelect={id => { selected = id }} onClose={() => { selected = 'closed' }} />))
+        flushSync(() => root.render(<TabPicker tabs={[{ id: 'stocks', label: 'Stocks', implemented: true }, { id: 'settings', label: 'Settings', implemented: true }]} onSelect={destination => { selected = destination.id }} onClose={() => { selected = 'closed' }} />))
         const pickerDialog = document.querySelector('[aria-label="Page search"]')
         const pickerInput = pickerDialog.querySelector('input')
         const setPickerQuery = value => flushSync(() => {
@@ -91,9 +91,11 @@ try {
         })
         check(pickerDialog.textContent.includes('recent pages first'), 'Empty picker should show recent pages header')
         setPickerQuery('stock')
-        check(pickerDialog.textContent.includes('1 of 2 matching'), 'Filtered picker should show matching count')
-        setPickerQuery('zzz')
-        check(pickerDialog.textContent.includes('0 of 2 matching'), 'Unmatched picker should show 0 matching')
+        check(pickerDialog.textContent.includes('2 results') && pickerDialog.querySelectorAll('[data-result-index]').length === 2,
+          'Filtered picker should count both the Stocks page and the ticker command')
+        check(pickerDialog.textContent.includes('STOCK · Research'), 'Missing ticker research command')
+        setPickerQuery('no such page')
+        check(pickerDialog.textContent.includes('0 results') && !pickerDialog.querySelector('[data-result-index]'), 'Unmatched picker should show zero results')
         setPickerQuery('   ')
         check(pickerDialog.textContent.includes('recent pages first'), 'Whitespace query should keep recent pages header')
         setPickerQuery('')

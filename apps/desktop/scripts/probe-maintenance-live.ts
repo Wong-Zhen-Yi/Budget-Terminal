@@ -1,5 +1,6 @@
 /** Public feed verification in one process so every Yahoo call shares its rate gate. */
 import assert from 'node:assert/strict'
+import { probePoliticsLive } from './politics-live.js'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
@@ -179,7 +180,7 @@ const tasks: Task[] = [
   { name: 'ipoCompleted', pages: ['ipo'], run: () => provider.ipoCompleted({ year }) },
   { name: 'institutions', pages: ['institutions'], run: () => provider.institutionActivity({ limit: 10 }) },
   { name: 'institutionTicker', pages: ['institutions'], run: () => provider.institutionTickerActivity({ symbol: 'AAPL' }) },
-  { name: 'politics', pages: ['politics'], run: () => provider.politicsPage({ page: 1 }) },
+  { name: 'politics', pages: ['politics'], run: probePoliticsLive },
   { name: 'youtube', pages: ['youtube'], run: () => provider.youtube({ tickers: ['AAPL'] }) },
   { name: 'youtubeThumbnail', pages: ['youtube'], run: async () => {
     const feed = await provider.youtube({ tickers: ['AAPL'] })

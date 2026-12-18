@@ -75,7 +75,10 @@ coalescing, startup selection, stale fallback and foreground request isolation.
 
 For the complete maintenance pass after building, run
 `npm run probe:maintenance -- --ui` for offline and Electron UI probes in isolated
-profiles. `npm run probe:maintenance-live` checks public feeds separately. These commands save their
+profiles. `npm run probe:maintenance-live` checks public feeds separately. Its Politics check
+uses an isolated Electron profile because Capitol Trades can reject Node requests with HTTP 429
+even when the desktop feed works. Run it with a display available on Linux.
+These commands save their
 results under `apps/desktop/out/maintenance` for inspection; provider failures
 remain visible in the live report.
 
