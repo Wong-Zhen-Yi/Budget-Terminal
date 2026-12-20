@@ -21,6 +21,21 @@ import { isTextEntry } from '@/lib/shortcuts'
 import { isMobileTerminal } from '@/mobile/client'
 import { useNewsPageStore } from '@/stores/news'
 import { newsHero, newsQuoteTickers } from '@/api/initialContent'
+// PROTOTYPE: readability variants, switchable with the floating bar. Not for main.
+import { PrototypeSwitcher, usePrototypeVariant } from '@/components/ui/PrototypeSwitcher'
+import { NewsBriefingPrototype } from '@/components/news/prototype/NewsBriefingPrototype'
+import { NewsReaderPrototype } from '@/components/news/prototype/NewsReaderPrototype'
+import { NewsTimelinePrototype } from '@/components/news/prototype/NewsTimelinePrototype'
+import type { NewsVariantProps } from '@/components/news/prototype/shared'
+
+const NEWS_VARIANTS = [
+  { key: 'Current', name: 'Card grid' },
+  { key: 'A', name: 'Timeline' },
+  { key: 'B', name: 'Briefing' },
+  { key: 'C', name: 'Reader' },
+] as const
+type NewsVariantKey = (typeof NEWS_VARIANTS)[number]['key']
+const NEWS_VARIANT_KEYS = NEWS_VARIANTS.map((variant) => variant.key)
 
 /**
  * The News page, ported from `NewsMixin` (`mixins/news.py`).
@@ -148,7 +163,12 @@ export function NewsPage({
   const showReader = readerOpen && selected !== null
   const overlayReader = contentWidth < MIN_GRID + MIN_READER + 16
   const effectiveReaderWidth = Math.min(Math.max(readerWidth, MIN_READER), Math.max(MIN_READER, contentWidth - MIN_GRID - 16))
-  const preview = useNewsPreview(showReader ? selected : null)
+
+  // PROTOTYPE: every variant but Current reads the selected story inline, so it always wants a preview.
+  const [variant, setVariant] = usePrototypeVariant<NewsVariantKey>('budget-terminal:news-prototype-variant', NEWS_VARIANT_KEYS)
+  const [variantOrder, setVariantOrder] = useState<NewsArticle[] | null>(null)
+  const navOrder = variant === 'Current' ? ordered : variantOrder ?? ordered
+  const preview = useNewsPreview(variant === 'Current' ? (showReader ? selected : null) : selected)
 
   /**
    * The top story: highest score, recency breaking ties, but only from the last day —
@@ -294,11 +314,11 @@ export function NewsPage({
         return
       }
       const step = event.key === 'j' || event.key === 'ArrowDown' ? 1 : event.key === 'k' || event.key === 'ArrowUp' ? -1 : 0
-      if (!step || !ordered.length) return
+      if (!step || !navOrder.length) return
 
       event.preventDefault()
-      const index = ordered.findIndex((article) => article.id === selectedId)
-      const next = ordered[Math.min(Math.max(index + step, 0), ordered.length - 1)]
+      const index = navOrder.findIndex((article) => article.id === selectedId)
+      const next = navOrder[Math.min(Math.max(index + step, 0), navOrder.length - 1)]
       if (!next) return
       selectArticle(next)
       document
@@ -308,12 +328,34 @@ export function NewsPage({
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [controlsOpen, ordered, selectedId, selected, selectArticle, openArticle])
+  }, [controlsOpen, navOrder, selectedId, selected, selectArticle, openArticle])
 
   /* ----------------------------------------------------------------- render */
 
   const busy = refreshing || fetching
   const loading = hasHoldings && query.isLoading
+
+  const variantProps: NewsVariantProps = {
+    portfolio: groups.portfolio,
+    market: groups.market,
+    searched: searchTickers.length ? visibleSearch : [],
+    searchTickers,
+    hero,
+    holdings,
+    quotes,
+    selected,
+    onSelect: selectArticle,
+    onOpen: openArticle,
+    preview: preview.data?.data,
+    previewLoading: preview.isFetching,
+    previewFailed: preview.isError || preview.data?.meta.freshness === 'failed',
+    showImages,
+    loading,
+    query: queryText,
+    onQuery: setQueryText,
+    now,
+    reportOrder: setVariantOrder,
+  }
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-2">
@@ -362,10 +404,16 @@ export function NewsPage({
       </div>
 
       <div ref={contentRef} className="relative flex min-h-0 flex-1 gap-2">
+        {variant === 'A' ? <NewsTimelinePrototype {...variantProps} /> : null}
+        {variant === 'B' ? <NewsBriefingPrototype {...variantProps} /> : null}
+        {variant === 'C' ? <NewsReaderPrototype {...variantProps} /> : null}
+        {/* The grid stays mounted (empty) so its column observer survives a switch back. */}
         <div
           ref={gridRef}
+          hidden={variant !== 'Current'}
           className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto pr-1"
         >
+          {variant !== 'Current' ? null : <>
           {hero ? (
             <NewsHero
               article={hero}
@@ -429,9 +477,10 @@ export function NewsPage({
             empty={loading ? 'Loading market news...' : 'No market headlines matched.'}
             now={now}
           />
+          </>}
         </div>
 
-        {showReader ? (
+        {variant === 'Current' && showReader ? (
           <>
             {!overlayReader ? <Splitter onDrag={onDrag} /> : null}
             <div className={overlayReader ? 'absolute inset-0 z-10 flex min-h-0 flex-col bg-surface' : 'flex min-h-0 shrink-0 flex-col'} style={overlayReader ? undefined : { width: effectiveReaderWidth }}>
@@ -448,6 +497,7 @@ export function NewsPage({
           </>
         ) : null}
       </div>
+      <PrototypeSwitcher variants={NEWS_VARIANTS} current={variant} onChange={setVariant} />
     </div>
   )
 }
