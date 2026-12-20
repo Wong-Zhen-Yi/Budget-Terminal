@@ -23,10 +23,16 @@ import { McpDispatcher } from '../electron/mcp/dispatcher.js'
 import { cache } from '../electron/services/cache.js'
 import { yahoo } from '../electron/services/yahoo/client.js'
 import {
+  NEWS_ALSO_LEADING,
+  NEWS_TOPIC_DESK_SIZE,
   OTHER_NEWS_LIMIT,
   ageText,
   articleTickerSet,
+  buildNewsBriefing,
   buildNewsExportText,
+  newsBriefingOrder,
+  newsDeskVisible,
+  newsTopicDesk,
   buildNewsSummaryPrompt,
   extractTickers,
   normalizeTickerUniverse,
@@ -161,6 +167,9 @@ function runOffline(): void {
   rule('Ticker search parsing')
   console.log(parseSearchSymbols('tsla, amd  nvda\nTSLA;a b c d e f g h i j k').join(' '))
 
+  rule('Briefing layout')
+  runBriefingChecks()
+
   rule('Readable-text extraction')
   const html = `<html><body><nav><p>${'Skip me because I am navigation chrome.'.repeat(2)}</p></nav>
     <article><p>${'The first real paragraph of the story runs well past forty characters.'}</p>
@@ -174,6 +183,59 @@ function runOffline(): void {
     'extractor should keep two paragraphs: the short one, the duplicate and the nav are all dropped',
   )
   check(!extracted.text.includes('navigation chrome'), 'extractor let <nav> text through')
+}
+
+function runBriefingChecks(): void {
+  const now = Date.UTC(2026, 11, 20, 12)
+  const story = (id: string, overrides: Partial<NewsArticle>): NewsArticle => ({
+    id, ticker: 'OTHER', title: id, source: 'Fixture', time: '', url: `https://example.test/${id}`, category: 'other',
+    publishedAt: now - 60 * 60_000, score: 5, signals: [], imageUrl: '', summary: '', ...overrides,
+  })
+  const lead = story('lead', { score: 20, signals: ['macro'] })
+  const market = [
+    lead,
+    ...Array.from({ length: 5 }, (_, index) => story(`strong-${index}`, { score: 15 - index, signals: ['analyst'] })),
+    story('old-strong', { score: 30, publishedAt: now - 5 * 86_400_000, signals: ['earnings'] }),
+    ...Array.from({ length: 8 }, (_, index) => story(`earnings-${index}`, { score: 1, signals: ['earnings', 'macro'] })),
+    story('unscored', { score: null, category: 'macro', ticker: 'SPY' }),
+  ]
+  const portfolio = [
+    story('aapl-1', { category: 'portfolio', ticker: 'AAPL' }),
+    story('aapl-2', { category: 'portfolio', ticker: 'AAPL' }),
+    story('shared', { category: 'portfolio', ticker: 'XYZ, MSFT' }),
+  ]
+  const briefing = buildNewsBriefing({ portfolio, market, lead, holdings: ['aapl', 'MSFT'], now })
+
+  check(briefing.lead?.id === 'lead', 'briefing must keep the page lead')
+  check(briefing.alsoLeading.length === NEWS_ALSO_LEADING, 'also-leading should fill its slots')
+  check(!briefing.alsoLeading.some((article) => article.id === 'lead' || article.id === 'old-strong'),
+    'also-leading must skip the lead and stories older than two days')
+  check(briefing.alsoLeading[0]?.id === 'strong-0', 'also-leading must rank by score')
+  check(briefing.holdings.map((desk) => desk.key).join() === 'holding:AAPL,holding:MSFT',
+    'holding desks: one per held ticker, larger desks first, joint stories under the held ticker')
+  const deskOf = (id: string) => briefing.topics.find((desk) => desk.articles.some((article) => article.id === id))?.key
+  check(deskOf('earnings-0') === 'topic:macro', 'a story goes to the first matching desk in desk order')
+  check(deskOf('strong-4') === 'topic:analyst', 'stories that miss the front page fall back to their topic desk')
+  check(deskOf('unscored') === 'topic:other', 'untagged stories go to More headlines')
+  check(newsTopicDesk({ signals: ['m&a'] }).title === 'Deals & capital', 'deal tags map to the deals desk')
+  const shown = briefing.topics.flatMap((desk) => desk.articles)
+  check(!shown.some((article) => article.id === 'lead' || article.id.startsWith('strong-') && article.id !== 'strong-4'),
+    'front-page stories must not repeat in the topic desks')
+
+  const macro = briefing.topics.find((desk) => desk.key === 'topic:macro')!
+  check(newsDeskVisible(macro, new Set()).length === NEWS_TOPIC_DESK_SIZE, 'collapsed desks show a fixed number of headlines')
+  check(newsDeskVisible(macro, new Set([macro.key])).length === macro.articles.length, 'expanded desks show every headline')
+  const order = newsBriefingOrder(briefing, [story('searched', { category: 'search' })], new Set())
+  check(order[0]?.id === 'lead' && order[NEWS_ALSO_LEADING + 1]?.id === 'searched',
+    'reading order runs lead, also leading, ticker search, then desks')
+  check(!order.some((article) => macro.articles.slice(NEWS_TOPIC_DESK_SIZE).includes(article)),
+    'reading order skips headlines hidden in collapsed desks')
+  check(new Set(order.map((article) => article.id)).size === order.length, 'reading order lists each story once')
+
+  const unfiltered = buildNewsBriefing({ portfolio: [], market, lead: null, holdings: [], now })
+  check(!unfiltered.alsoLeading.length && unfiltered.topics.flatMap((desk) => desk.articles).length === market.length,
+    'without a lead there is no front page and every market story has a desk')
+  console.log(`desks: ${briefing.topics.map((desk) => `${desk.title} ${desk.articles.length}`).join(' · ')}`)
 }
 
 /* -------------------------------------------------------------------- feeds */

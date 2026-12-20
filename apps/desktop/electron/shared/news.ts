@@ -691,11 +691,127 @@ export function splitNewsGroups(
   }
 }
 
-/** `_p34_columns_for_width`. */
-export function columnsForWidth(width: number): number {
-  if (width >= 1050) return 3
-  if (width >= 700) return 2
-  return 1
+/* ------------------------------------------------------------------ briefing */
+
+/**
+ * The News page is laid out as a briefing: a lead story with the next strongest stories
+ * beside it, holdings news gathered under each ticker, and the rest of the market sorted
+ * into topic desks. Headlines are grouped by what they are about, so the page reads top
+ * to bottom instead of as a grid of equal cards.
+ */
+export const NEWS_TOPIC_DESKS: ReadonlyArray<{ key: string; title: string; tags: readonly string[] }> = [
+  { key: 'macro', title: 'Macro & policy', tags: ['macro', 'regulatory'] },
+  { key: 'earnings', title: 'Earnings & guidance', tags: ['earnings', 'guidance', 'beat/miss'] },
+  { key: 'analyst', title: 'Analyst calls', tags: ['analyst'] },
+  { key: 'deals', title: 'Deals & capital', tags: ['m&a', 'capital raise', 'capital returns'] },
+  { key: 'moves', title: 'Moves & sectors', tags: ['market move', 'sector'] },
+]
+export const NEWS_OTHER_DESK = { key: 'other', title: 'More headlines' } as const
+/** Headlines a desk shows before its "more" control. */
+export const NEWS_HOLDING_DESK_SIZE = 3
+export const NEWS_TOPIC_DESK_SIZE = 6
+export const NEWS_ALSO_LEADING = 4
+/** "Also leading" only considers stories this recent; a briefing is a claim about now. */
+const ALSO_LEADING_WINDOW_MS = 48 * 60 * 60_000
+
+export interface NewsDesk {
+  /** `holding:AAPL` or `topic:earnings`; stable, so expanded desks survive a refetch. */
+  key: string
+  title: string
+  /** Set on holding desks. */
+  ticker?: string
+  articles: NewsArticle[]
+}
+
+export interface NewsBriefing {
+  lead: NewsArticle | null
+  alsoLeading: NewsArticle[]
+  holdings: NewsDesk[]
+  topics: NewsDesk[]
+}
+
+/** The first desk whose tags the article carries, in desk order. */
+export function newsTopicDesk(article: Pick<NewsArticle, 'signals'>): { key: string; title: string } {
+  return NEWS_TOPIC_DESKS.find((desk) => desk.tags.some((tag) => article.signals.includes(tag))) ?? NEWS_OTHER_DESK
+}
+
+/**
+ * Arranges already filtered and sorted lanes into the briefing. `lead` is the page's top
+ * story (`newsHero`), or null when a filter is active; without a lead there is no front
+ * page and every market story goes to its topic desk.
+ */
+export function buildNewsBriefing(input: {
+  portfolio: readonly NewsArticle[]
+  market: readonly NewsArticle[]
+  lead: NewsArticle | null
+  holdings: Iterable<string>
+  now: number
+}): NewsBriefing {
+  const { portfolio, market, lead, now } = input
+  const owned = new Set([...input.holdings].map((ticker) => ticker.trim().toUpperCase()))
+
+  const alsoLeading = lead
+    ? market
+        .filter((article) => article.id !== lead.id && article.publishedAt > 0 && now - article.publishedAt < ALSO_LEADING_WINDOW_MS)
+        .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.publishedAt - a.publishedAt)
+        .slice(0, NEWS_ALSO_LEADING)
+    : []
+  const front = new Set([lead?.id, ...alsoLeading.map((article) => article.id)])
+
+  // Holding desks: the first ticker the story shares with the portfolio, else its first ticker.
+  const byTicker = new Map<string, NewsArticle[]>()
+  for (const article of portfolio) {
+    if (front.has(article.id)) continue
+    const tickers = [...articleTickerSet(article)]
+    const ticker = tickers.find((symbol) => owned.has(symbol)) ?? tickers[0] ?? 'OTHER'
+    const desk = byTicker.get(ticker)
+    if (desk) desk.push(article)
+    else byTicker.set(ticker, [article])
+  }
+  const holdings = [...byTicker]
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+    .map(([ticker, articles]) => ({
+      key: `holding:${ticker}`,
+      title: ticker === 'OTHER' ? 'Other holdings' : ticker,
+      ...(ticker === 'OTHER' ? {} : { ticker }),
+      articles,
+    }))
+
+  const byTopic = new Map<string, NewsArticle[]>()
+  for (const article of market) {
+    if (front.has(article.id)) continue
+    const { key } = newsTopicDesk(article)
+    const desk = byTopic.get(key)
+    if (desk) desk.push(article)
+    else byTopic.set(key, [article])
+  }
+  const topics = [...NEWS_TOPIC_DESKS, NEWS_OTHER_DESK]
+    .filter((desk) => byTopic.has(desk.key))
+    .map((desk) => ({ key: `topic:${desk.key}`, title: desk.title, articles: byTopic.get(desk.key)! }))
+
+  return { lead, alsoLeading, holdings, topics }
+}
+
+/** How many headlines a desk shows, given which desks the reader expanded. */
+export function newsDeskVisible(desk: NewsDesk, expanded: ReadonlySet<string>): NewsArticle[] {
+  if (expanded.has(desk.key)) return desk.articles
+  return desk.articles.slice(0, desk.key.startsWith('holding:') ? NEWS_HOLDING_DESK_SIZE : NEWS_TOPIC_DESK_SIZE)
+}
+
+/** The on-screen reading order, top to bottom, which is what `j`/`k` walk. */
+export function newsBriefingOrder(
+  briefing: NewsBriefing,
+  searched: readonly NewsArticle[],
+  expanded: ReadonlySet<string>,
+): NewsArticle[] {
+  const seen = new Set<string>()
+  return [
+    ...(briefing.lead ? [briefing.lead] : []),
+    ...briefing.alsoLeading,
+    ...searched,
+    ...briefing.holdings.flatMap((desk) => newsDeskVisible(desk, expanded)),
+    ...briefing.topics.flatMap((desk) => newsDeskVisible(desk, expanded)),
+  ].filter((article) => !seen.has(article.id) && Boolean(seen.add(article.id)))
 }
 
 /** `_p34_parse_ticker_search_symbols`: commas, spaces or newlines, capped at ten. */

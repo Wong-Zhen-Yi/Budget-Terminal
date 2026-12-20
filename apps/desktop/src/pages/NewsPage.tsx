@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import type { NewsArticle } from '@shared/contract'
-import { buildNewsExportText, parseSearchSymbols, splitNewsGroups } from '@shared/news'
+import {
+  buildNewsBriefing,
+  buildNewsExportText,
+  newsBriefingOrder,
+  parseSearchSymbols,
+  splitNewsGroups,
+} from '@shared/news'
 import { api } from '@/api/client'
 import {
   useNewsPage,
@@ -10,13 +16,10 @@ import {
 } from '@/api/newsQueries'
 import { usePortfolio, useQuotes } from '@/api/queries'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
-import { useCardColumns, useProgressiveCount } from '@/components/news/hooks'
-import { NewsHero } from '@/components/news/NewsHero'
-import { NewsReader } from '@/components/news/NewsReader'
-import { NewsSection } from '@/components/news/NewsSection'
+import { NewsBriefing } from '@/components/news/NewsBriefing'
+import { NewsStorySheet } from '@/components/news/NewsStorySheet'
 import { NewsTickerSearchBar } from '@/components/news/NewsTickerSearchBar'
 import { NewsToolbar, type Tone } from '@/components/news/NewsToolbar'
-import { Splitter } from '@/components/ui/Splitter'
 import { isTextEntry } from '@/lib/shortcuts'
 import { isMobileTerminal } from '@/mobile/client'
 import { useNewsPageStore } from '@/stores/news'
@@ -25,20 +28,15 @@ import { newsHero, newsQuoteTickers } from '@/api/initialContent'
 /**
  * The News page, ported from `NewsMixin` (`mixins/news.py`).
  *
- * Three lanes of articles as a reflowing card grid — Portfolio Spotlight from TickerTick
- * with Yahoo fallback, Market & Macro from TickerTick, Yahoo macro headlines and keyless
- * publisher RSS feeds — with a reader rail, a signal heuristic and an outside-portfolio
- * ticker search.
+ * The same lanes as the reference — Portfolio Spotlight from TickerTick with Yahoo
+ * fallback, Market & Macro from TickerTick, Yahoo macro headlines and keyless publisher
+ * RSS feeds — plus an outside-portfolio ticker search.
  *
- * Two departures from the reference, both deliberate and both noted where they happen: the
- * reader is a right rail rather than a strip above the cards (`NewsReader`), and the
- * highest-scoring recent story is promoted to a hero above the grid (`NewsHero`).
+ * Laid out as a briefing rather than the reference's card grid (`NewsBriefing`): the top
+ * story with what else is leading, holdings news under each ticker, and the market sorted
+ * into topic desks. A story opens in a centred reading sheet (`NewsStorySheet`) instead of
+ * the reference's strip above the cards.
  */
-
-/** Keeps both panes usable however far the divider is dragged. */
-const MIN_GRID = 420
-const MIN_READER = 300
-
 export function NewsPage({
   onStatusChange,
 }: {
@@ -66,41 +64,27 @@ export function NewsPage({
   const filter = useNewsPageStore((state) => state.filter)
   const sort = useNewsPageStore((state) => state.sort)
   const showImages = useNewsPageStore((state) => state.showImages)
-  const readerOpen = useNewsPageStore((state) => state.readerOpen)
-  const readerWidth = useNewsPageStore((state) => state.readerWidth)
   const setFilter = useNewsPageStore((state) => state.setFilter)
   const setSort = useNewsPageStore((state) => state.setSort)
   const toggleImages = useNewsPageStore((state) => state.toggleImages)
-  const setReaderOpen = useNewsPageStore((state) => state.setReaderOpen)
-  const setReaderWidth = useNewsPageStore((state) => state.setReaderWidth)
 
   const [queryText, setQueryText] = useState('')
   const [exportScope, setExportScope] = useState<'filtered' | 'all'>('filtered')
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [contentWidth, setContentWidth] = useState(0)
-  useEffect(() => {
-    const element = contentRef.current
-    if (!element) return
-    const observer = new ResizeObserver(([entry]) => setContentWidth(entry?.contentRect.width ?? 0))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
   const [searchTickers, setSearchTickers] = useState<string[]>([])
   const [selectedId, setSelectedId] = useState('')
-  const [refreshing] = useState(false)
+  const [reading, setReading] = useState(false)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const [notice, setNotice] = useState<{ text: string; tone: Tone } | null>(null)
 
-  const gridRef = useRef<HTMLDivElement>(null)
   const filterRef = useRef<HTMLInputElement>(null)
   const focusFilterOnOpen = useRef(false)
-  const columns = useCardColumns(gridRef)
 
   const searchQuery = useNewsTickerSearch(searchTickers)
   const payload = hasHoldings ? query.data?.data : undefined
 
   /**
-   * One clock for every age badge on the page. The reference never updates its ages at all;
-   * a minute tick costs one re-render and keeps `<1m` from sitting there for an hour.
+   * One clock for every age on the page. The reference never updates its ages at all; a
+   * minute tick costs one re-render and keeps `<1m` from sitting there for an hour.
    */
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -134,40 +118,35 @@ export function NewsPage({
         : searchArticles,
     [searchArticles, queryText],
   )
+  const searched = searchTickers.length ? visibleSearch : []
 
-  /** The flattened reading order, which is what the keyboard walks. */
+  /**
+   * The top story: highest score, recency breaking ties, but only from the last day —
+   * several of the publisher feeds carry months-old items, and a lead is a claim about
+   * right now. None while a filter is active, so it cannot contradict the desks under it.
+   */
+  const lead = useMemo(() => {
+    if (queryText || filter !== 'all') return null
+    return newsHero(groups.market, now)
+  }, [groups.market, queryText, filter, now])
+
+  const briefing = useMemo(
+    () => buildNewsBriefing({ portfolio: groups.portfolio, market: groups.market, lead, holdings, now }),
+    [groups, lead, holdings, now],
+  )
+
+  /** The on-screen reading order, which is what the keyboard walks. */
   const ordered = useMemo(
-    () => [...visibleSearch, ...groups.portfolio, ...groups.market],
-    [visibleSearch, groups],
+    () => newsBriefingOrder(briefing, searched, expanded),
+    [briefing, searched, expanded],
   )
 
   const selected = useMemo(
     () => ordered.find((article) => article.id === selectedId) ?? null,
     [ordered, selectedId],
   )
-  const showReader = readerOpen && selected !== null
-  const overlayReader = contentWidth < MIN_GRID + MIN_READER + 16
-  const effectiveReaderWidth = Math.min(Math.max(readerWidth, MIN_READER), Math.max(MIN_READER, contentWidth - MIN_GRID - 16))
-  const preview = useNewsPreview(showReader ? selected : null)
-
-  /**
-   * The top story: highest score, recency breaking ties, but only from the last day —
-   * several of the publisher feeds carry months-old items, and a hero is a claim about
-   * right now. Hidden while a filter is active so it cannot contradict the list under it.
-   */
-  const hero = useMemo(() => {
-    if (queryText || filter !== 'all') return null
-    return newsHero(groups.market, now)
-  }, [groups.market, queryText, filter, now])
-
-  const heroId = hero?.id ?? ''
-  const marketBody = useMemo(
-    () => groups.market.filter((article) => article.id !== heroId),
-    [groups.market, heroId],
-  )
-
-  const portfolioVisible = useProgressiveCount(groups.portfolio.length)
-  const marketVisible = useProgressiveCount(marketBody.length)
+  const sheetArticle = reading ? selected : null
+  const preview = useNewsPreview(sheetArticle)
 
   /* ---------------------------------------------------------------- status */
 
@@ -221,41 +200,38 @@ export function NewsPage({
     void api.openExternal(article.url)
   }, [])
 
-  const selectArticle = useCallback(
-    (article: NewsArticle) => {
-      setNotice(null)
-      setSelectedId(article.id)
-      if (!readerOpen) setReaderOpen(true)
-    },
-    [readerOpen, setReaderOpen],
-  )
+  const readArticle = useCallback((article: NewsArticle) => {
+    setNotice(null)
+    setSelectedId(article.id)
+    setReading(true)
+  }, [])
 
+  const toggleDesk = useCallback((key: string) => {
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }, [])
 
   const onExport = useCallback(async () => {
     const filtered = exportScope === 'filtered'
     const portfolio = filtered ? groups.portfolio : articles.filter(article => article.category === 'portfolio')
     const market = filtered ? groups.market : articles.filter(article => article.category !== 'portfolio')
-    const searched = filtered ? visibleSearch : searchArticles
-    const total = portfolio.length + market.length + searched.length
+    const exportSearched = filtered ? visibleSearch : searchArticles
+    const total = portfolio.length + market.length + exportSearched.length
     if (!total) {
       setNotice({ text: 'No News articles to export.', tone: 'warning' })
       return
     }
     try {
-      await api.writeClipboard(buildNewsExportText({ portfolio, market, searched, searchedTickers: searchTickers }))
+      await api.writeClipboard(buildNewsExportText({ portfolio, market, searched: exportSearched, searchedTickers: searchTickers }))
       setNotice({ text: `Copied ${total} ${filtered ? 'filtered' : 'loaded'} article(s) to clipboard.`, tone: 'positive' })
     } catch {
       setNotice({ text: 'Could not copy news to clipboard. Please try again.', tone: 'negative' })
     }
   }, [exportScope, groups, visibleSearch, articles, searchArticles, searchTickers])
-
-  const onDrag = useCallback(
-    (clientX: number) => {
-      const width = (contentRef.current?.getBoundingClientRect().right ?? window.innerWidth) - clientX
-      setReaderWidth(Math.min(Math.max(width, MIN_READER), Math.max(MIN_READER, contentWidth - MIN_GRID - 16)))
-    },
-    [setReaderWidth, contentWidth],
-  )
 
   /* -------------------------------------------------------------- keyboard */
 
@@ -266,7 +242,8 @@ export function NewsPage({
   }, [controlsOpen])
 
   /**
-   * `j`/`k` and the arrows walk the reading order, Enter opens, `/` jumps to the filter.
+   * `j`/`k` and the up and down arrows walk the on-screen order, Enter reads the selected
+   * story, `/` jumps to the filter. With the sheet open, `j`/`k` page through stories in it.
    *
    * Every one of these is a bare key, so they all defer to `isTextEntry` — the app-wide
    * rule that a shortcut must not fire while something is being typed into. Left and Right
@@ -280,6 +257,7 @@ export function NewsPage({
       if (isTextEntry(event.target)) return
 
       if (event.key === '/') {
+        if (reading) return
         event.preventDefault()
         if (controlsOpen) {
           filterRef.current?.focus()
@@ -290,7 +268,11 @@ export function NewsPage({
         return
       }
       if (event.key === 'Enter') {
-        if (selected) openArticle(selected)
+        // A focused button handles its own Enter; this is for keyboard-selected stories.
+        if (selected && !reading && !(event.target instanceof HTMLButtonElement)) {
+          event.preventDefault()
+          setReading(true)
+        }
         return
       }
       const step = event.key === 'j' || event.key === 'ArrowDown' ? 1 : event.key === 'k' || event.key === 'ArrowUp' ? -1 : 0
@@ -300,7 +282,8 @@ export function NewsPage({
       const index = ordered.findIndex((article) => article.id === selectedId)
       const next = ordered[Math.min(Math.max(index + step, 0), ordered.length - 1)]
       if (!next) return
-      selectArticle(next)
+      setNotice(null)
+      setSelectedId(next.id)
       document
         .querySelector(`[data-article-id="${CSS.escape(next.id)}"]`)
         ?.scrollIntoView({ block: 'nearest' })
@@ -308,12 +291,12 @@ export function NewsPage({
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [controlsOpen, ordered, selectedId, selected, selectArticle, openArticle])
+  }, [controlsOpen, ordered, selectedId, selected, reading])
 
   /* ----------------------------------------------------------------- render */
 
-  const busy = refreshing || fetching
   const loading = hasHoldings && query.isLoading
+  const sheetTicker = sheetArticle?.ticker.split(',')[0]?.trim().toUpperCase() ?? ''
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-2">
@@ -334,14 +317,10 @@ export function NewsPage({
         onSort={setSort}
         showImages={showImages}
         onToggleImages={toggleImages}
-        readerOpen={showReader}
-        readerAvailable={selected !== null}
-        onToggleReader={() => setReaderOpen(!readerOpen)}
-
         exportScope={exportScope}
         onExportScope={setExportScope}
         onExport={() => void onExport()}
-        busy={busy}
+        busy={fetching}
         status={status}
       />
 
@@ -353,7 +332,10 @@ export function NewsPage({
           }}
           onClear={() => {
             setSearchTickers([])
-            if (selected?.category === 'search') setSelectedId('')
+            if (selected?.category === 'search') {
+              setSelectedId('')
+              setReading(false)
+            }
           }}
           status={searchStatus}
           busy={searchQuery.isFetching}
@@ -361,93 +343,49 @@ export function NewsPage({
         />
       </div>
 
-      <div ref={contentRef} className="relative flex min-h-0 flex-1 gap-2">
-        <div
-          ref={gridRef}
-          className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto pr-1"
-        >
-          {hero ? (
-            <NewsHero
-              article={hero}
-              price={quotes?.[hero.ticker.trim().toUpperCase()]?.price}
-              currency={quotes?.[hero.ticker.trim().toUpperCase()]?.currency}
-              selected={hero.id === selectedId}
-              onSelect={selectArticle}
-              onOpen={openArticle}
-              showImages={showImages}
-              now={now}
-            />
-          ) : null}
+      <NewsBriefing
+        briefing={briefing}
+        searched={searched}
+        searchTickers={searchTickers}
+        searchEmpty={searchQuery.isFetching ? 'Searching...' : 'No articles for those tickers.'}
+        quotes={quotes}
+        selectedId={selectedId}
+        expanded={expanded}
+        onToggleDesk={toggleDesk}
+        onRead={readArticle}
+        showImages={showImages}
+        now={now}
+        holdingsEmpty={
+          filter === 'market_macro'
+            ? null
+            : loading
+              ? 'Loading portfolio news...'
+              : holdings.length
+                ? 'No headlines associated with your holdings right now.'
+                : 'Add a holding to see its news here.'
+        }
+        marketEmpty={
+          filter === 'portfolio' || lead
+            ? null
+            : loading
+              ? 'Loading market news...'
+              : 'No market headlines matched.'
+        }
+      />
 
-          {searchTickers.length ? (
-            <NewsSection
-              title="Ticker Search"
-              subtitle={searchTickers.join(', ')}
-              articles={visibleSearch}
-              quotes={quotes}
-              visible={visibleSearch.length}
-              columns={columns}
-              selectedId={selectedId}
-              onSelect={selectArticle}
-              onOpen={openArticle}
-              showImages={showImages}
-              empty={searchQuery.isFetching ? 'Searching...' : 'No articles for those tickers.'}
-              now={now}
-            />
-          ) : null}
-
-          <NewsSection
-            title="Portfolio Spotlight"
-            articles={groups.portfolio}
-            quotes={quotes}
-            visible={portfolioVisible}
-            columns={columns}
-            selectedId={selectedId}
-            onSelect={selectArticle}
-            onOpen={openArticle}
-            showImages={showImages}
-            empty={
-              loading
-                ? 'Loading portfolio news...'
-                : holdings.length
-                  ? 'No headlines associated with your holdings right now.'
-                  : 'Add a holding to see its news here.'
-            }
-            now={now}
-          />
-
-          <NewsSection
-            title="Market & Macro"
-            articles={marketBody}
-            quotes={quotes}
-            visible={marketVisible}
-            columns={columns}
-            selectedId={selectedId}
-            onSelect={selectArticle}
-            onOpen={openArticle}
-            showImages={showImages}
-            empty={loading ? 'Loading market news...' : 'No market headlines matched.'}
-            now={now}
-          />
-        </div>
-
-        {showReader ? (
-          <>
-            {!overlayReader ? <Splitter onDrag={onDrag} /> : null}
-            <div className={overlayReader ? 'absolute inset-0 z-10 flex min-h-0 flex-col bg-surface' : 'flex min-h-0 shrink-0 flex-col'} style={overlayReader ? undefined : { width: effectiveReaderWidth }}>
-              <NewsReader
-                article={selected}
-                preview={preview.data?.data}
-                failed={preview.isError || preview.data?.meta.freshness === 'failed'}
-                loading={preview.isFetching}
-                onOpen={openArticle}
-                onClose={() => setReaderOpen(false)}
-                now={now}
-              />
-            </div>
-          </>
-        ) : null}
-      </div>
+      {sheetArticle ? (
+        <NewsStorySheet
+          article={sheetArticle}
+          price={quotes?.[sheetTicker]?.price}
+          currency={quotes?.[sheetTicker]?.currency}
+          preview={preview.data?.data}
+          loading={preview.isFetching}
+          failed={preview.isError || preview.data?.meta.freshness === 'failed'}
+          now={now}
+          onOpen={openArticle}
+          onClose={() => setReading(false)}
+        />
+      ) : null}
     </div>
   )
 }

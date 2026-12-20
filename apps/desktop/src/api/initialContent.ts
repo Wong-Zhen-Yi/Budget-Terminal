@@ -11,13 +11,11 @@ export function newsHero(articles: NewsArticle[], now = Date.now()): NewsArticle
   return [...recent].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.publishedAt - a.publishedAt)[0] ?? null
 }
 
-/** Match the grid's initial 48-card batches, including its promoted hero. */
+/** The briefing pictures only its lead story, so that is the one image to warm. */
 export function initialNewsImages(articles: NewsArticle[], filter: NewsFilter, sort: NewsSort): string[] {
   const groups = splitNewsGroups(articles, filter, '', sort)
-  const hero = filter === 'all' ? newsHero(groups.market) : null
-  const visible = [...(hero ? [hero] : []), ...groups.portfolio.slice(0, 48),
-    ...groups.market.filter((article) => article.id !== hero?.id).slice(0, 48)]
-  return [...new Set(visible.map((article) => article.imageUrl).filter(Boolean))]
+  const lead = filter === 'all' ? newsHero(groups.market) : null
+  return lead?.imageUrl ? [lead.imageUrl] : []
 }
 
 export function initialYouTubeVideo(items: readonly YouTubeVideo[], settings: unknown): YouTubeVideo | null {
