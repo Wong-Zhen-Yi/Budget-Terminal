@@ -9,7 +9,7 @@ import { readOptions } from '@/api/useRead'
 const localAgentQueryKey = reads.localAgent().queryKey
 export const LOCAL_AGENT_LABEL = 'Local agent'
 export const LOCAL_AGENT_DESCRIPTION = 'Run Agents on this computer, with no account or API key. It needs a compatible GPU.'
-export const LOCAL_AGENT_TERMS = `${LOCAL_AGENT_LABEL} ${LOCAL_AGENT_DESCRIPTION} local model gpu install download runtime llama.cpp hermes qwen hugging face gguf`
+export const LOCAL_AGENT_TERMS = `${LOCAL_AGENT_LABEL} ${LOCAL_AGENT_DESCRIPTION} local model gpu install download runtime llama.cpp hermes tested models qwen3.5 9b gemma 4 e4b hugging face gguf`
 
 const FIT: Record<LocalModelFit, string> = { gpu: 'Fits your GPU', ram: 'Uses system RAM, slower', 'too-big': 'Too big for this computer', unknown: 'Fit not known yet' }
 const gigabytes = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`
@@ -41,13 +41,18 @@ export function LocalAgentSetup({ onResult }: { onResult: (text: string, ok: boo
   const busy = !!job || change.isPending
   const ready = state?.gpu === 'ready'
   const run = (command: LocalAgentCommand) => { setConfirming(''); change.mutate(command) }
-  const installed = state?.models.filter(model => model.installed) ?? []
-  const offered = state?.models.filter(model => !model.installed) ?? []
+  const tested = state?.models.filter(model => model.tested) ?? []
+  const installed = state?.models.filter(model => model.installed && !model.tested) ?? []
+  const offered = state?.models.filter(model => !model.installed && !model.tested) ?? []
   const summary = status.isError ? 'The local agent could not be read. Select Check again.' : state?.summary ?? 'Checking this computer…'
 
   const row = (model: LocalModelRow) => <li key={model.id}>
     <div>
-      <strong>{model.name}{model.recommended && <span className="local-model-tag">Recommended</span>}</strong>
+      <strong>
+        {model.name}
+        {model.tested && model.installed && <span className="local-model-tag">Installed</span>}
+        {model.recommended && <span className="local-model-tag">Recommended</span>}
+      </strong>
       <p>{model.description}</p>
       <p className={`local-model-fit ${model.fit}`}>{[FIT[model.fit], gigabytes(model.bytes), model.window ? context(model.window) : ''].filter(Boolean).join(' · ')}</p>
       {model.problem && <p className="local-model-problem">{model.problem}</p>}
@@ -87,8 +92,9 @@ export function LocalAgentSetup({ onResult }: { onResult: (text: string, ok: boo
       </div>
     </div>}
     {ready && <div className="local-agent-models">
+      {tested.length > 0 && <section aria-label="Tested models"><h4>Tested models</h4><ul>{tested.map(row)}</ul></section>}
       {installed.length > 0 && <section aria-label="Models on this computer"><h4>On this computer</h4><ul>{installed.map(row)}</ul></section>}
-      <details open={!installed.length || undefined}>
+      <details open={!state.models.some(model => model.installed) || undefined}>
         <summary>Download a model</summary>
         <ul>{offered.map(row)}</ul>
         <ModelSearch busy={busy} onDownload={(repo, path) => run({ type: 'downloadFile', repo, path })} />

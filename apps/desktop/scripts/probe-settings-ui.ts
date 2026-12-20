@@ -170,6 +170,16 @@ try {
       check(visible(localRow()) && localRow().textContent.includes('runtime is not installed') && localButton('Install runtime') && !localButton('Install runtime').disabled, 'Local agent setup must offer Install runtime')
       check(localButton('Use Fixture 9B in Agents').disabled && !localButton('Delete Fixture 9B'), 'A model needs the runtime before it is used, and a file from Hermes cannot be deleted')
       check(localButton('Download Fixture 27B') && !localButton('Download Fixture 99B') && localRow().textContent.includes('Too big for this computer'), 'Only models that fit can be downloaded, and the rest say why')
+      const tested = localRow().querySelector('section[aria-label="Tested models"]')
+      check(visible(tested) && tested.contains(localButton('Download Qwen3.5 9B')) && tested.contains(localButton('Download Gemma 4 E4B')), 'Both tested models need direct downloads outside the catalog')
+      localButton('Download Qwen3.5 9B').click(); await wait(80)
+      check(window.fixtureLocalAgentActions.at(-1).id === 'Qwen3.5-9B-Q4_K_M' && localButton('Download Gemma 4 E4B').disabled && localButton('Pause'), 'Starting a tested download must lock the other actions')
+      localButton('Cancel').click(); await wait(80)
+      localButton('Download Gemma 4 E4B').click(); await wait(80)
+      check(window.fixtureLocalAgentActions.at(-1).id === 'gemma-4-E4B_q4_0-it', 'Gemma must request the tested file')
+      window.fixtureLocalAgent = { ...window.fixtureLocalAgent, job: null, models: window.fixtureLocalAgent.models.map(model => model.name === 'Gemma 4 E4B' ? { ...model, installed: true, removable: true } : model) }
+      window.fixtureLocalAgentChanged(); await wait(80)
+      check(tested.contains(localButton('Use Gemma 4 E4B in Agents')) && tested.contains(localButton('Delete Gemma 4 E4B')) && !localButton('Download Gemma 4 E4B') && localRow().querySelectorAll('button[aria-label="Use Gemma 4 E4B in Agents"]').length === 1, 'Installed tested models must stay in one place with their controls')
       localButton('Install runtime').click(); await wait(80)
       check(window.fixtureLocalAgentActions.at(-1).type === 'install' && !localButton('Install runtime') && !localButton('Use Fixture 9B in Agents').disabled, 'Install runtime must be requested from Labs')
       localButton('Download Fixture 27B').click(); await wait(80)
@@ -197,6 +207,8 @@ try {
       check(visible(card('labs')), 'Search must find launch on startup in Labs')
       await setSearch('hugging face')
       check(visible(card('labs')), 'Search must find the local agent in Labs')
+      await setSearch('gemma')
+      check(visible(card('labs')), 'Search must find tested models in Labs')
       await setSearch('')
       useSettingsNavigation.getState().openDiagnostics(); await wait(80)
       check(visible(card('logs')), 'Diagnostics navigation must reveal the log panel')
@@ -485,6 +497,8 @@ try {
     window.fixtureLocalAgentActions = []
 const localModel = (id, name, rest) => ({ id, name, description: 'Fixture model', installed: false, bytes: 5e9, fit: 'gpu', window: 65536, recommended: false, removable: false, ...rest })
     window.fixtureLocalAgent = { gpu: 'ready', gpuName: 'Fixture GPU', engineInstalled: false, engineVersion: 'b12969', job: null, memory: null, summary: 'The local model runtime is not installed.', models: [
+      localModel('Qwen3.5-9B-Q4_K_M', 'Qwen3.5 9B', { tested: true, bytes: 5680522464, window: null, description: 'Q4_K_M · Tested with portfolio queries and tool calls.' }),
+      localModel('gemma-4-E4B_q4_0-it', 'Gemma 4 E4B', { tested: true, bytes: 5154941280, window: null, description: 'Q4_0 · Tested with economic data and macro summaries.' }),
       localModel('fixture-9b', 'Fixture 9B', { installed: true }), localModel('fixture-27b', 'Fixture 27B', { fit: 'ram' }), localModel('fixture-99b', 'Fixture 99B', { fit: 'too-big', window: null, problem: 'Needs about 99 GB of memory.' })] }
     window.fixtureIdle = { enabled: true, timeoutMinutes: 5, desktopIdle: false, appIdle: false, lastDesktopActivity: 0, lastMobileActivity: 0, desktopIdleSince: 0, saved: true }
     window.fixtureIdleActivity = 0
@@ -526,7 +540,7 @@ const localModel = (id, name, rest) => ({ id, name, description: 'Fixture model'
         window.fixtureLocalAgentActions.push(command)
         const job = window.fixtureLocalAgent.job
         if (command.type === 'install') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, engineInstalled: true, summary: 'Ready on Fixture GPU.' }
-        if (command.type === 'download') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, job: { kind: 'model', label: 'Downloading Fixture 27B', done: 1e9, total: 5e9, paused: false } }
+        if (command.type === 'download') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, job: { kind: 'model', label: 'Downloading ' + window.fixtureLocalAgent.models.find(model => model.id === command.id).name, done: 1e9, total: 5e9, paused: false } }
         if (command.type === 'pause') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, job: { ...job, paused: true } }
         if (command.type === 'use') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, memory: 'idle' }
         if (command.type === 'unload') window.fixtureLocalAgent = { ...window.fixtureLocalAgent, memory: null }
@@ -534,7 +548,8 @@ const localModel = (id, name, rest) => ({ id, name, description: 'Fixture model'
         return { ...window.fixtureLocalAgent }
       },
       searchLocalModels: async () => ({ repos: [], files: [] }),
-      onLocalAgentChanged: () => () => {},
+      onLocalAgentChanged: listener => { window.fixtureLocalAgentChanged = listener; return () => {} },
+      agentsStatus: async () => ({}),
       marketApiKeys: async () => envelope({ configured: { ...window.fixtureKeys }, encryptionAvailable: true }),
       mutateMarketApiKeys: async request => {
         window.fixtureKeys[request.provider] = request.type === 'save'
