@@ -5,10 +5,12 @@ import { useAgentComposer } from '@/api/agentComposer'
 import { useAgentDraft } from '@/stores/agentDraft'
 import { Button } from '@/components/ui/Button'
 
-export function NewsSummaryButton({ article, preview, loading }: {
+export function NewsSummaryButton({ article, preview, loading, onSend }: {
   article: NewsArticle
   preview: NewsPreviewPayload | undefined
   loading: boolean
+  /** Runs after the summary is sent, so a modal reader can get out of the chat's way. */
+  onSend?: () => void
 }) {
   const { agent, pending, readingImages, chatAvailable, update, perform } = useAgentComposer()
   const reason = !chatAvailable ? 'Reveal Agent chat to summarize this story.'
@@ -26,6 +28,7 @@ export function NewsSummaryButton({ article, preview, loading }: {
       if (reason || !current.chatAvailable || current.pendingCommands || current.readingImages) return
       update({ chatOpenRequested: true })
       void perform({ type: 'send', text: buildNewsSummaryPrompt(article, preview) })
+      onSend?.()
     }}>
     AI Summary
   </Button>

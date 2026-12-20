@@ -1088,12 +1088,12 @@ for (const label of ['Last trade', '3.50', '(stale)', '192.0 hours old', 'Yahoo 
 assert.match(optionMarkup, /title="[^"]*192\.0 hours old/)
 console.log('Native quote unit and stale option last-trade renderer checks passed: EUR, GBp, unchanged USD and dated mark provenance.')
 
-const { NewsCard } = await import('../src/components/news/NewsCard.js')
+const { NewsStoryBody } = await import('../src/components/news/NewsStorySheet.js')
 const associatedStory: NewsArticle = { id: 'query-association', ticker: 'NVDA', title: 'Can Dell (DELL) sustain its growth?',
   source: 'Yahoo Finance', time: '', url: 'https://example.test/story', category: 'portfolio', publishedAt: Date.now(),
   score: null, signals: [], imageUrl: '', summary: '' }
-const storyMarkup = renderToStaticMarkup(createElement(NewsCard, { article: associatedStory, price: 237.47,
-  selected: false, onSelect: () => {}, onOpen: () => {}, showImages: false, now: Date.now() }))
+const storyMarkup = renderToStaticMarkup(createElement(NewsStoryBody, { article: associatedStory, price: 237.47,
+  preview: undefined, loading: false, failed: false, now: Date.now() }))
 assert.match(storyMarkup, /Related NVDA/)
 assert.match(storyMarkup, /Yahoo associates this article with NVDA; the headline may concern another company/)
 assert.match(storyMarkup, /Can Dell \(DELL\)/)

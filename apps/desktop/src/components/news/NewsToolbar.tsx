@@ -62,11 +62,8 @@ export const NewsToolbar = forwardRef<
     onSort: (sort: NewsSort) => void
     showImages: boolean
     onToggleImages: () => void
-    readerOpen: boolean
-    readerAvailable: boolean
     exportScope: 'filtered' | 'all'
     onExportScope: (scope: 'filtered' | 'all') => void
-    onToggleReader: () => void
     onExport: () => void
     busy: boolean
     status: { text: string; tone: Tone }
@@ -132,12 +129,9 @@ export const NewsToolbar = forwardRef<
           variant="toggle"
           active={props.showImages}
           onClick={props.onToggleImages}
-          title="Fetch article thumbnails. Turn this off on a slow connection."
+          title="Show the top story's picture. Turn this off on a slow connection."
         >
           Images
-        </Button>
-        <Button variant="toggle" disabled={!props.readerAvailable} title={props.readerAvailable ? 'Toggle the selected story' : 'Select a story to open the reader'} active={props.readerOpen} onClick={props.onToggleReader}>
-          Reader
         </Button>
 
         <div className="w-32 shrink-0">

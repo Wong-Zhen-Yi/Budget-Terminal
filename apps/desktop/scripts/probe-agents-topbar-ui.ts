@@ -19,7 +19,7 @@ try {
       import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
       import { TabBar } from './src/components/chrome/TabBar'
       import { AgentsPage, preloadTab } from './src/lib/lazyPages'
-      import { NewsReader } from './src/components/news/NewsReader'
+      import { NewsStorySheet } from './src/components/news/NewsStorySheet'
       import { useAgentDraft } from './src/stores/agentDraft'
       const check = (value, message) => { if (!value) throw Error(message) }
       const settle = () => new Promise(resolve => setTimeout(resolve, 70))
@@ -59,7 +59,7 @@ try {
       const render = () => root.render(<QueryClientProvider client={client}>
         <TabBar onOpenPicker={() => {}} onReload={() => {}} reloading={false} clockCountry="US" time12h obscured={false} onToggleObscure={() => {}} agentChatAvailable={available} />
         <main className="flex min-h-0 flex-1 flex-col"><h1 id="underlying-page">{page}</h1><AgentsPage onStatusChange={status} /><div hidden><AgentsPage embedded onStatusChange={status} /></div>
-        {showReader && <div id="news-reader-fixture" style={{ position: 'fixed', right: 12, top: 150, width: 300, height: 550, display: 'flex', flexDirection: 'column' }}><NewsReader article={story} preview={preview} loading={readerLoading} onOpen={() => {}} onClose={() => {}} now={Date.now()} /></div>}</main>
+        {showReader && <NewsStorySheet article={story} preview={preview} loading={readerLoading} failed={false} now={Date.now()} onOpen={() => {}} onClose={() => { showReader = false; render() }} />}</main>
       </QueryClientProvider>)
       const input = () => document.querySelector('input[aria-label="Ask Agent"]')
       const dialog = () => document.getElementById('topbar-agent-chat')
@@ -159,10 +159,10 @@ try {
         check(document.getElementById('underlying-page').textContent === 'Portfolio' && dialog().textContent.includes('completed while closed'), 'Chat is available on another page with the same conversation')
         await click('Close Agent chat panel')
         showReader = true; render(); await settle()
-        const summaryButton = () => [...document.querySelectorAll('#news-reader-fixture button')].find(button => button.textContent === 'AI Summary')
-        check(summaryButton() && !summaryButton().disabled, 'Reader offers AI Summary with a connected Agent')
+        const summaryButton = () => [...document.querySelectorAll('[role="dialog"][aria-label="Portfolio"] button')].find(button => button.textContent === 'AI Summary')
+        check(summaryButton() && !summaryButton().disabled, 'Story sheet offers AI Summary with a connected Agent')
         const footer = summaryButton().parentElement.getBoundingClientRect()
-        check(footer.width <= 300 && summaryButton().getBoundingClientRect().right <= footer.right, 'Summary action fits the narrow 300px reader')
+        check(footer.right <= innerWidth && summaryButton().getBoundingClientRect().right <= footer.right, 'Summary action fits the story sheet footer')
         readerLoading = true; render(); await settle()
         check(summaryButton().disabled, 'Summary waits for preview loading')
         readerLoading = false; state.busy = true; await publish(); render(); await settle()
@@ -176,11 +176,13 @@ try {
         const savedImages = [{ name: 'Unsent pixel.png', dataUrl: pixel }]
         useAgentDraft.getState().update({ images: savedImages }); await settle()
         const beforeSummary = commands.length
-        summaryButton().click(); summaryButton().click(); await settle()
+        const summary = summaryButton(); summary.click(); summary.click(); await settle()
+        check(!summaryButton() && !showReader, 'Sending a summary closes the story sheet so the chat above it is visible')
         check(commands.length === beforeSummary + 1 && commands.at(-1).text.includes(preview.text) && commands.at(-1).text.includes(story.title), 'Reader sends exactly one selected-story summary through the existing Agent')
         check(dialog() && document.getElementById('underlying-page').textContent === 'Portfolio', 'Summary opens the full chat without navigating')
         check(useAgentDraft.getState().draft === savedDraft && useAgentDraft.getState().images === savedImages, 'Summary preserves unsent draft and image attachments')
         await click('Close Agent chat panel')
+        showReader = true; render(); await settle()
         fail = true; summaryButton().click(); await settle()
         check(dialog().querySelector('[role=alert]').textContent.includes('Fixture send failed'), 'Failed summary is visible in Agent chat')
         fail = false; useAgentDraft.getState().update({ images: [], error: '' }); showReader = false; render(); await settle()

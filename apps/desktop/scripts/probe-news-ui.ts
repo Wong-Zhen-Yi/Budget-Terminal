@@ -36,26 +36,41 @@ try {
         check([...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'All (2)'), 'All filter must show the loaded article count')
         check([...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Portfolio (1)'), 'Portfolio filter must show the loaded article count')
         check([...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Market & Macro (1)'), 'Market filter must show the loaded article count')
-        check(!document.querySelector('aside'), 'Reader must start collapsed')
-        document.querySelector('[data-article-id="portfolio"]').click(); await settle()
-        check(document.querySelector('aside') && document.body.innerText.includes('Full extracted preview'), 'Reader or preview label missing')
-        const rail = document.querySelector('aside').getBoundingClientRect()
-        check(rail.width >= 300 && rail.right <= innerWidth, 'Reader exceeds wide viewport')
+        const sheet = () => document.querySelector('[role="dialog"]')
+        const read = id => document.querySelector('[data-article-id="' + id + '"] button').click()
+        const key = name => window.dispatchEvent(new KeyboardEvent('keydown', { key: name }))
+        const section = label => document.querySelector('section[aria-label="' + label + '"]')
+        check(!sheet(), 'Story sheet must start closed')
+        check(!section('Front page'), 'Old stories must not be promoted to a top story')
+        check(section('AAPL news')?.contains(document.querySelector('[data-article-id="portfolio"]')), 'Holdings news must sit under its ticker')
+        check(section('More headlines news')?.contains(document.querySelector('[data-article-id="macro"]')), 'Untagged market news must sit in More headlines')
+        read('portfolio'); await settle()
+        check(sheet()?.innerText.includes('Extracted fixture body') && sheet().innerText.includes('Full extracted preview'), 'Sheet or preview label missing')
+        const box = sheet().getBoundingClientRect()
+        check(box.width >= 600 && box.left >= 0 && box.right <= innerWidth, 'Sheet must be readable and fit the wide viewport')
+        check(sheet().innerText.includes('Related AAPL'), 'Sheet must keep the ticker attribution')
         window.previewMode = 'fallback'
-        document.querySelector('[data-article-id="macro"]').click(); await settle()
-        check(document.body.innerText.includes('Summary only'), 'Fallback preview must be labeled summary only')
+        read('macro'); await settle()
+        check(sheet().innerText.includes('Macro fixture') && sheet().innerText.includes('Summary only'), 'Fallback preview must be labeled summary only')
         window.previewMode = 'failed'
-        document.querySelector('[data-article-id="portfolio"]').click(); await settle()
-        check(document.body.innerText.includes('Preview unavailable'), 'Failed preview must be labeled unavailable')
+        read('portfolio'); await settle()
+        check(sheet().innerText.includes('Preview unavailable'), 'Failed preview must be labeled unavailable')
         window.previewMode = 'truncated'
-        document.querySelector('[data-article-id="macro"]').click(); await settle()
-        check(document.body.innerText.includes('Article preview — shortened'), 'Truncated preview must be labeled shortened')
+        read('macro'); await settle()
+        check(sheet().innerText.includes('Article preview, shortened'), 'Truncated preview must be labeled shortened')
         window.previewMode = 'article'
-        document.querySelector('[data-article-id="portfolio"]').click(); await settle()
-        document.querySelector('[aria-label="Close the reader"]').click(); await settle()
-        check(!document.querySelector('aside'), 'Close must hide the reader')
-        button('Reader').click(); await settle()
-        check(document.querySelector('aside'), 'Reader toggle must reopen selection')
+        sheet().querySelector('[aria-label="Close"]').click(); await new Promise(resolve => setTimeout(resolve, 450))
+        check(!sheet(), 'Close must hide the sheet')
+        document.body.focus()
+        key('k'); await settle()
+        check(document.querySelector('[aria-current="true"]')?.textContent.includes('Portfolio fixture'), 'k must select the first story in reading order')
+        check(!sheet(), 'Selecting with the keyboard must not open the sheet')
+        key('Enter'); await settle()
+        check(sheet()?.innerText.includes('Portfolio fixture'), 'Enter must read the selected story')
+        key('j'); await settle()
+        check(sheet()?.innerText.includes('Macro fixture'), 'j must page to the next story inside the sheet')
+        sheet().querySelector('[aria-label="Close"]').click(); await new Promise(resolve => setTimeout(resolve, 450))
+        check(!button('Reader'), 'The old reader toggle must be gone')
         button('Copy News for AI').click(); await settle()
         check(copied.includes('Portfolio fixture') && copied.includes('Macro fixture'), 'Default export missing loaded headlines')
         const portfolio = [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Portfolio ('))
@@ -69,17 +84,18 @@ try {
         failed = true; button('Copy News for AI').click(); await settle()
         check(document.body.innerText.includes('Could not copy news'), 'Clipboard error must be visible')
         failed = false
-        return 'PASS: collapsed reader, selection, close/reopen, full preview, scoped clipboard exports and failure feedback'
+        return 'PASS: briefing desks, story sheet with preview labels and attribution, keyboard reading order, scoped clipboard exports and failure feedback'
       }
       window.checkNarrow = async () => {
         await settle()
-        const aside = document.querySelector('aside')
-        const rect = aside.getBoundingClientRect()
-        check(rect.left >= 0 && rect.right <= innerWidth && rect.width > innerWidth - 50, 'Narrow reader must fill available content')
+        document.querySelector('[data-article-id="portfolio"] button').click(); await settle()
+        const sheet = document.querySelector('[role="dialog"]')
+        const rect = sheet.getBoundingClientRect()
+        check(rect.left >= 0 && rect.right <= innerWidth && rect.width > innerWidth - 80, 'Narrow sheet must fill the available width')
         check(document.documentElement.scrollWidth <= innerWidth, 'Narrow layout overflows')
-        document.querySelector('[aria-label="Close the reader"]').click(); await settle()
-        check(!document.querySelector('aside'), 'Narrow reader cannot close')
-        return 'PASS: narrow reader bounds and close'
+        sheet.querySelector('[aria-label="Close"]').click(); await new Promise(resolve => setTimeout(resolve, 450))
+        check(!document.querySelector('[role="dialog"]'), 'Narrow sheet cannot close')
+        return 'PASS: narrow sheet bounds and close'
       }
       window.runMobileProbe = async () => {
         await settle()
@@ -132,10 +148,10 @@ try {
         check(document.activeElement === feedFilter && feedFilter.value === 'Portfolio fixture' && tickerSearch.value === 'NVDA',
           'The filter shortcut must reopen and focus the controls without losing drafts')
         disclosure.click(); await settle()
-        article().click(); await settle()
-        check(document.querySelector('aside')?.innerText.includes('Extracted fixture body'), 'Reader must open with the controls collapsed')
+        article().querySelector('button').click(); await settle()
+        check(document.querySelector('[role="dialog"]')?.innerText.includes('Extracted fixture body'), 'Story sheet must open with the controls collapsed')
         check(document.documentElement.scrollWidth <= innerWidth, 'Mobile News must fit horizontally')
-        return 'PASS: mobile News disclosure reclaims article space, retains drafts, and supports keyboard and reader access'
+        return 'PASS: mobile News disclosure reclaims article space, retains drafts, and supports keyboard and story sheet access'
       }
       window.runLiteProbe = async () => {
         await settle()
