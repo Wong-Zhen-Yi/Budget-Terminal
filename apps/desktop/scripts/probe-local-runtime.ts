@@ -187,6 +187,31 @@ try {
   assert.deepEqual(ready.models.map(model => [model.id, model.name, model.thinking, model.vision]), [['Fixture-9B-Q4_K_M', 'Fixture 9B', true, false]], 'Hermes models are offered; models without tools, half-downloaded splits and projector files are not')
   assert.equal(launches, 0, 'Reading the models never starts the server')
   const rows = (await runtime.status()).models
+  const downloads = [
+    ['Qwen3.5-9B-Q4_K_M', 'Qwen3.5 9B', 'unsloth/Qwen3.5-9B-GGUF'],
+    ['gemma-4-E4B_q4_0-it', 'Gemma 4 E4B', 'google/gemma-4-E4B-it-qat-q4_0-gguf'],
+  ]
+  assert.deepEqual(rows.filter(row => row.tested).map(row => [row.id, row.name, row.installed]), downloads.map(([id, name]) => [id, name, false]))
+  const testedRoot = path.join(directory, 'tested')
+  for (const [id, name, repo] of downloads) {
+    const requested: string[] = []
+    const tested = new LocalRuntime({ ...settings(testedRoot), fetch: async input => {
+      requested.push(String(input))
+      if (String(input).includes('/tree/')) return Response.json([{ path: `${id}.gguf`, size: 5e9 }])
+      return new Response(gguf('{{ tools }}'))
+    } })
+    await tested.configure({ type: 'download', id })
+    await wait(async () => !(await tested.status()).job, 'the tested model download')
+    assert.deepEqual(requested, [`https://huggingface.co/api/models/${repo}/tree/main?recursive=true`, `https://huggingface.co/${repo}/resolve/main/${id}.gguf`])
+    const matches = (await tested.status()).models.filter(row => row.id === id)
+    assert.deepEqual(matches.map(row => [row.name, row.tested, row.installed, row.removable]), [[name, true, true, true]])
+    await tested.close()
+  }
+  const shared = new LocalRuntime({ ...settings(path.join(directory, 'shared')), hermesModels: path.join(testedRoot, 'models') })
+  const sharedRows = (await shared.status()).models.filter(row => row.tested)
+  assert.deepEqual(sharedRows.map(row => [row.id, row.installed, row.removable]), downloads.map(([id]) => [id, true, false]))
+  await shared.close()
+  console.log('PASS: tested models download the selected GGUF files and recognize shared Hermes copies')
   assert.equal(rows.find(row => row.id === 'NoTools-Q4_K_M')?.problem, 'This model cannot use tools, so Agents cannot use it.')
   assert.equal(rows.find(row => row.id === 'Fixture-9B-Q4_K_M')?.removable, false)
   const removal = await runtime.configure({ type: 'remove', id: 'Fixture-9B-Q4_K_M' })

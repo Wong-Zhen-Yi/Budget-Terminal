@@ -3781,6 +3781,8 @@ export interface LocalModelRow {
   id: string
   name: string
   description: string
+  /** Featured in Labs for a previously tested Agents task. */
+  tested?: boolean
   installed: boolean
   bytes: number
   fit: LocalModelFit

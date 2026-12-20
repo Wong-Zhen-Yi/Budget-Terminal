@@ -38,8 +38,9 @@ Local models run the way [Hermes Agent](https://github.com/NousResearch/hermes-a
 Open **Settings → Labs → Local agent**:
 
 1. **Install runtime** downloads llama.cpp build b12969, the one Hermes pins, and checks it against the same checksums. If Hermes already installed that exact build (its `~/.hermes/tools/facts.json`, or `$HERMES_HOME/tools`, lists the same checksums for this GPU backend and platform), Budget Terminal uses Hermes' copy in place and downloads nothing. It never changes, moves or deletes Hermes' files.
-2. **Download a model** lists Hermes' catalog. Each model shows whether it fits the GPU, spills into system RAM (slower), or is too big. You can also search Hugging Face, or use **Add model file** to link a `.gguf` file you already have. Downloads can be paused and resumed, including after a restart.
-3. **Use** starts the model, asks it one test question and switches Agents to it.
+2. **Tested models** offers direct downloads for [Qwen3.5 9B Q4_K_M](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/blob/main/Qwen3.5-9B-Q4_K_M.gguf) for portfolio queries and [Gemma 4 E4B Q4_0](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/blob/main/gemma-4-E4B_q4_0-it.gguf) for macro summaries. Select **Download** to install the model and any missing runtime. A matching file already on this computer shows **Installed** in the same section.
+3. **Download a model** lists Hermes' catalog. Each model shows whether it fits the GPU, spills into system RAM (slower), or is too big. You can also search Hugging Face, or use **Add model file** to link a `.gguf` file you already have. Downloads can be paused and resumed, including after a restart.
+4. **Use** starts the model, asks it one test question and switches Agents to it.
 
 Models that Hermes downloaded to `~/.hermes/models` (or `$HERMES_HOME/models`) are listed too. Budget Terminal reads them in place and never changes or deletes them. Its own files are in `BudgetTerminal/local-models` under the app's cache folder.
 

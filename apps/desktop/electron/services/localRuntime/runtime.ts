@@ -8,10 +8,18 @@ import { downloadFile, partialPath, type DownloadFile } from './download.js'
 import { ENGINE_TAG, engineArtifacts, hermesTools, installEngine, installedEngine } from './engine.js'
 import { isServable, modelIdFromFile, readGgufHeader, splitParts, supportsThinking, supportsTools } from './gguf.js'
 import { Hardware, type GpuSupport } from './hardware.js'
-import { REPO, hubFiles, searchHub } from './huggingFace.js'
+import { REPO, hubFiles, roughFit, searchHub } from './huggingFace.js'
 import { nextWindow, refused, type HardwareBudget } from './planner.js'
 import { modelProfile, planPresets, presetForModel, renderPresets, residentLimit, type PresetEntry } from './presets.js'
 import { LlamaServer, cleanOrphans } from './server.js'
+
+// Match by GGUF basename so installed copies from Hermes and user-added files count too.
+const testedModels = [
+  { id: 'Qwen3.5-9B-Q4_K_M', name: 'Qwen3.5 9B', repo: 'unsloth/Qwen3.5-9B-GGUF', bytes: 5_680_522_464,
+    description: 'Q4_K_M · Tested with portfolio queries and tool calls.' },
+  { id: 'gemma-4-E4B_q4_0-it', name: 'Gemma 4 E4B', repo: 'google/gemma-4-E4B-it-qat-q4_0-gguf', bytes: 5_154_941_280,
+    description: 'Q4_0 · Tested with economic data and macro summaries.' },
+]
 
 /**
  * The local model runtime, run the way Hermes Agent runs its own: a pinned llama.cpp build, Hermes' model catalog,
@@ -317,7 +325,17 @@ export class LocalRuntime {
       return { id, name: displayName(id), description: entry?.description ?? (own ? 'Added by you' : 'Downloaded by Hermes'), installed: true, bytes: sizes.reduce((sum, bytes) => sum + bytes, 0),
         fit: !preset ? 'unknown' : preset.refusal ? 'too-big' : preset.spilled ? 'ram' : 'gpu', window: preset?.window || null, recommended: !!entry && entry.id === recommended, removable: own, ...(problem ? { problem } : {}) }
     }))
-    const ids = new Set(installed.map(row => row.id))
+    const installedById = new Map(installed.map(row => [row.id, row]))
+    const tested = testedModels.map(({ id, name, description, bytes }): LocalModelRow => {
+      const existing = installedById.get(id)
+      if (existing) {
+        installedById.delete(id)
+        return { ...existing, tested: true, description: existing.removable ? description : `${description} Downloaded by Hermes.` }
+      }
+      return { id, name, description, tested: true, installed: false, bytes, fit: roughFit(bytes, budget?.capacity ?? null),
+        window: null, recommended: false, removable: false }
+    })
+    const ids = new Set([...installedById.keys(), ...tested.map(row => row.id)])
     const offered = catalogEntries().filter(entry => !ids.has(variantModelId(variantOf(entry)))).map((entry): LocalModelRow => {
       const plan = budget && catalogPlan(entry, budget.capacity)
       const fit: LocalModelFit = !budget || !plan ? 'unknown' : ({ 'best-large-window': 'gpu', 'best-fits': 'gpu', 'smallest-fits-spilled': 'ram' } as const)[catalogFit(entry, budget.capacity)!] ?? 'too-big'
@@ -326,7 +344,9 @@ export class LocalRuntime {
         window: plan && !refused(plan.decision) ? plan.decision.window : null, recommended: entry.id === recommended, removable: false, ...(problem ? { problem } : {}) }
     })
     const order: LocalModelFit[] = ['gpu', 'ram', 'unknown', 'too-big']
-    return [...installed.sort((a, b) => a.name.localeCompare(b.name)), ...offered.sort((a, b) => Number(b.recommended) - Number(a.recommended) || order.indexOf(a.fit) - order.indexOf(b.fit) || a.bytes - b.bytes)]
+    const otherInstalled = [...installedById.values()].sort((a, b) => a.name.localeCompare(b.name))
+    offered.sort((a, b) => Number(b.recommended) - Number(a.recommended) || order.indexOf(a.fit) - order.indexOf(b.fit) || a.bytes - b.bytes)
+    return [...tested, ...otherInstalled, ...offered]
   }
 
   async search(request: LocalModelSearch): Promise<LocalModelSearchResult> {
@@ -421,6 +441,8 @@ export class LocalRuntime {
   }
 
   private async download(id: string): Promise<void> {
+    const tested = testedModels.find(model => model.id === id)
+    if (tested) return this.downloadFromHub(tested.repo, `${tested.id}.gguf`)
     const entry = catalogEntries().find(candidate => candidate.id === id)
     if (!entry) throw new Error('That model is not in the catalog.')
     const row = (await this.rows()).find(candidate => candidate.id === id)
@@ -507,6 +529,8 @@ function downloads(entry: CatalogEntry): CatalogAsset[] {
 
 /** `Qwen3.5-9B-Q4_K_M` → `Qwen3.5 9B`. */
 export function displayName(id: string): string {
+  const tested = testedModels.find(model => model.id === id)
+  if (tested) return tested.name
   const entry = entryForModel(id)
   if (entry) return entry.display_name
   return id.replace(/[-_.](?:UD[-_])?(?:IQ|Q)\d[_A-Z0-9]*$/i, '').replace(/[-_](?:B?F16|F32)$/i, '').replace(/[-_]+/g, ' ').trim() || id
