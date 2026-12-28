@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 import { AVGO_BLOCKS, avgoDocumentUrl, avgoHistory, avgoPeriod, buildAvgoSnapshot, discoverAvgoDocuments, parseAvgoEarnings } from '../electron/shared/avgo.js'
 import { startupPages, workspaceFor } from '../electron/shared/navigation.js'
 import { TABS } from '../electron/shared/contract.js'
-import { avgoFixture, avgoReleaseHtml, avgoReleaseUrl } from './fixtures/avgo.js'
+import { avgoFixture, avgoQ4ReleaseHtml, avgoQ4ReleaseUrl, avgoReleaseHtml, avgoReleaseUrl } from './fixtures/avgo.js'
 
 const scratch = await mkdtemp(join(tmpdir(), 'budget-avgo-'))
 const savedAppData = process.env.APPDATA
@@ -66,6 +66,15 @@ try {
   assert.equal(negative.metrics.find(metric => metric.id === 'netIncome')?.value, -13088e6)
   const rollover = parseAvgoEarnings(avgoReleaseHtml.replaceAll('Third Quarter Fiscal Year 2026', 'Fourth Quarter Fiscal Year 2026').replaceAll('third quarter of fiscal year 2026', 'fourth quarter of fiscal year 2026').replaceAll('Q3 26', 'Q4 26'), avgoReleaseUrl)
   assert.equal(rollover.guidancePeriod, 'FY2027 Q1')
+  // The December 2026 release renamed "Net revenue" to "Revenue" and shortened the AI wording.
+  const fourth = parseAvgoEarnings(avgoQ4ReleaseHtml, avgoQ4ReleaseUrl)
+  const fourthValue = (id: string) => [...fourth.metrics, ...fourth.guidance].find(metric => metric.id === id)?.value
+  assert.deepEqual([fourth.period, fourth.periodEnd, fourth.publishedAt, fourth.guidancePeriod], ['FY2026 Q4', '2026-11-01', '2026-12-09', 'FY2027 Q1'])
+  assert.deepEqual(['revenue', 'nonGaapOperatingIncome', 'netIncome', 'nonGaapEps', 'freeCashFlow', 'dividend'].map(fourthValue), [35442e6, 23551e6, 15719e6, 3.91, 13344e6, 0.72])
+  assert.deepEqual(['aiRevenue', 'aiYoy', 'revenueGuidance', 'aiRevenueGuidance', 'operatingMarginGuidance'].map(fourthValue), [22.3e9, 245, 38.7e9, 26e9, 66])
+  assert.deepEqual(fourth.segments.map(segment => segment.revenue), [26534e6, 8908e6])
+  assert(fourth.commentary[0].includes('AI business'))
+  assert.deepEqual(fourth.warnings, [])
   assert.equal(avgoHistory(fixture.financials).dates.length, 4)
   assert.equal(JSON.parse(buildAvgoSnapshot(fixture)).symbol, 'AVGO')
 
