@@ -67,7 +67,8 @@ function run(command, args, options = {}) {
     cwd: options.cwd || root,
     env: options.env || process.env,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
+    // Only the npm shim needs a shell. Through one, an unquoted C:\Program Files\nodejs path splits at the space.
+    shell: process.platform === 'win32' && command === 'npm',
     windowsHide: true,
   })
   if (result.status !== 0) process.exit(result.status || 1)
@@ -101,8 +102,11 @@ function main() {
 
   // Always pass --publish never so a git tag in CI does not trigger electron-builder's
   // implicit GitHub publish (the workflow uploads artifacts itself).
-  console.log(`[package] electron-builder ${target.args.join(' ')} --publish never`)
-  run(process.execPath, [electronBuilder, ...target.args, '--config', 'electron-builder.yml', '--publish', 'never'], {
+  // electron-builder cannot find the electron package npm hoists to the repository root, and a
+  // hand-written version goes stale, so pass the installed one.
+  const electronVersion = require('electron/package.json').version
+  console.log(`[package] electron-builder ${target.args.join(' ')} --publish never (Electron ${electronVersion})`)
+  run(process.execPath, [electronBuilder, ...target.args, '--config', 'electron-builder.yml', `--config.electronVersion=${electronVersion}`, '--publish', 'never'], {
     cwd: desktop,
     env,
   })

@@ -81,7 +81,7 @@ export const queryKeys = {
   mu: ['mu'] as const,
   googl: ['googl'] as const,
   nvda: ['nvda'] as const,
-  anthropic: ['anthropic', 3] as const,
+  anthropic: ['anthropic', 4] as const,
   amzn: ['amzn'] as const,
   avgo: ['avgo'] as const,
   homebuilders: ['homebuilders', 1] as const,

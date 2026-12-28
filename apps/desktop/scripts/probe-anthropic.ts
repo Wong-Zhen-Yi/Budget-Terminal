@@ -46,11 +46,13 @@ try {
   assert.equal((research.capitalSnapshot.cash + research.capitalSnapshot.shortTermInvestments).toFixed(1), '131.9')
   assert(research.sources.some(source => source.id === research.capitalSnapshot.source))
   assert(research.sources.some(source => source.id === research.operatingMetrics.source))
-  assert.deepEqual(anthropicReviewReasons(research, Date.parse('2026-11-27')), [])
-  assert(anthropicReviewReasons(research, Date.parse('2026-11-28')).includes('Scheduled weekly research review is due.'))
-  const newsRows = [{ title: 'Claude &amp; research', slug: { current: 'release' }, articleType: 'news', publishedOn: '2026-11-22' }, { title: 'Bad URL', slug: { current: 'javascript:alert(1)' }, articleType: 'news', publishedOn: '2026-11-23' }]
+  assert.deepEqual(anthropicReviewReasons(research, Date.parse(research.reviewedAt)), [])
+  assert(anthropicReviewReasons(research, Date.parse(research.nextReviewAt)).includes('Scheduled weekly research review is due.'))
+  // Dated after the current review, so these stay "new" when the review date moves.
+  const later = research.nextReviewAt
+  const newsRows = [{ title: 'Claude &amp; research', slug: { current: 'release' }, articleType: 'news', publishedOn: later }, { title: 'Bad URL', slug: { current: 'javascript:alert(1)' }, articleType: 'news', publishedOn: later }]
   const news = '<a href="/news/release">Release</a><script>self.__next_f.push(' + JSON.stringify([1, '1:' + JSON.stringify(newsRows) + '\n']) + ')</script>'
-  assert.deepEqual(parseAnthropicNews(news), [{ title: 'Claude & research', url: 'https://www.anthropic.com/news/release', date: '2026-11-22' }])
+  assert.deepEqual(parseAnthropicNews(news), [{ title: 'Claude & research', url: 'https://www.anthropic.com/news/release', date: later }])
   const cards = '<article><time>Oct 26, 2026</time><a href="/news/s1-sec"><h3>Registration filing</h3><p>Description is not the title.</p></a></article><article><time>Oct 27, 2026</time><a href="/news/partner"><h3>Partner news</h3></a></article>'
   assert.deepEqual(parseAnthropicNews(cards).map(row => [row.title, row.date]), [['Partner news', '2026-10-27'], ['Registration filing', '2026-10-26']])
   assert.throws(() => parseAnthropicNews('<html>Bot challenge</html>'))
@@ -61,7 +63,7 @@ try {
   let documents = 0, filings = 0, fail = false
   const fetchers = {
     document: async (url: string) => { documents++; if (fail) throw Error('HTTP 503'); return url.endsWith('/news') ? news : document },
-    filings: async () => { filings++; if (fail) throw Error('SEC unavailable'); return { filings: [{ accessionNumber: 'new-filing', form: '8-K', filedDate: '2026-11-22', reportPeriod: '', description: 'Current report', items: '', documentUrl: 'https://www.sec.gov/Archives/edgar/data/2130357/new/filing.htm' }], warnings: [], freshness: 'fresh' as const } },
+    filings: async () => { filings++; if (fail) throw Error('SEC unavailable'); return { filings: [{ accessionNumber: 'new-filing', form: '8-K', filedDate: later, reportPeriod: '', description: 'Current report', items: '', documentUrl: 'https://www.sec.gov/Archives/edgar/data/2130357/new/filing.htm' }], warnings: [], freshness: 'fresh' as const } },
   }
   const first = await getAnthropic({}, fetchers, storage)
   assert.equal(first.meta.freshness, 'fresh')

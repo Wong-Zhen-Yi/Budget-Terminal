@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
 import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, Server } from 'node:http'
+import { win32 } from 'node:path'
 import { promisify } from 'node:util'
 
 /** Listen on this computer only and return the port. */
@@ -44,10 +45,12 @@ export async function preparePrivateDirectory(directory: string): Promise<void> 
   await mkdir(directory, { recursive: true, mode: 0o700 })
   if (process.platform === 'win32') {
     const execute = promisify(execFile)
-    const { stdout } = await execute('whoami.exe', ['/user', '/fo', 'csv', '/nh'], { windowsHide: true })
+    // Full paths: Git Bash and similar shells put a different whoami first on PATH.
+    const system = win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
+    const { stdout } = await execute(win32.join(system, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { windowsHide: true })
     const sid = stdout.match(/S-1-[\d-]+/)?.[0]
     if (!sid) throw new Error('Could not identify the runtime descriptor owner.')
-    await execute('icacls.exe', [directory, '/inheritance:r', '/grant:r', `*${sid}:(OI)(CI)F`], { windowsHide: true })
+    await execute(win32.join(system, 'icacls.exe'), [directory, '/inheritance:r', '/grant:r', `*${sid}:(OI)(CI)F`], { windowsHide: true })
   } else await chmod(directory, 0o700)
 }
 

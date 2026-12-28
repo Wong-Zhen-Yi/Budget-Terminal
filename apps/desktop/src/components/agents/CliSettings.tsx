@@ -2,7 +2,7 @@ import type { AgentsCommand, AgentsState, CliStatus } from '@shared/agents'
 
 type Perform = (command: AgentsCommand) => Promise<boolean>
 
-/** The local model stays on the Agents page itself. Claude Code and Codex status remain under Controls. */
+/** Shown on the Agents page while a local model is selected, or with Controls open. Claude Code and Codex status remain under Controls. */
 export function LocalModelBar({ agent, locked, perform }: { agent?: AgentsState; locked: boolean; perform: Perform }) {
   const status = agent?.cli?.local
   const local = (agent?.models ?? []).filter(model => model.id.startsWith('local/'))

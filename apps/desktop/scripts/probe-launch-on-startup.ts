@@ -30,7 +30,7 @@ const env = { XDG_CONFIG_HOME: join(scratch, 'config') }
 try {
   const file = autostartFile(env, home)
   assert.equal(file, join(scratch, 'config', 'autostart', 'budget-terminal.desktop'))
-  assert.equal(autostartFile({ XDG_CONFIG_HOME: 'relative' }, '/home/nobody'), '/home/nobody/.config/autostart/budget-terminal.desktop')
+  assert.equal(autostartFile({ XDG_CONFIG_HOME: 'relative' }, '/home/nobody'), join('/home/nobody', '.config', 'autostart', 'budget-terminal.desktop'))
 
   const command = { path: '/opt/My Apps/electron', args: ['/home/me/100% "real" $dir\\app'], icon: '/home/me/icon.png' }
   assert.equal(execLine(command), String.raw`"/opt/My Apps/electron" "/home/me/100%% \\"real\\" \\$dir\\\\app"`)
@@ -88,40 +88,44 @@ try {
     'WorkingDirectory must double % and $ so systemd does not expand them',
   )
 
-  assert.equal(backgroundServiceEnabled(env, home, serviceCommand), false, 'no unit must read as off')
-  enableBackgroundServiceFiles(env, home, serviceCommand)
-  assert.equal(backgroundServiceFile(env, home), join(scratch, 'config', 'systemd', 'user', BACKGROUND_SERVICE_NAME))
-  assert.ok(existsSync(backgroundServiceWantsLink(env, home)), 'enable must link default.target.wants')
-  assert.equal(backgroundServiceEnabled(env, home, serviceCommand), true, 'written unit must read as on')
-  assert.equal(
-    backgroundServiceEnabled(env, home, { ...serviceCommand, args: ['/elsewhere', '--background'] }),
-    false,
-    'another checkout must read as off',
-  )
-  disableBackgroundServiceFiles(env, home)
-  assert.equal(backgroundServiceEnabled(env, home, serviceCommand), false, 'disable must remove the unit')
+  // systemd is Linux only, and Windows refuses its links without extra rights.
+  if (process.platform === 'win32') console.log('SKIP: systemd unit install and removal (not available on Windows)')
+  else {
+    assert.equal(backgroundServiceEnabled(env, home, serviceCommand), false, 'no unit must read as off')
+    enableBackgroundServiceFiles(env, home, serviceCommand)
+    assert.equal(backgroundServiceFile(env, home), join(scratch, 'config', 'systemd', 'user', BACKGROUND_SERVICE_NAME))
+    assert.ok(existsSync(backgroundServiceWantsLink(env, home)), 'enable must link default.target.wants')
+    assert.equal(backgroundServiceEnabled(env, home, serviceCommand), true, 'written unit must read as on')
+    assert.equal(
+      backgroundServiceEnabled(env, home, { ...serviceCommand, args: ['/elsewhere', '--background'] }),
+      false,
+      'another checkout must read as off',
+    )
+    disableBackgroundServiceFiles(env, home)
+    assert.equal(backgroundServiceEnabled(env, home, serviceCommand), false, 'disable must remove the unit')
 
-  const calls: string[][] = []
-  installBackgroundService(serviceCommand, args => {
-    calls.push(args)
-    return { status: 0, stderr: '' }
-  }, env, home)
-  assert.equal(backgroundServiceEnabled(env, home, serviceCommand), true, 'install must leave the unit enabled')
-  assert.deepEqual(calls, [
-    ['daemon-reload'],
-    ['enable', BACKGROUND_SERVICE_NAME],
-    ['start', BACKGROUND_SERVICE_NAME],
-  ], 'install must reload, enable for login, and start now')
+    const calls: string[][] = []
+    installBackgroundService(serviceCommand, args => {
+      calls.push(args)
+      return { status: 0, stderr: '' }
+    }, env, home)
+    assert.equal(backgroundServiceEnabled(env, home, serviceCommand), true, 'install must leave the unit enabled')
+    assert.deepEqual(calls, [
+      ['daemon-reload'],
+      ['enable', BACKGROUND_SERVICE_NAME],
+      ['start', BACKGROUND_SERVICE_NAME],
+    ], 'install must reload, enable for login, and start now')
 
-  uninstallBackgroundService(args => {
-    calls.push(args)
-    return { status: 0, stderr: '' }
-  }, env, home)
-  assert.equal(backgroundServiceEnabled(env, home, serviceCommand), false, 'uninstall must remove the unit')
-  assert.deepEqual(calls.slice(3), [
-    ['disable', '--now', BACKGROUND_SERVICE_NAME],
-    ['daemon-reload'],
-  ], 'uninstall must stop and reload')
+    uninstallBackgroundService(args => {
+      calls.push(args)
+      return { status: 0, stderr: '' }
+    }, env, home)
+    assert.equal(backgroundServiceEnabled(env, home, serviceCommand), false, 'uninstall must remove the unit')
+    assert.deepEqual(calls.slice(3), [
+      ['disable', '--now', BACKGROUND_SERVICE_NAME],
+      ['daemon-reload'],
+    ], 'uninstall must stop and reload')
+  }
 
   console.log('launch on startup probe passed')
 } finally {

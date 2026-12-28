@@ -72,6 +72,8 @@ export function discoverAvgoDocuments(html: string): AvgoDocument[] {
   return [...new Map(documents.map(document => [document.url, document])).values()].sort((a, b) => b.period.localeCompare(a.period))
 }
 
+/** Broadcom called this row "Net revenue" until the December 2026 release shortened it to "Revenue". */
+const REVENUE_ROW = /^(?:Net )?revenue$/i
 /** Preserve cell order and select the highlights tables, never annual/YTD statement rows. */
 export function parseAvgoEarnings(html: string, url: string, expectedPeriod?: string): AvgoEarnings {
   const sourceUrl = avgoDocumentUrl(url)
@@ -83,7 +85,7 @@ export function parseAvgoEarnings(html: string, url: string, expectedPeriod?: st
   const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map(table =>
     [...table[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(row =>
       [...row[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(cell => avgoPlain(cell[1])).filter(Boolean)))
-  const highlights = tables.find(rows => rows.some(row => row.includes('GAAP') && row.includes('Non-GAAP')) && rows.some(row => /^Net revenue$/i.test(row[0] ?? '')))
+  const highlights = tables.find(rows => rows.some(row => row.includes('GAAP') && row.includes('Non-GAAP')) && rows.some(row => REVENUE_ROW.test(row[0] ?? '')))
   if (!highlights) throw new Error('Broadcom GAAP/non-GAAP financial highlights table was not found.')
   const headers = highlights.flat().filter(cell => /^Q[1-4]\s+(?:20)?\d{2}$/i.test(cell))
   if (headers.length !== 4 || ![headers[0], headers[2]].every(header => new RegExp(`^Q${quarter}\\s+(?:${year}|${year.slice(-2)})$`, 'i').test(header))) {
@@ -104,7 +106,7 @@ export function parseAvgoEarnings(html: string, url: string, expectedPeriod?: st
     ({ id, label, value, unit, basis, text: display, sourceUrl })
   const scale = scaleOf(highlights)
   for (const [id, label, pattern, unit] of [
-    ['revenue', 'Revenue', /^Net revenue$/i, 'USD'], ['operatingIncome', 'Operating income', /^Operating income$/i, 'USD'],
+    ['revenue', 'Revenue', REVENUE_ROW, 'USD'], ['operatingIncome', 'Operating income', /^Operating income$/i, 'USD'],
     ['netIncome', 'Net income', /^Net income$/i, 'USD'], ['eps', 'Diluted EPS', /^Earnings per common share.*diluted$/i, 'USD/share'],
   ] as const) {
     const values = numbers(highlights.find(row => pattern.test(row[0] ?? '')))
@@ -135,8 +137,8 @@ export function parseAvgoEarnings(html: string, url: string, expectedPeriod?: st
   const highlightsStart = text.search(/(?:First|Second|Third|Fourth) Quarter Fiscal Year 20\d{2} Financial Highlights/i)
   const intro = highlightsStart >= 0 ? text.slice(0, highlightsStart) : ''
   const commentary = [...intro.matchAll(/"([^"]+)"/g)].map(match => match[1])
-    .filter(paragraph => /custom AI accelerators|AI networking/i.test(paragraph))
-  const ai = new RegExp(`Q${quarter} (?:semiconductor revenue from AI|AI (?:semiconductor )?revenue)([^\"]{0,250})`, 'i').exec(intro)?.[1] ?? ''
+    .filter(paragraph => /custom AI accelerators|AI networking|AI (?:business|semiconductor revenue)/i.test(paragraph))
+  const ai = new RegExp(`Q${quarter},? (?:semiconductor revenue from AI|AI (?:semiconductor )?revenue)([^\"]{0,250})`, 'i').exec(intro)?.[1] ?? ''
   const aiAmount = /\$([\d.]+)\s+(billion|million)/i.exec(ai)
   metrics.push(make('aiRevenue', 'AI semiconductor revenue', aiAmount ? Number(aiAmount[1]) * (aiAmount[2].toLowerCase() === 'billion' ? 1e9 : 1e6) : null, 'USD', 'reported', /\b(over|approximately|about)\s*\$/i.exec(ai)?.[1] ?? ''))
   const aiGrowth = /(?:grew|grow|increasing|increased|growth (?:accelerated )?to)\s+(?:over\s+)?([\d.]+)\s*(?:%|percent)\s*year[ -]over[ -]year/i.exec(ai)

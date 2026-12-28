@@ -15,6 +15,9 @@ const { chooseDailyApp, appCheckoutDirectory, appHomeFile, repositoryUrl } = req
 const { version: electronVersion } = require('electron/package.json')
 
 const log = { log() {}, error() {} }
+// Installers shipped Electron 45.3.1 for weeks because the packaging config pinned it by hand.
+assert.doesNotMatch(readFileSync(resolve(__dirname, '../apps/desktop/electron-builder.yml'), 'utf8'), /^electronVersion:/m, 'Do not pin electronVersion; scripts/package.cjs passes the installed version')
+assert.match(readFileSync(join(__dirname, 'package.cjs'), 'utf8'), /--config\.electronVersion=\$\{electronVersion\}/, 'Packaging must use the installed Electron version')
 // A fresh checkout must reach installation without importing installed packages.
 const firstRunDirectory = mkdtempSync(join(tmpdir(), 'budget-first-launch-'))
 try {

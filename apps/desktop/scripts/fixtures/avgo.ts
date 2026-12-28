@@ -5,6 +5,26 @@ import { emptyFundamentalSeriesMap } from '../../electron/shared/fundamentalsPag
 export const avgoReleaseUrl = 'https://investors.broadcom.com/news-releases/news-release-details/broadcom-inc-announces-third-quarter-fiscal-year-2026-financial'
 const row = (cells: string[]) => `<tr>${cells.map(cell => `<td><span>${cell}</span></td>`).join('')}</tr>`
 // Representative rows and management disclosures from Broadcom's September 2, 2026 release.
+/** Fourth-quarter layout, trimmed: "Revenue" row label, annual tables after the quarterly ones, and shorter AI wording. */
+export const avgoQ4ReleaseUrl = 'https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm'
+const q4Rows = (rows: string[][]) => `<table>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</table>`
+export const avgoQ4ReleaseHtml = `<h1>Broadcom Inc. Announces Fourth Quarter and Fiscal Year 2026 Financial Results and Quarterly Dividend</h1>
+<p>PALO ALTO, Calif. &#8211; December 9, 2026 &#8211; Broadcom Inc. today reported financial results for its fourth quarter and fiscal year ended November 1, 2026, provided guidance for its first quarter of fiscal year 2027 and announced its quarterly dividend.</p>
+<p>&#8220;The fundamentals of our AI business continue to be strong. In Q4, AI semiconductor revenue of $22.3 billion increased 245% year-over-year,&#8221; said Hock Tan. &#8220;The robust growth continues in Q1 2027, and we expect AI semiconductor revenue of $26.0 billion.&#8221;</p>
+<p>&#8220;Consolidated revenue grew 97% year-over-year to $35.4 billion,&#8221; said Amie Thuener.</p>
+<h2>Fourth Quarter Fiscal Year 2026 Financial Highlights</h2>
+${q4Rows([['GAAP', 'Non-GAAP'], ['(Dollars in millions, except per share data)', 'Q4 26', 'Q4 25', 'Change', 'Q4 26', 'Q4 25', 'Change'],
+  ['Revenue', '$', '35,442', '$', '18,015', '+97', '%', '$', '35,442', '$', '18,015', '+97', '%'],
+  ['Operating income', '$', '19,436', '$', '7,508', '+159', '%', '$', '23,551', '$', '11,921', '+98', '%'],
+  ['Net income', '$', '15,719', '$', '8,518', '+85', '%', '$', '19,272', '$', '9,714', '+98', '%'],
+  ['Earnings per common share - diluted', '$', '3.22', '$', '1.74', '+85', '%', '$', '3.91', '$', '1.95', '+101', '%']])}
+${q4Rows([['(Dollars in millions)', 'Q4 26', 'Q4 25', 'Change'], ['Cash flow from operations', '$', '14,289', '$', '7,703', '+85', '%'], ['Free cash flow', '$', '13,344', '$', '7,466', '+79', '%']])}
+${q4Rows([['Revenue by segment'], ['(Dollars in millions)', 'Q4 26', 'Q4 25', 'Change'], ['Semiconductor solutions', '$', '26,534', '75', '%', '$', '11,072', '61', '%', '+140', '%'], ['Infrastructure software', '8,908', '25', '6,943', '39', '+28', '%'], ['Total revenue', '$', '35,442', '100', '%', '$', '18,015', '100', '%']])}
+<h2>Fiscal Year 2026 Financial Highlights</h2>
+${q4Rows([['GAAP', 'Non-GAAP'], ['(Dollars in millions, except per share data)', 'FY 26', 'FY 25', 'Change', 'FY 26', 'FY 25', 'Change'], ['Revenue', '$', '106,531', '$', '63,887', '+67', '%', '$', '106,531', '$', '63,887', '+67', '%']])}
+<h2>First Quarter Fiscal Year 2027 Business Outlook</h2>
+<ul><li>First quarter revenue guidance of approximately $38.7 billion;</li><li>First quarter non-GAAP operating income guidance of approximately 66 percent of projected revenue.</li></ul>
+<h2>Quarterly Dividends</h2><p>The Board has approved a quarterly cash dividend of $0.72 per share.</p>`
 export const avgoReleaseHtml = `<h1>Broadcom Inc. Announces Third Quarter Fiscal Year 2026 Financial Results and Quarterly Dividend</h1>
 <script type="application/ld+json">{"datePublished":"2026-09-02T16:15:47-0400"}</script>
 <p>September 2, 2026. Broadcom reported results for its third quarter of fiscal year 2026, ended August 2, 2026.</p>
