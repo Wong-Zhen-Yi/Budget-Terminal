@@ -4,8 +4,7 @@
 appId: com.budgetterminal.app
 productName: Budget Terminal
 copyright: Copyright © Budget Terminal contributors
-# Must match the installed electron package (package.json may use a caret range).
-electronVersion: 45.3.1
+# No electronVersion here: scripts/package.cjs passes the installed one, so installers ship the version we test.
 artifactName: ${productName}-${version}-${os}.${ext}
 directories:
   output: release

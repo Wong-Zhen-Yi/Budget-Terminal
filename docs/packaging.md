@@ -36,7 +36,8 @@ npm run package:mac   # requires macOS
 `npm run package` always runs `npm run build` first with
 `BUDGET_TERMINAL_BUILD_COMMIT` set, then electron-builder
 (`apps/desktop/electron-builder.yml`). Artifacts land in
-`apps/desktop/release/` (gitignored).
+`apps/desktop/release/` (gitignored). The script passes the installed Electron version, so do not
+set `electronVersion` in `electron-builder.yml`.
 
 Optional: pin the embedded commit yourself:
 
