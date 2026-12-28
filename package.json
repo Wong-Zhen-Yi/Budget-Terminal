@@ -142,6 +142,9 @@
     "probe:macro-ui": "npm run --workspace budget-terminal-desktop probe:macro-ui"
   },
   "overrides": {
+    "app-builder-lib": {
+      "semver": "^7.8.6"
+    },
     "cross-spawn": "^7.1.2",
     "glob": "^14.0.9",
     "minimatch": "^11.0.12",
