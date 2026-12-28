@@ -22,11 +22,12 @@ export interface AnthropicPayload {
   reviewReasons: string[]
 }
 
-export const ANTHROPIC_REVIEWED_AT = '2026-11-21'
-export const ANTHROPIC_NEXT_REVIEW = '2026-11-28'
+export const ANTHROPIC_REVIEWED_AT = '2026-12-28'
+export const ANTHROPIC_NEXT_REVIEW = '2027-01-04'
 export const ANTHROPIC_NEWS = 'https://www.anthropic.com/news'
 export const ANTHROPIC_SOURCES: AnthropicSource[] = [
   { id: 'filing', title: 'SEC final prospectus · 424B4', publishedAt: '2026-11-19', url: 'https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm' },
+  { id: 'closing-8k', title: 'SEC current report on the IPO closing · 8-K', publishedAt: '2026-11-25', url: 'https://www.sec.gov/Archives/edgar/data/2130357/000162828026075973/ant-20261119.htm' },
   { id: 'ipo-close', title: 'IPO and private placement closing', publishedAt: '2026-11-20', url: 'https://www.anthropic.com/news/ipo-close' },
   { id: 'ipo-pricing', title: 'IPO pricing announcement', publishedAt: '2026-11-18', url: 'https://www.anthropic.com/news/anthropic-prices-initial-public-offering' },
   { id: 'factsheet', title: 'IPO financial & operating fact sheet', publishedAt: '2026-11', url: 'https://ipo.anthropic.com/documents/us/factsheet.pdf' },
@@ -34,9 +35,11 @@ export const ANTHROPIC_SOURCES: AnthropicSource[] = [
   { id: 'series-g', title: 'Series G funding', publishedAt: '2026-02-12', url: 'https://www.anthropic.com/news/anthropic-raises-30-billion-series-g-funding-380-billion-post-money-valuation' },
   { id: 'series-f', title: 'Series F funding', publishedAt: '2025-09-02', url: 'https://www.anthropic.com/news/anthropic-raises-series-f-at-usd183b-post-money-valuation' },
   { id: 'series-e', title: 'Series E funding', publishedAt: '2025-03-03', url: 'https://www.anthropic.com/news/anthropic-raises-series-e-at-usd61-5b-post-money-valuation' },
-  { id: 'models', title: 'Claude Fable 5.2 & Mythos 5.2', publishedAt: '2026-11-09', url: 'https://www.anthropic.com/claude-fable-and-mythos-5-2' },
+  { id: 'models', title: 'Claude Opus 5.6 & Sonnet 5.6', publishedAt: '2026-12-21', url: 'https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6' },
+  { id: 'models-fable', title: 'Claude Fable 5.2 & Mythos 5.2', publishedAt: '2026-11-09', url: 'https://www.anthropic.com/claude-fable-and-mythos-5-2' },
   { id: 'company', title: 'Company & governance', publishedAt: 'Undated', url: 'https://www.anthropic.com/company' },
-  { id: 'safety', title: 'Responsible Scaling Policy', publishedAt: 'Living document · reviewed 2026-11-21', url: 'https://www.anthropic.com/responsible-scaling-policy' },
+  { id: 'safety', title: 'Responsible Scaling Policy', publishedAt: 'Living document · reviewed 2026-12-28', url: 'https://www.anthropic.com/responsible-scaling-policy' },
+  { id: 'risk-update', title: 'Alignment & AI R&D risk updates', publishedAt: '2026-12-10', url: 'https://www.anthropic.com/news/risk-report-updates' },
 ]
 
 /** USD billions, rounded as published in the November IPO fact sheet. */
@@ -77,8 +80,8 @@ export function anthropicResearch(): AnthropicPayload {
         { title: 'IPO shares at close', value: '1.127B', detail: 'The November 20 close included full exercise of the underwriter option. Anthropic sold 1,103,351,354 shares and existing holders sold 23,648,646.', source: 'ipo-close' },
         { title: 'Gross IPO proceeds', value: '$93.5B', detail: 'Total public offering proceeds at close, including shares sold by existing holders, before fees and expenses.', source: 'ipo-close' },
         { title: 'Issuer IPO proceeds', value: '$91.6B', detail: 'Gross proceeds from the issuer’s own shares, before fees and expenses and excluding the concurrent private placement.', source: 'ipo-close' },
-        { title: 'Private placement', value: '$26.0B', detail: 'Seven strategic investors bought 313,253,007 shares of Class N common stock at the $83 IPO price. These proceeds were separate from the public offering.', source: 'ipo-close' },
-        { title: 'Scheduled lock-up release', value: 'Dec 15, 2026', detail: 'The prospectus shows up to 174 million Class A shares and 129 million Class N shares eligible for release in this tranche, subject to its terms. Eligibility allows sales without implying holders will sell.', source: 'filing' },
+        { title: 'Private placement', value: '$26.0B', detail: 'AMD, Broadcom, Google, Micron, Microsoft, NVIDIA and TSMC bought 313,253,007 Class N shares at the $83 IPO price. With the public offering, gross proceeds were about $119.5B.', source: 'closing-8k' },
+        { title: 'Next lock-up release', value: 'Jan 5, 2027', detail: 'Up to 174 million Class A and 129 million Class N shares become eligible, the same maximum as on December 15. The next fixed dates are January 19 and February 2. Eligibility allows sales without implying holders will sell.', source: 'filing' },
       ] },
       { id: 'economics', title: 'Economics & compute', question: 'Does growth cover the infrastructure burden?', facts: [
         { title: 'Recognized revenue', value: '$33.242B', detail: 'Nine months ended September 30, 2026; unaudited. Revenue increased 1,206% from the comparable 2025 period.', source: 'filing' },
@@ -90,18 +93,19 @@ export function anthropicResearch(): AnthropicPayload {
       ] },
       { id: 'products', title: 'Products & research', question: 'Where does Claude turn capability into usage?', facts: [
         { title: 'Work surfaces', value: 'Code · Chat · Cowork', detail: 'Coding agents, conversational work and broader task execution sit alongside the developer platform and cloud distribution.', source: 'factsheet' },
-        { title: 'Reviewed model release', value: 'Fable / Mythos 5.2', detail: 'Announced November 9, 2026 for demanding coding, finance and science workflows. Availability and pricing should be checked in the release.', source: 'models' },
+        { title: 'Reviewed model release', value: 'Opus / Sonnet 5.6', detail: 'Announced December 21, 2026 at the same token prices as their predecessors: $4 in and $20 out per million for Opus, $2 and $10 for Sonnet.', source: 'models' },
         { title: 'Capability claims', value: 'Vendor reported', detail: 'Release benchmarks and workload cost claims depend on settings and evaluation design; they are not independent evidence of customer returns.', source: 'models' },
         { title: 'Research approach', value: 'Safety + capability', detail: 'Anthropic emphasizes interpretability, alignment and steerability, translating research into deployed systems.', source: 'company' },
         { title: 'Product diligence', value: 'Quality per dollar', detail: 'Research question: track real task completion, token consumption, latency, model replacement cycles and cloud availability after each release.', source: 'models' },
+        { title: 'Release pacing', value: 'Pretraining delayed', detail: 'On December 10, Anthropic said pretraining of its next frontier model would wait until January for security and alignment work, and could slip further. Smaller-scale research continues.', source: 'risk-update' },
       ] },
       { id: 'risks', title: 'Risks & unknowns', question: 'What could break the operating thesis?', facts: [
         { title: 'Capital intensity', value: 'Capacity obligations', detail: 'Research question: compare committed compute payments with liquidity and cash generation; unused capacity could pressure returns.', source: 'factsheet' },
         { title: 'Governance', value: 'PBC + benefit trust', detail: 'The Long-Term Benefit Trust holds Class T voting rights that elect a majority of directors. Class F carries 50.1% of voting power on matters submitted to stockholders generally.', source: 'filing' },
-        { title: 'Safety policy', value: 'RSP v3.4', detail: 'The policy page lists version 3.4 as effective July 8, 2026 and links to the August 2026 Risk Report.', source: 'safety' },
+        { title: 'Safety policy', value: 'RSP v3.4', detail: 'Effective July 8, 2026. On December 10, Anthropic moved its AI R&D risk rating from “low” to “uncertain”. It kept misalignment risk at “low” but said it has increased since August.', source: 'risk-update' },
         { title: 'Market & execution', value: 'Open questions', detail: 'Research questions: model commoditization, cloud partner incentives, copyright exposure, regulation, security failures and customer concentration.', source: 'filing' },
-        { title: 'Share supply', value: 'Staged releases', detail: 'Lock-up terms vary by holder group. Some release dates are fixed and others depend on future earnings releases. The prospectus gives the earliest dates and maximum shares eligible.', source: 'filing' },
-        { title: 'Next operating evidence', value: 'Public earnings', detail: 'Track operating cash flow, compute and infrastructure costs, and committed capacity in the first post-listing results.', source: 'filing' },
+        { title: 'Share supply', value: 'Staged releases', detail: 'Lock-up terms vary by holder group. Some release dates are fixed and others depend on future earnings releases. Up to 1.7 billion shares become eligible on the second full trading day after fiscal 2026 results.', source: 'filing' },
+        { title: 'Next operating evidence', value: 'Public earnings', detail: 'Track operating cash flow, compute and infrastructure costs, and committed capacity in the first post-listing results. This review found no published date for them.', source: 'filing' },
       ] },
     ], announcements: [], filings: [], checks: [], reviewReasons: [],
   }

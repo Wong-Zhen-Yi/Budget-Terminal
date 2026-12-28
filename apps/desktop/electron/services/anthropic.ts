@@ -33,7 +33,7 @@ export async function getAnthropic({ force = false }: AnthropicRequest = {}, fet
   let cached = false, stale = false
   const lane = async <T>(id: string, load: () => Promise<T>, apply: (value: T) => void, changed: (value: T) => boolean = () => false) => {
     try {
-      const result = await storage.resolveWithStaleFallback(`anthropic:v1:${id}`, TTL.anthropic,
+      const result = await storage.resolveWithStaleFallback(`anthropic:v2:${id}`, TTL.anthropic,
         async () => ({ value: await load(), fetchedAt: Date.now() }), { force })
       apply(result.value.value)
       times.push(result.value.fetchedAt)

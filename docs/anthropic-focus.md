@@ -22,7 +22,7 @@ Research review reasons include new announcements or filings after `reviewedAt`,
 
 1. Inspect Updates & sources for new announcements and SEC filings. Review new financial reports or changes to the share release schedule.
 2. Compare the latest filings with the page. Reconcile revenue periods, run-rate definitions, compute obligations and GAAP and non-GAAP measures. Check for overlap before totaling funding commitments.
-3. Update facts, quarterly values, funding events, source links and review dates in `electron/shared/anthropic.ts`. The November 21, 2026 review incorporated the final prospectus and IPO close. The next review is November 28.
+3. Update facts, quarterly values, funding events, source links and review dates in `electron/shared/anthropic.ts`. The December 28, 2026 review covered the IPO closing 8-K, the Opus 5.6 and Sonnet 5.6 release, the December 10 risk updates and the lock-up schedule. The next review is January 4, 2027, before the January 5 lock-up release.
 4. Inspect any changed document before updating `electron/shared/anthropicReviewedHashes.ts`. Use `anthropicDocumentHash` on the source HTML to fingerprint the main text. When replacing a watched disclosure, update its source entry, fingerprint and probe together.
 5. Run `npm run probe:anthropic -- --live`, `npm run typecheck`, `npm run build`, `npm run probe:anthropic-ui --workspace budget-terminal-desktop` and `npm run probe:mcp`. Keep the three platform launchers on `scripts/launch.cjs`, which builds the desktop and local MCP plugin. Reconnect MCP clients after catalog/schema changes.
 
