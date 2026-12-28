@@ -185,8 +185,17 @@ try {
         check(document.querySelector('[aria-label="Remove page from favorites"]').getAttribute('aria-pressed') === 'true', 'Toolbar favorite toggle stays accessible')
         await click('Remove page from favorites')
         check(document.getElementById('agent-controls').hidden, 'Chat starts with controls tucked away')
+        check(!document.querySelector('.agents-local'), 'The local model bar stays out of the way while a cloud agent is selected')
+        const cloudModel = state.model
+        state.model = 'local/Qwen3.5-9B-Q4_K_M'
+        await client.invalidateQueries({ queryKey: ['agents'] }); await settle()
+        check(document.querySelector('.agents-local')?.textContent.includes('Qwen3.5 9B'), 'A selected local model stays visible without opening Controls')
+        state.model = cloudModel
+        await client.invalidateQueries({ queryKey: ['agents'] }); await settle()
+        await click('Controls')
+        check(!document.getElementById('agent-controls').hidden, 'Controls can be expanded')
         const localModel = document.querySelector('.agents-local')
-        check(localModel && !localModel.closest('#agent-controls') && localModel.textContent.includes('Local model') && localModel.textContent.includes('Qwen3.5 9B'), 'Local model stays visible without opening Controls')
+        check(localModel && !localModel.closest('#agent-controls') && localModel.textContent.includes('Local model') && localModel.textContent.includes('Qwen3.5 9B'), 'Opening Controls shows the local model bar')
         check(localModel.querySelector('button')?.textContent === 'Use local model', 'Use local model is on the page')
         state.cli = { local: { installed: true, signedIn: true, local: true, memory: 'busy' } }
         await client.invalidateQueries({ queryKey: ['agents'] }); await settle()
@@ -198,8 +207,6 @@ try {
         check(commands.at(-1).type === 'unloadLocalModel' && !unload(), 'Unload frees the local model and then goes away')
         commands.length = 0; delete state.cli
         await client.invalidateQueries({ queryKey: ['agents'] }); await settle()
-        await click('Controls')
-        check(!document.getElementById('agent-controls').hidden, 'Controls can be expanded')
         check(document.querySelector('.agents-cli-settings').textContent.includes('Grok Build') && document.querySelector('.agents-cli-settings').textContent.includes('Local model') && document.querySelector('[aria-label="Check Claude Code, Codex, Grok and local models again"]'), 'Grok and local models are listed with Claude Code and Codex')
         check(document.querySelector('[role=switch]').getAttribute('aria-checked') === 'false', 'Autonomy starts off')
         await select('agent-run-limit', '20')
