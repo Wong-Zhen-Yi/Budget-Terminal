@@ -1,9 +1,10 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { z } from 'zod'
 import { listVersions, versionPath } from '../services/backupHistory.js'
 import { AUTOMATIC_BACKUP_FILENAME, EXPORT_SAVED_DATA_TITLE, IMPORT_SAVED_DATA_TITLE } from '../services/automaticBackup.js'
-import type { Envelope, LocalModelSearch, MaintenanceAction, MaintenanceResult, StoredDataVerification, WindowAction } from '../shared/contract.js'
+import type { Envelope, MaintenanceAction, MaintenanceResult, StoredDataVerification } from '../shared/contract.js'
 import { CHANNELS } from '../shared/contract.js'
 import { ok } from '../shared/envelope.js'
 import { yahooProvider } from '../services/provider.js'
@@ -19,7 +20,7 @@ import { agentsCommand, agentsImage, agentsStatus, closeAgents, refreshLocalAgen
 import type { AgentsCommand } from '../shared/agents.js'
 import { rendererCacheFlushed } from '../services/rendererCacheShutdown.js'
 import { notificationsStatus, notificationsCommand, onNotificationClick } from '../services/notificationsHost.js'
-import type { NotificationCommand } from '../shared/notifications.js'
+import { notificationCommandSchema } from '../shared/notifications.js'
 import { startServiceCore } from '../services/core.js'
 import { liveQuoteFeed, startLiveQuoteStream } from '../services/market/index.js'
 import { cloudSyncCommand, cloudSyncStatus } from '../services/cloudSyncHost.js'
@@ -35,6 +36,26 @@ const PHONE_FOREGROUND_MS = 2 * 60_000
 import { isMobileViewportId, type MobileViewportId } from '../shared/mobileAccess.js'
 import { createIdleUpdateBuffer } from '../shared/idleMode.js'
 import { configureIdleMode, idleModeStatus, isDesktopIdle, noteIdleActivity, subscribeIdleMode } from '../services/idleMode.js'
+
+const booleanSchema = z.boolean()
+const localModelSearchSchema = z.union([
+  z.object({ query: z.string().max(300) }).strict(),
+  z.object({ repo: z.string().min(1).max(300) }).strict(),
+])
+const verifyStoredDataSchema = z.object({
+  kind: z.enum(['portfolio', 'personalFinance']),
+  expected: z.record(z.string(), z.unknown()),
+}).strict()
+const maintenanceActionSchema = z.union([
+  z.enum(['exportUserData', 'importUserData', 'clearUserData', 'resetCache', 'listVersions']),
+  z.string().regex(/^restoreVersion:[A-Za-z0-9._-]{1,128}$/),
+])
+const windowActionSchema = z.enum(['minimize', 'maximize', 'close'])
+const externalUrlSchema = z.string().min(1).max(4096)
+const saveTextNameSchema = z.string().min(1).max(256)
+const textPayloadSchema = z.string().max(20_000_000)
+const agentImageIdSchema = z.string().min(1).max(256)
+const positiveIntSchema = z.number().int().positive()
 
 export function registerIpcHandlers(
   isTrustedSender: (event: IpcMainInvokeEvent) => boolean,
@@ -101,9 +122,9 @@ export function registerIpcHandlers(
   handle(CHANNELS.cloudSyncStatus, () => ok(cloudSyncStatus(), 'cloud sync'))
   handle(CHANNELS.cloudSyncCommand, (_event, command) => cloudSyncCommand(command))
   handle(CHANNELS.mobileAccessStatus, () => mobileAccessStatus())
-  handle(CHANNELS.configureMobileAccess, (_event, value) => configureMobileAccess(value))
+  handle(CHANNELS.configureMobileAccess, (_event, value: unknown) => configureMobileAccess(booleanSchema.parse(value)))
   handle(CHANNELS.launchOnStartupStatus, () => launchOnStartupStatus())
-  handle(CHANNELS.configureLaunchOnStartup, (_event, enabled: unknown) => configureLaunchOnStartup(enabled))
+  handle(CHANNELS.configureLaunchOnStartup, (_event, enabled: unknown) => configureLaunchOnStartup(booleanSchema.parse(enabled)))
   const localAgentChanged = () => {
     for (const window of BrowserWindow.getAllWindows()) {
       if (!window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(CHANNELS.localAgentChanged)
@@ -123,7 +144,7 @@ export function registerIpcHandlers(
   })
   handle(CHANNELS.localAgentStatus, () => localRuntime.status())
   handle(CHANNELS.configureLocalAgent, (_event, command: unknown) => localRuntime.configure(command))
-  handle(CHANNELS.searchLocalModels, (_event, request: LocalModelSearch) => localRuntime.search(request))
+  handle(CHANNELS.searchLocalModels, (_event, request: unknown) => localRuntime.search(localModelSearchSchema.parse(request)))
   handle(CHANNELS.launchMobileWindow, async (event, viewport: unknown) => {
     const parent = BrowserWindow.fromWebContents(event.sender)
     if (!parent || !isMobileViewportId(viewport)) throw new Error('Choose a supported mobile viewport size.')
@@ -138,22 +159,22 @@ export function registerIpcHandlers(
   })
   handle(CHANNELS.agentsStatus, () => agentsStatus())
   handle(CHANNELS.notificationsStatus, () => notificationsStatus())
-  handle(CHANNELS.notificationsCommand, (_event, command: NotificationCommand) => notificationsCommand(command))
+  handle(CHANNELS.notificationsCommand, (_event, command: unknown) => notificationsCommand(notificationCommandSchema.parse(command)))
   onNotificationClick(() => {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.notificationClicked)
   })
   handle(CHANNELS.agentsCommand, (_event, command: AgentsCommand) => agentsCommand(command))
-  handle(CHANNELS.agentsImage, (_event, id: string) => agentsImage(id))
+  handle(CHANNELS.agentsImage, (_event, id: unknown) => agentsImage(agentImageIdSchema.parse(id)))
   handle(CHANNELS.mcpStatus, () => getMcpStatus())
   handle(CHANNELS.configureMcp, (_event, policy: unknown) => configureMcp(policy))
   handle(CHANNELS.testMcpConnection, () => testMcpConnection())
-  handle(CHANNELS.cancelMcpCall, (_event, id: number) => cancelMcpCall(id))
+  handle(CHANNELS.cancelMcpCall, (_event, id: unknown) => cancelMcpCall(positiveIntSchema.parse(id)))
   registerServiceHandlers((channel, run) => {
     handle(channel, (_event, request) => run(request))
   })
 
-  handle(CHANNELS.verifyStoredData, async (_event, request: StoredDataVerification): Promise<Envelope<boolean>> =>
-    ok(await verifyStoredData(request), 'portfolio store'),
+  handle(CHANNELS.verifyStoredData, async (_event, request: unknown): Promise<Envelope<boolean>> =>
+    ok(await verifyStoredData(verifyStoredDataSchema.parse(request) as unknown as StoredDataVerification), 'portfolio store'),
   )
 
   /**
@@ -163,7 +184,8 @@ export function registerIpcHandlers(
    */
   handle(
     CHANNELS.maintenance,
-    async (event, action: MaintenanceAction): Promise<Envelope<MaintenanceResult>> => {
+    async (event, rawAction: unknown): Promise<Envelope<MaintenanceResult>> => {
+      const action = maintenanceActionSchema.parse(rawAction) as MaintenanceAction
       const window = BrowserWindow.fromWebContents(event.sender)
       const notify = async (pending: Promise<Envelope<MaintenanceResult>>) => {
         const result = await pending
@@ -224,14 +246,17 @@ export function registerIpcHandlers(
     },
   )
 
-  handle(CHANNELS.openExternal, async (_event, url: string) => {
+  handle(CHANNELS.openExternal, async (_event, rawUrl: unknown) => {
+    const url = externalUrlSchema.parse(rawUrl)
     if (!isSafeExternalUrl(url)) throw new Error('That link cannot be opened.')
     await shell.openExternal(url)
   })
 
   handle(
     CHANNELS.saveText,
-    async (event, suggestedName: string, contents: string): Promise<string | null> => {
+    async (event, rawName: unknown, rawContents: unknown): Promise<string | null> => {
+      const suggestedName = saveTextNameSchema.parse(rawName)
+      const contents = textPayloadSchema.parse(rawContents)
       const window = BrowserWindow.fromWebContents(event.sender)
       const result = window
         ? await dialog.showSaveDialog(window, { defaultPath: downloadFileName(suggestedName) })
@@ -242,8 +267,8 @@ export function registerIpcHandlers(
     },
   )
 
-  handle(CHANNELS.writeClipboard, (_event, contents: string) => {
-    clipboard.writeText(contents)
+  handle(CHANNELS.writeClipboard, (_event, contents: unknown) => {
+    clipboard.writeText(textPayloadSchema.parse(contents))
   })
 
   handle(CHANNELS.exportArticlesPdf, async (event, value: unknown) => {
@@ -271,7 +296,8 @@ export function registerIpcHandlers(
     await openChartWindow(parent, symbol)
   })
 
-  handle(CHANNELS.windowControl, (event, action: WindowAction) => {
+  handle(CHANNELS.windowControl, (event, rawAction: unknown) => {
+    const action = windowActionSchema.parse(rawAction)
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window) return
     if (action === 'minimize') window.minimize()

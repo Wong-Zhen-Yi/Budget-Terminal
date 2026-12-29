@@ -1,0 +1,1 @@
+Tighten Electron IPC and persisted-store Zod validation, unify saved-record schemas, guard against silent numeric coercion, centralize local environment parsing, and layer shared Tailwind theme rules.

@@ -13,6 +13,7 @@ import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
 import { BUILD_CHANNEL, BUILD_COMMIT } from '../buildInfo.js'
+import { isDemoProfile, readDesktopEnv } from './env.js'
 import {
   describePackagedCheck, describePackagedFailure, describeSourceCheck, packagedReady,
   shortCommit, shouldPromptForUpdate, updateChoiceButtons, type UpdateSummary,
@@ -28,9 +29,9 @@ const CHECK_EVERY_MS = 4 * 60 * 60_000
 const requireScript = createRequire(import.meta.url)
 const channel = app.isPackaged ? 'packaged' : 'source'
 const checkoutRoot = resolve(app.getAppPath(), '..', '..')
-const demo = Boolean(process.env.BUDGET_TERMINAL_DEMO_DIR)
+const demo = isDemoProfile()
 // electron-vite dev: the launcher's restart would replace the live session with a production build.
-const devServer = !app.isPackaged && Boolean(process.env.ELECTRON_RENDERER_URL)
+const devServer = !app.isPackaged && Boolean(readDesktopEnv().electronRendererUrl)
 
 let scripts: UpdateScripts | null | undefined
 function updateScripts(): UpdateScripts | null {
@@ -40,10 +41,7 @@ function updateScripts(): UpdateScripts | null {
   return scripts
 }
 
-const skipped = () => {
-  const value = process.env.BUDGET_TERMINAL_SKIP_UPDATES
-  return Boolean(value) && value !== '0'
-}
+const skipped = () => readDesktopEnv().skipUpdates
 
 let status: AppUpdateStatus = {
   channel,

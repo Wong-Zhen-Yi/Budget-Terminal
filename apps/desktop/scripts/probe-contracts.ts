@@ -20,7 +20,10 @@ assert.equal(typed.length, 5)
 
 // Follow every value and type import from the contracts module.
 const seen = new Set<string>()
-const pending = [resolve(import.meta.dirname, '../electron/shared/contracts/index.ts')]
+const pending = [
+  resolve(import.meta.dirname, '../electron/shared/contracts/index.ts'),
+  resolve(import.meta.dirname, '../electron/shared/savedSchemas.ts'),
+]
 while (pending.length) {
   const file = pending.pop()!
   if (seen.has(file)) continue

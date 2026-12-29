@@ -2,6 +2,7 @@ import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { writeFile } from 'node:fs/promises'
 import type { Envelope } from '../shared/contract.js'
+import { readDesktopEnv } from './env.js'
 import { isTrustedRendererUrl } from '../shared/ipcSecurity.js'
 import { TABS } from '../shared/contract.js'
 import { diagnosticLog as log, faultCode, diagnosticDirectory, readDiagnosticLogs } from './diagnosticLog.js'
@@ -73,7 +74,7 @@ export function observeDiagnosticWindow(window: BrowserWindow, rendererUrl: stri
   const trusted = (event: Electron.IpcMainInvokeEvent) => event.sender === contents && event.senderFrame === contents.mainFrame && isTrustedRendererUrl(documentUrl(event.senderFrame.url), documentUrl(rendererUrl))
   const envelope = <T>(data: T, failureReason?: string): Envelope<T> => ({ data,
     meta: { source: 'Local diagnostic logs', freshness: failureReason ? 'failed' : 'fresh', fetchedAt: Date.now(), ...(failureReason ? { failureReason } : {}) }, errors: [] })
-  ipcMain.handle('diagnostics:initial', event => trusted(event) && process.env.BUDGET_TERMINAL_OPEN_DIAGNOSTICS === '1')
+  ipcMain.handle('diagnostics:initial', event => trusted(event) && readDesktopEnv().openDiagnostics)
   ipcMain.handle('diagnostics:read', event => {
     if (!trusted(event)) throw new Error('Untrusted diagnostics request')
     try { return envelope(readDiagnosticLogs(diagnosticDirectory())) }

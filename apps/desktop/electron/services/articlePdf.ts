@@ -1,14 +1,9 @@
 import { BrowserWindow } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { z } from 'zod'
 import { articleFilename } from '../shared/articles.js'
 import type { ArticlePdfRequest, ArticlePdfResult } from '../shared/articles.js'
-
-export const articlePdfRequestSchema = z.object({
-  all: z.boolean(),
-  articles: z.array(z.object({ title: z.string().max(300), html: z.string().min(1).max(8_000_000) })).min(1),
-}).refine(request => request.all || request.articles.length === 1, 'Choose one article for a single PDF export.')
+export { articlePdfRequestSchema } from '../shared/savedSchemas.js'
 
 export async function renderArticlePdf(html: string): Promise<Buffer> {
   const window = new BrowserWindow({

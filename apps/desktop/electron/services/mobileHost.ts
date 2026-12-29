@@ -7,6 +7,7 @@ import { createMobileHttp, type MobileRequest } from './mobileHttp.js'
 import { readMobileTailnet, type MobileTailnet } from './mobileTailscale.js'
 import { liveStatusEvents } from './liveStatusEvents.js'
 import { idleAwareInterval, isAppIdle } from './idleMode.js'
+import { isDemoProfile, readDesktopEnv } from './env.js'
 
 let server: Awaited<ReturnType<typeof createMobileHttp>> | undefined
 let localServer: Awaited<ReturnType<typeof createMobileHttp>> | undefined
@@ -23,21 +24,12 @@ let prepareServices: (() => Promise<void>) | undefined
 let activeRequests = 0
 let lastRequestAt = 0
 const localSetting = () => join(app.getPath('userData'), 'mobile-access.json')
-const demo = () => Boolean(process.env.BUDGET_TERMINAL_DEMO_DIR)
+const demo = () => isDemoProfile()
 // Development builds serve the phone UI from electron-vite's Vite dev server for hot reload.
-const mobileSource = () => ({ devServer: !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined })
-
-/**
- * Probes move the local listeners to other ports so they never meet a running install. The
- * Tailscale setup commands and links always assume the default ports.
- */
-function localPort(name: string, fallback: number) {
-  const value = Number(process.env[name])
-  return Number.isInteger(value) && value >= 1024 && value <= 65535 ? value : fallback
-}
+const mobileSource = () => ({ devServer: !app.isPackaged ? readDesktopEnv().electronRendererUrl : undefined })
 
 export function mobileHttpPort() {
-  return localPort('BUDGET_TERMINAL_MOBILE_PORT', MOBILE_HTTP_PORT)
+  return readDesktopEnv().mobilePort ?? MOBILE_HTTP_PORT
 }
 
 async function refreshTailnet() {
@@ -99,7 +91,7 @@ async function listen() {
   if (stopped || !enabled) return
   try {
     server = await createMobileHttp(join(import.meta.dirname, '../renderer'), lazyRoutes(), {
-      getTailnet: () => tailnet, port: mobileHttpPort(), directPort: localPort('BUDGET_TERMINAL_MOBILE_DIRECT_PORT', MOBILE_DIRECT_LOCAL_PORT),
+      getTailnet: () => tailnet, port: mobileHttpPort(), directPort: readDesktopEnv().mobileDirectPort ?? MOBILE_DIRECT_LOCAL_PORT,
       // A phone refused while idle may be ahead of the slower check; re-check at once so its retry succeeds.
       onRefused: () => { if (isAppIdle()) void refreshTailnet() },
     }, mobileSource())

@@ -5,6 +5,7 @@ import { ok } from '../shared/envelope.js'
 import { normalizeEtfKey } from '../shared/heatmap.js'
 import type { ArticlePdfRequest } from '../shared/articles.js'
 import { notificationCommandSchema, type NotificationCommand, type NotificationsState } from '../shared/notifications.js'
+import { articlePdfRequestSchema } from '../shared/savedSchemas.js'
 import { mobileTelegramCommandSchema, type MobileTelegram, type MobileTelegramCommand } from '../shared/telegram.js'
 import type { ServiceOperationName } from '../shared/operationCatalog.js'
 import { getSharedDispatcher, type MainDispatcher, type ServiceRoute } from './dispatcher.js'
@@ -19,10 +20,6 @@ import { readUserDataBackup } from './automaticBackup.js'
 const verifyInput = z.object({ kind: z.enum(['portfolio', 'personalFinance']), expected: z.record(z.string(), z.unknown()) }).strict()
 const readKey = z.string().min(1).max(100_000)
 const progressBatch = z.array(z.object({ key: readKey, since: z.number().optional() })).max(MOBILE_PROGRESS_BATCH)
-const articlePdfRequestSchema = z.object({
-  all: z.boolean(),
-  articles: z.array(z.object({ title: z.string().max(300), html: z.string().min(1).max(8_000_000) })).min(1),
-}).refine(request => request.all || request.articles.length === 1, 'Choose one article for a single PDF export.')
 
 export interface MobileRoutesHost {
   dispatcher?: MainDispatcher

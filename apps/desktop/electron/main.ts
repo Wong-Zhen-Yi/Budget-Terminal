@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { acquireDataSession } from './services/dataSession.js'
+import { readDesktopEnv } from './services/env.js'
 import { loadRenderer } from './services/rendererStartup.js'
 import { isTrustedRendererUrl } from './shared/ipcSecurity.js'
 import { isSafeExternalUrl } from './services/urls.js'
@@ -45,19 +46,20 @@ if (process.platform === 'win32') {
 
 const dirname = fileURLToPath(new URL('.', import.meta.url))
 const isDev = !app.isPackaged
-const demoDirectory = process.env.BUDGET_TERMINAL_DEMO_DIR
-const mobilePreview = Boolean(demoDirectory) && process.env.BUDGET_TERMINAL_MOBILE_PREVIEW === '1'
+if (process.argv.includes(OPEN_DIAGNOSTICS_FLAG)) process.env.BUDGET_TERMINAL_OPEN_DIAGNOSTICS = '1'
+const desktopEnv = readDesktopEnv()
+const demoDirectory = desktopEnv.demoDir
+const mobilePreview = Boolean(demoDirectory) && desktopEnv.mobilePreview
 // The sign-in entry starts the headless background services (shared/backgroundMode.ts).
 const backgroundLaunch = isBackgroundLaunch(process.argv) && !demoDirectory && !mobilePreview
 // It never draws, so it starts no GPU process. Hidden PDF export windows render in software.
 if (backgroundLaunch) app.disableHardwareAcceleration()
-if (process.argv.includes(OPEN_DIAGNOSTICS_FLAG)) process.env.BUDGET_TERMINAL_OPEN_DIAGNOSTICS = '1'
 const windowTitle = demoDirectory ? 'Budget Terminal Demo' : 'Budget Terminal'
 if (process.platform === 'darwin') app.setName('Budget Terminal')
 if (demoDirectory) {
   const roaming = join(demoDirectory, 'roaming')
   if (process.env.APPDATA !== roaming || process.env.LOCALAPPDATA !== join(demoDirectory, 'local') ||
-      process.env.BUDGET_TERMINAL_DATA_DIR !== join(roaming, 'BudgetTerminalElectron') ||
+      desktopEnv.dataDir !== join(roaming, 'BudgetTerminalElectron') ||
       process.env.CODEX_HOME !== join(demoDirectory, 'codex') || process.env.CLAUDE_CONFIG_DIR !== join(demoDirectory, 'claude') ||
       process.env.GROK_HOME !== join(demoDirectory, 'grok')) {
     throw new Error('Demo profile is incomplete. Start it from the Budget Terminal demo launcher.')
@@ -68,16 +70,16 @@ if (demoDirectory) {
 }
 startDiagnostics()
 // Isolate Electron's instance lock and browser profile with explicit data overrides.
-if (process.env.BUDGET_TERMINAL_DATA_DIR) {
-  const profile = join(process.env.BUDGET_TERMINAL_DATA_DIR, 'electron-profile')
+if (desktopEnv.dataDir) {
+  const profile = join(desktopEnv.dataDir, 'electron-profile')
   app.setPath('userData', profile)
   app.setPath('sessionData', profile)
 }
 const localMobileAvailable = !demoDirectory
 let openMobileOnStartup = localMobileAvailable && !backgroundLaunch &&
-  (process.env.BUDGET_TERMINAL_OPEN_MOBILE === '1' || process.argv.includes(OPEN_MOBILE_FLAG))
+  (desktopEnv.openMobile || process.argv.includes(OPEN_MOBILE_FLAG))
 const instanceRequest: InstanceRequest = {
-  openDiagnostics: process.env.BUDGET_TERMINAL_OPEN_DIAGNOSTICS === '1', openMobile: openMobileOnStartup, background: backgroundLaunch,
+  openDiagnostics: desktopEnv.openDiagnostics, openMobile: openMobileOnStartup, background: backgroundLaunch,
 }
 const ownsInstance = app.requestSingleInstanceLock(instanceRequest)
 if (!ownsInstance) app.quit()

@@ -13,6 +13,10 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+@keyframes reload-progress-sweep { to { transform: translateX(185%); } }
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+
+@layer components {
 .terminal-button {
   transition:
     color 150ms ease,
@@ -110,7 +114,6 @@
   width: 35%;
   animation: reload-progress-sweep 1s ease-in-out infinite alternate;
 }
-@keyframes reload-progress-sweep { to { transform: translateX(185%); } }
 @media (prefers-reduced-motion: reduce) {
   .reload-button__fill { transition: none; }
   .reload-button__fill[data-waiting] { animation: none; }
@@ -203,7 +206,6 @@
 .auth-popup-pending { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 12px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface-raised); text-align: center; }
 .auth-popup-pending p { font-size: 13px; color: var(--color-text-muted); }
 .auth-popup-spinner { width: 18px; height: 18px; border: 2px solid var(--color-border-strong); border-top-color: var(--color-text); border-radius: 50%; animation: auth-spin .8s linear infinite; }
-@keyframes auth-spin { to { transform: rotate(360deg); } }
 .auth-popup :focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 3px; }
 
 @media (max-height: 740px), (max-width: 480px) {
@@ -222,6 +224,7 @@
   @starting-style {
     .auth-popup { transform: none; }
   }
+}
 }
 
 /*
@@ -266,6 +269,7 @@
   --text-sm--line-height: 1.5rem;
 }
 
+@layer base {
 html,
 body,
 #root {
@@ -314,6 +318,7 @@ body {
 
 *::-webkit-scrollbar-corner {
   background: transparent;
+}
 }
 
 @utility drag-region {

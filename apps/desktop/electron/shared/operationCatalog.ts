@@ -230,10 +230,23 @@ export type ServiceOperationName = keyof typeof SERVICE_OPERATIONS
 /** A way of reaching the operations. Each one offers the operations its catalog flag allows. */
 export type ServiceTransport = keyof ServiceOperationSpec['transports']
 
-// Compile-time guard: every service operation name must exist on DesktopApi.
+// Compile-time guards: every catalog entry must agree with DesktopApi method names and arities.
 type _AssertServiceOperationsOnDesktopApi = ServiceOperationName extends keyof DesktopApi ? true : never
 const _assertServiceOperationsOnDesktopApi: _AssertServiceOperationsOnDesktopApi = true
 void _assertServiceOperationsOnDesktopApi
+
+type ApiFn<K extends keyof DesktopApi> = Extract<NonNullable<DesktopApi[K]>, (...args: never[]) => unknown>
+type ExpectedRequestArity<K extends ServiceOperationName> =
+  Parameters<ApiFn<K>> extends []
+    ? 'none'
+    : [] extends Parameters<ApiFn<K>>
+      ? 'optional'
+      : 'required'
+type _AssertServiceRequestArities = {
+  [K in ServiceOperationName]: typeof SERVICE_OPERATIONS[K]['request'] extends ExpectedRequestArity<K> ? true : never
+}[ServiceOperationName]
+const _assertServiceRequestArities: _AssertServiceRequestArities = true
+void _assertServiceRequestArities
 
 export const SERVICE_OPERATION_NAMES = Object.keys(SERVICE_OPERATIONS) as ServiceOperationName[]
 
@@ -339,3 +352,30 @@ export const EVENT_SUBSCRIPTIONS = {
   onIdleModeChanged: { channel: CHANNELS.idleModeChanged, withPayload: true },
   onLocalAgentChanged: { channel: CHANNELS.localAgentChanged, withPayload: false },
 } as const satisfies Record<string, { channel: string; withPayload: boolean }>
+
+type ShellInvokeName = keyof typeof SHELL_INVOKE_CHANNELS
+type EventSubscriptionName = keyof typeof EVENT_SUBSCRIPTIONS
+
+type _AssertShellChannelsOnDesktopApi = ShellInvokeName extends keyof DesktopApi ? true : never
+const _assertShellChannelsOnDesktopApi: _AssertShellChannelsOnDesktopApi = true
+void _assertShellChannelsOnDesktopApi
+
+type _AssertShellArities = {
+  [K in ShellInvokeName]: Parameters<ApiFn<K>>['length'] extends typeof SHELL_INVOKE_CHANNELS[K]['arity'] ? true : never
+}[ShellInvokeName]
+const _assertShellArities: _AssertShellArities = true
+void _assertShellArities
+
+type _AssertEventsOnDesktopApi = EventSubscriptionName extends keyof DesktopApi ? true : never
+const _assertEventsOnDesktopApi: _AssertEventsOnDesktopApi = true
+void _assertEventsOnDesktopApi
+
+type ListenerHasPayload<K extends EventSubscriptionName> =
+  Parameters<ApiFn<K>>[0] extends (...args: infer ListenerArgs) => unknown
+    ? ListenerArgs extends [] ? false : true
+    : never
+type _AssertEventPayloads = {
+  [K in EventSubscriptionName]: typeof EVENT_SUBSCRIPTIONS[K]['withPayload'] extends ListenerHasPayload<K> ? true : never
+}[EventSubscriptionName]
+const _assertEventPayloads: _AssertEventPayloads = true
+void _assertEventPayloads

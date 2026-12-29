@@ -2,6 +2,7 @@ import { app, safeStorage } from 'electron'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { TelegramService, telegramConfigSchema } from './telegram.js'
+import { isDemoProfile } from './env.js'
 import { telegramMobileLink } from './mobileHost.js'
 
 /**
@@ -32,7 +33,7 @@ export function registerTelegramWorkerFlush(flush: () => Promise<void>) {
 }
 
 function defaultRestart() {
-  if (process.env.BUDGET_TERMINAL_DEMO_DIR) return undefined
+  if (isDemoProfile()) return undefined
   return () => {
     if (restartHandler) {
       restartHandler()

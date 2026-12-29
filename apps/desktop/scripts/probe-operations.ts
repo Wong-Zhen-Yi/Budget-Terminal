@@ -27,6 +27,8 @@ const { createMainDispatcher } = await import('../electron/services/dispatcher.j
 const { createServiceRoutes } = await import('../electron/mcp/routes.js')
 const { createMobileRoutes } = await import('../electron/services/mobileRoutes.js')
 const { MobileDownload, MobileRequestError } = await import('../electron/services/mobileHttp.js')
+const { OperationRequestError, parseDesktopOperationRequest } = await import('../electron/services/operationRequests.js')
+const { readDesktopEnv } = await import('../electron/services/env.js')
 const { observeSource } = await import('../electron/services/sourceHealth.js')
 const { mcpExecution } = await import('../electron/services/mcpContext.js')
 const { operations } = await import('../mcp/operations.js')
@@ -330,7 +332,50 @@ try {
   assert.equal((await mobile('mobile:telegram', []) as { botUsername: string }).botUsername, 'fixture')
   assert.equal((await mobile('mobile:backup', []) as Buffer).toString('utf8'), '{"backup":true}')
 
-  console.log(`PASS: operation catalog (${SERVICE_OPERATION_NAMES.length} ops, ${FORCE_RELOAD_OPERATIONS.size} reload reads, ${MOBILE_SERVICE_OPERATIONS.length} mobile routes), createApi bridge, main-process dispatch seam, source envelopes, and offline mobile routes`)
+  // 6. Desktop IPC request validation: undefined stripping, finite-number guard, and desktop-only routes.
+  assert.deepEqual(
+    parseDesktopOperationRequest('quotes', { holdings: ['AAPL'], force: undefined, background: true, backgroundOrder: 3 }),
+    { holdings: ['AAPL'], background: true, backgroundOrder: 3 },
+  )
+  assert.throws(
+    () => parseDesktopOperationRequest('mutatePortfolio', { type: 'setCash', portfolioId: 'p1', cashBalance: Number.NaN }),
+    OperationRequestError,
+    'Non-finite numbers must be rejected at the desktop IPC boundary',
+  )
+  assert.throws(
+    () => parseDesktopOperationRequest('fx', 'not-an-object'),
+    OperationRequestError,
+    'Non-object payloads for object operations must be rejected',
+  )
+  assert.equal(parseDesktopOperationRequest('startupPriority', 4), 4)
+  assert.equal(parseDesktopOperationRequest('startupPriority', null), null)
+  assert.throws(() => parseDesktopOperationRequest('startupPriority', -1), OperationRequestError)
+  assert.deepEqual(
+    parseDesktopOperationRequest('mutateMarketApiKeys', { type: 'remove', provider: 'finnhub' }),
+    { type: 'remove', provider: 'finnhub' },
+  )
+  assert.throws(() => parseDesktopOperationRequest('mutateMarketApiKeys', { type: 'remove', provider: 'unknown' }), OperationRequestError)
+  assert.throws(() => parseDesktopOperationRequest('configureCache', { rendererMiB: 1, marketMiB: 256, assetsMiB: 64, retentionDays: 7 }), OperationRequestError)
+  assert.equal(parseDesktopOperationRequest('pageProgress', 'read:key'), 'read:key')
+  assert.throws(() => parseDesktopOperationRequest('pageProgress', ''), OperationRequestError)
+  assert.equal(parseDesktopOperationRequest('heatmapProgress', 'SPY'), 'SPY')
+  assert.throws(() => parseDesktopOperationRequest('heatmapProgress', 'x'.repeat(60)), OperationRequestError)
+
+  // 7. Zod-backed local desktop env helper.
+  const parsedEnv = readDesktopEnv({
+    BUDGET_TERMINAL_DEMO_DIR: '/tmp/demo',
+    BUDGET_TERMINAL_MOBILE_PREVIEW: '1',
+    BUDGET_TERMINAL_SKIP_UPDATES: '0',
+    BUDGET_TERMINAL_MOBILE_PORT: '18443',
+  })
+  assert.equal(parsedEnv.demoDir, '/tmp/demo')
+  assert.equal(parsedEnv.mobilePreview, true)
+  assert.equal(parsedEnv.skipUpdates, false)
+  assert.equal(parsedEnv.mobilePort, 18443)
+  assert.equal(readDesktopEnv({ BUDGET_TERMINAL_SKIP_UPDATES: '1', BUDGET_TERMINAL_MOBILE_PORT: '80' }).skipUpdates, true)
+  assert.equal(readDesktopEnv({ BUDGET_TERMINAL_MOBILE_PORT: '80' }).mobilePort, undefined)
+
+  console.log(`PASS: operation catalog (${SERVICE_OPERATION_NAMES.length} ops, ${FORCE_RELOAD_OPERATIONS.size} reload reads, ${MOBILE_SERVICE_OPERATIONS.length} mobile routes), createApi bridge, main-process dispatch seam, desktop IPC validation, source envelopes, and offline mobile routes`)
 } finally {
   cache.close()
   await rm(directory, { recursive: true, force: true })

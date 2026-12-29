@@ -29,6 +29,7 @@ import {
   MAX_PORTFOLIOS,
 } from '../shared/contract.js'
 import { INPUT_LIMITS, validateTickerSymbol } from '../shared/inputValidation.js'
+import { strictStoredNumber, userDataStrictSchema } from '../shared/savedSchemas.js'
 
 /**
  * Today as a civil date in the machine's own zone, which is what `date.today()` is.
@@ -52,9 +53,9 @@ function todayIso(now = new Date()): string {
 /* -------------------------------------------------------------- the document */
 
 const holdingSchema = z.object({
-  ticker: z.string(),
-  shares: z.number().finite().catch(0),
-  avgPrice: z.number().finite().catch(0),
+  ticker: z.string().default(''),
+  shares: strictStoredNumber.default(0),
+  avgPrice: strictStoredNumber.default(0),
   includeInWeight: z.boolean().catch(true),
 })
 
@@ -63,9 +64,9 @@ const optionSchema = z.object({
   ticker: z.string().catch(''),
   strategy: z.string().catch('Calls'),
   expiry: z.string().catch(''),
-  strike: z.number().finite().catch(0),
-  contracts: z.number().finite().catch(1),
-  premium: z.number().finite().catch(0),
+  strike: strictStoredNumber.default(0),
+  contracts: strictStoredNumber.default(1),
+  premium: strictStoredNumber.default(0),
   status: z.string().catch('Open'),
   openDate: z.string().catch(''),
 })
@@ -73,13 +74,13 @@ const optionSchema = z.object({
 const portfolioSchema = z.object({
   id: z.string(),
   name: z.string(),
-  tickers: z.array(z.string()).catch([]),
-  holdings: z.record(z.string(), holdingSchema).catch({}),
-  cashBalance: z.number().finite().catch(0),
-  marginDebt: z.number().finite().catch(0),
+  tickers: z.array(z.string()).default([]),
+  holdings: z.record(z.string(), holdingSchema).default({}),
+  cashBalance: strictStoredNumber.default(0),
+  marginDebt: strictStoredNumber.default(0),
   includeCashInWeight: z.boolean().catch(true),
   // Live marks are not persisted; only the contract the user entered is.
-  options: z.array(optionSchema).catch([]),
+  options: z.array(optionSchema).default([]),
 })
 
 /* The Personal Finance book. Mirrors `_normalize_networth_payload` in the PySide6
@@ -88,29 +89,29 @@ const portfolioSchema = z.object({
 const entrySchema = z.object({
   id: z.string().catch(''),
   desc: z.string().catch(''),
-  amount: z.coerce.number().finite().catch(0),
+  amount: strictStoredNumber,
 })
 
 const billSchema = z.object({
   id: z.string().catch(''),
   desc: z.string().catch('Recurring Bill'),
-  amount: z.coerce.number().finite().catch(0),
+  amount: strictStoredNumber,
   frequency: z.enum(['monthly', 'yearly']).catch('monthly'),
   currency: z.enum(['SGD', 'USD']).catch('SGD'),
 })
 
 const goalSchema = z.object({
   title: z.string().catch('Net Worth Goal'),
-  targetAmount: z.coerce.number().finite().catch(0),
+  targetAmount: strictStoredNumber.default(0),
   currency: z.enum(['SGD', 'USD']).catch('SGD'),
 })
 
 const personalFinanceSchema = z.object({
-  cash: z.array(entrySchema).catch([]),
-  debt: z.array(entrySchema).catch([]),
-  recurringBills: z.array(billSchema).catch([]),
+  cash: z.array(entrySchema).default([]),
+  debt: z.array(entrySchema).default([]),
+  recurringBills: z.array(billSchema).default([]),
   totalsCurrency: z.enum(['SGD', 'USD']).catch('SGD'),
-  goal: goalSchema.catch({ title: 'Net Worth Goal', targetAmount: 0, currency: 'SGD' }),
+  goal: goalSchema.default({ title: 'Net Worth Goal', targetAmount: 0, currency: 'SGD' }),
 })
 
 const chartsWatchlistsSchema = z.object({
@@ -127,7 +128,7 @@ const documentSchema = z.object({
   activeId: z.string().nullable().catch(null),
   mainId: z.string().nullable().catch(null),
   order: z.array(z.string()).catch([]),
-  portfolios: z.record(z.string(), portfolioSchema).catch({}),
+  portfolios: z.record(z.string(), portfolioSchema),
   // Optional so a v1 document parses; its absence is the signal to backfill from the
   // PySide6 store rather than to start the page empty.
   personalFinance: personalFinanceSchema.optional(),
@@ -139,58 +140,9 @@ type StoredDocument = z.infer<typeof documentSchema>
 
 const STORE_VERSION = 2
 
-// Imports must fail on missing or malformed data instead of applying the recovery
-// defaults used when reading an older local store.
-const importEntrySchema = z.object({ id: z.string(), desc: z.string(), amount: z.number().finite() })
-const importDocumentSchema = z.object({
-  chartsWatchlists: chartsWatchlistsSchema.optional(),
-  version: z.number().int().min(1).max(STORE_VERSION),
-  activeId: z.string().nullable(),
-  mainId: z.string().nullable(),
-  order: z.array(z.string()),
-  portfolios: z.record(z.string(), z.object({
-    id: z.string(),
-    name: z.string(),
-    tickers: z.array(z.string()),
-    holdings: z.record(z.string(), z.object({
-      ticker: z.string(),
-      shares: z.number().finite(),
-      avgPrice: z.number().finite(),
-      includeInWeight: z.boolean(),
-    })),
-    cashBalance: z.number().finite(),
-    marginDebt: z.number().finite(),
-    includeCashInWeight: z.boolean(),
-    options: z.array(z.object({
-      rowId: z.string(),
-      ticker: z.string(),
-      strategy: z.string(),
-      expiry: z.string(),
-      strike: z.number().finite(),
-      contracts: z.number().finite(),
-      premium: z.number().finite(),
-      status: z.string(),
-      openDate: z.string(),
-    })),
-  })),
-  // Version 1 backups predate the finance book.
-  personalFinance: z.object({
-    cash: z.array(importEntrySchema),
-    debt: z.array(importEntrySchema),
-    recurringBills: z.array(importEntrySchema.extend({
-      frequency: z.enum(['monthly', 'yearly']),
-      currency: z.enum(['SGD', 'USD']),
-    })),
-    totalsCurrency: z.enum(['SGD', 'USD']),
-    goal: z.object({
-      title: z.string(),
-      targetAmount: z.number().finite(),
-      currency: z.enum(['SGD', 'USD']),
-    }),
-  }).optional(),
-}).refine((document) => document.version === 1 || document.personalFinance !== undefined, {
-  message: 'The backup is missing its personal finance book.',
-})
+// Imports share the exact strict contract used by cloud snapshots so local imports and
+// cloud sync cannot drift on numeric bounds, ID uniqueness, or referential integrity.
+const importDocumentSchema = userDataStrictSchema
 
 function emptyFinance(): StoredFinance {
   return {
@@ -405,6 +357,13 @@ export function resetStoreCache(): void {
 /** Repair anything the schema let through: dangling ids, orphan entries, stale order. */
 function normalize(document: StoredDocument): StoredDocument {
   document.version = STORE_VERSION
+  if (document.chartsWatchlists) {
+    document.chartsWatchlists = {
+      watchlist: normalizeSymbols(document.chartsWatchlists.watchlist),
+      multiCustomSymbols: normalizeSymbols(document.chartsWatchlists.multiCustomSymbols),
+      multiOrder: normalizeSymbols(document.chartsWatchlists.multiOrder),
+    }
+  }
   document.personalFinance = normalizeFinance(document.personalFinance)
   const known = Object.keys(document.portfolios)
   const order = document.order.filter((id) => known.includes(id))
@@ -543,7 +502,9 @@ export async function verifyStoredData(request: StoredDataVerification): Promise
   const path = storePath()
   const raw = await readFile(path, 'utf8')
   await keepOwnerOnly(path)
-  const document = importDocumentSchema.parse(JSON.parse(raw))
+  const parsed = importDocumentSchema.safeParse(JSON.parse(raw))
+  if (!parsed.success) return false
+  const document = parsed.data
   if (request.kind === 'personalFinance') {
     return isDeepStrictEqual(
       personalFinanceSchema.parse(request.expected),

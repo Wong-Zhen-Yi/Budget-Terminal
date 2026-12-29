@@ -5,6 +5,7 @@ import { app } from 'electron'
 
 import type { LaunchOnStartupStatus } from '../shared/contract.js'
 import { BACKGROUND_FLAG } from '../shared/backgroundMode.js'
+import { isDemoProfile } from './env.js'
 import { autostartEnabled, autostartFile, setAutostart } from './linuxAutostart.js'
 import {
   BACKGROUND_SERVICE_NAME,
@@ -34,7 +35,7 @@ function legacyLoginItem() {
 }
 
 function unavailableReason(): string | undefined {
-  if (process.env.BUDGET_TERMINAL_DEMO_DIR) return 'Demo profiles cannot open at sign-in.'
+  if (isDemoProfile()) return 'Demo profiles cannot open at sign-in.'
   if (process.platform !== 'win32' && process.platform !== 'linux') return 'Available on Windows and Linux.'
   return undefined
 }

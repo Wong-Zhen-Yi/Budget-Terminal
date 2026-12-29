@@ -93,7 +93,11 @@ async function regressionChecks(): Promise<void> {
   await writeFile(storePath(), disk, 'utf8')
   const damaged = JSON.parse(disk)
   damaged.portfolios.portfolio_1.holdings = { AAPL: { shares: 'broken' } }
-  for (const invalid of [{}, { unrelated: true }, damaged]) {
+  const negativeCash = JSON.parse(disk)
+  negativeCash.personalFinance.cash[0].amount = -10
+  const duplicateFinanceIds = JSON.parse(disk)
+  duplicateFinanceIds.personalFinance.debt = [{ id: duplicateFinanceIds.personalFinance.cash[0].id, desc: 'Dup', amount: 5 }]
+  for (const invalid of [{}, { unrelated: true }, damaged, negativeCash, duplicateFinanceIds]) {
     await assert.rejects(importUserData(invalid), /valid holdings store/)
     assert.deepEqual(await exportUserData(), baseline)
     assert.equal(await readFile(storePath(), 'utf8'), disk)
@@ -107,7 +111,7 @@ async function regressionChecks(): Promise<void> {
     for (const write of [
       () => mutatePortfolios({ type: 'setCash', portfolioId: 'portfolio_1', cashBalance: 999 }),
       () => mutatePersonalFinance({ type: 'addEntry', category: 'cash' }),
-      () => importUserData({ ...JSON.parse(disk), portfolios: {}, order: [] }),
+      () => importUserData({ ...JSON.parse(disk), portfolios: {}, order: [], activeId: null, mainId: null }),
       () => clearUserData(),
     ]) {
       await assert.rejects(write())
@@ -150,6 +154,24 @@ async function regressionChecks(): Promise<void> {
   assert.equal(damagedCopies.length, 1, 'A damaged holdings file is copied aside before the empty book replaces it')
   assert.equal(await readFile(join(storeDir, damagedCopies[0]), 'utf8'), '{broken')
   assert.equal(JSON.parse(await readFile(storePath(), 'utf8')).version, 2)
+
+  // Corrupted numeric fields must quarantine instead of silently coercing to 0 or 1.
+  for (const corruptAmount of ['', null, false, true, 'broken']) {
+    const corrupt = JSON.parse(disk)
+    corrupt.personalFinance.cash[0].amount = corruptAmount
+    const raw = JSON.stringify(corrupt)
+    await writeFile(storePath(), raw, 'utf8')
+    resetStoreCache()
+    assert.equal((await readPersonalFinance()).cash.length, 0)
+    const copies = (await readdir(storeDir)).filter(name => name.startsWith('portfolio.json.damaged-'))
+    assert(copies.length >= 2, `Corrupt numeric value ${JSON.stringify(corruptAmount)} must quarantine portfolio.json`)
+  }
+  const legacyDecimal = JSON.parse(disk)
+  legacyDecimal.personalFinance.cash[0].amount = '123.45'
+  await writeFile(storePath(), JSON.stringify(legacyDecimal), 'utf8')
+  resetStoreCache()
+  assert.equal((await readPersonalFinance()).cash[0].amount, 123.45, 'Legacy plain decimal strings remain readable')
+
   await clearUserData()
   console.log('Store regressions passed: import validation, save failures, concurrent initialization/backfill and retry.')
 }
