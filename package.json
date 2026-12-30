@@ -147,7 +147,7 @@
     },
     "cross-spawn": "^7.1.2",
     "glob": "^14.0.9",
-    "minimatch": "^11.0.12",
+    "minimatch": "^11.0.31",
     "minimatch@11": "^11.0.12",
     "tar": "^8.1.6",
     "ts-json-schema-generator": {
