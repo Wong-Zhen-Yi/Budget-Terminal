@@ -233,6 +233,10 @@ try {
       const stats = { symbol: request.symbol ?? 'AAPL', price: 123.45, absChange: -2.5, change: -1.98,
         open: 124, high: 125, low: 123, close: 123.45, volume: 100, currency: restoredCurrency ? 'EUR' : 'USD', longName: 'Synthetic quote' }
       if (method === 'stocks') { data.chart.stats = stats; data.chart.candles = candles }
+      if (method === 'tickerSearch') data.results = request.query === 'BERKSHIRE' ? [
+        { symbol: 'BRK-A', catSymbol: 'BRK A', name: 'Berkshire Hathaway Class A', exchange: 'NYSE' },
+        { symbol: 'BRK-B', catSymbol: 'BRK B', name: 'Berkshire Hathaway Class B', exchange: 'NYSE' },
+      ] : []
       if (method === 'chart') data.stats = stats
       if (method === 'chartsHistory') data.stats = { ...stats, currency: restoredCurrency ? 'GBp' : 'USD' }
       if ('expiry' in data) data.expiry = request.expiry || '2026-12-18'
@@ -904,6 +908,29 @@ try {
           check(research, 'Populated portfolio research handoff missing')
           research.click(); await wait(); await wait()
           check(visiblePage('stocks') && useStocksPage.getState().symbol === 'AAPL', 'Portfolio ticker handoff did not select Stocks/AAPL')
+          const ticker = visiblePage('stocks').querySelector('[aria-label="Stock ticker"]')
+          const typeTicker = async value => {
+            ticker.focus()
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(ticker, value)
+            ticker.dispatchEvent(new Event('input', { bubbles: true }))
+            await paint()
+          }
+          const press = key => ticker.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+          const matches = () => document.querySelectorAll('[aria-label="FINRA CAT ticker matches"] [role=option]')
+          await typeTicker('berkshire')
+          check(matches().length === 2 && matches()[1].textContent.includes('NYSE'), 'Missing CAT company matches or exchange')
+          press('ArrowDown'); await wait()
+          press('ArrowDown'); await wait()
+          await window.captureFixture('ticker-search')
+          press('Enter'); await wait()
+          check(useStocksPage.getState().symbol === 'BRK-B' && !matches().length, 'Keyboard selection did not load the chosen class')
+          await typeTicker('berkshire')
+          matches()[0].click(); await wait()
+          check(useStocksPage.getState().symbol === 'BRK-A', 'Click did not load the chosen ticker')
+          await typeTicker('D05.SI')
+          press('Escape'); await wait()
+          ticker.form.requestSubmit(); await wait()
+          check(useStocksPage.getState().symbol === 'D05.SI', 'Direct entry must work outside CAT')
           coverage.find(row => row.page === 'portfolio').tickerHandoff = 'Research AAPL → Stocks/AAPL'
           await window.reportFixture(coverage)
         }

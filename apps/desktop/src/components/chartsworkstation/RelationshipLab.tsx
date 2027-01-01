@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import type { ChartsRelationshipPayload, ChartsRelationshipPoint, ChartsRelationshipRange, ChartsRollingWindow, Envelope, EnvelopeMeta } from '@shared/contract'
 import { useChartsRelationship } from '@/api/chartsQueries'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { useChartsStore } from '@/stores/charts'
 
@@ -49,9 +50,9 @@ export function RelationshipLab({ onStatus }: { onStatus: (meta: EnvelopeMeta | 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 pt-2 pb-3">
       <form className="flex shrink-0 flex-wrap items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1.5" onSubmit={(event) => { event.preventDefault(); analyze() }}>
-        <input value={left} onChange={(event) => setLeft(event.target.value)} aria-label="Left ticker" className={`${FIELD} w-24 uppercase`} />
+        <TickerInput value={left} onValueChange={setLeft} aria-label="Left ticker" className={`${FIELD} w-24 uppercase`} />
         <Button className={CONTROL} onClick={() => { setLeft(right); setRight(left); setRelationship([right.trim().toUpperCase(), left.trim().toUpperCase()]) }}>Swap</Button>
-        <input value={right} onChange={(event) => setRight(event.target.value)} aria-label="Right ticker" className={`${FIELD} w-24 uppercase`} />
+        <TickerInput value={right} onValueChange={setRight} aria-label="Right ticker" className={`${FIELD} w-24 uppercase`} />
         <select value={range} aria-label="Relationship range" onChange={(event) => setRelationship(symbols, event.target.value as ChartsRelationshipRange)} className={FIELD}>{(['1M', '3M', '6M', '1Y', '5Y', 'Max'] as const).map((value) => <option key={value}>{value}</option>)}</select>
         <select value={rollingWindow} aria-label="Rolling correlation window" onChange={(event) => setRelationship(symbols, undefined, Number(event.target.value) as ChartsRollingWindow)} className={FIELD}>{([30, 60, 120, 252] as const).map((value) => <option key={value} value={value}>{value}D corr</option>)}</select>
         <Button className={CONTROL} variant="accent" type="submit" disabled={!left.trim() || !right.trim() || left.trim().toUpperCase() === right.trim().toUpperCase()}>Analyze</Button>

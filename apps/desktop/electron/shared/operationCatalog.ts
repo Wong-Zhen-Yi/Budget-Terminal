@@ -211,6 +211,7 @@ export const SERVICE_OPERATIONS = {
   polymarket: managedRead(CHANNELS.polymarket, { forceReload: true }),
   politicsPage: managedRead(CHANNELS.politicsPage, { forceReload: true }),
   politicsExport: managedRead(CHANNELS.politicsExport),
+  tickerSearch: managedRead(CHANNELS.tickerSearch, { forceReload: true }),
   stocks: managedRead(CHANNELS.stocks, { forceReload: true, progressive: true }),
   discoveryUniverse: managedRead(CHANNELS.discoveryUniverse, { request: 'none' }),
   discovery: managedRead(CHANNELS.discovery),

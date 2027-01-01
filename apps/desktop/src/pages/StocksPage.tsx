@@ -8,6 +8,7 @@ import { api } from '@/api/client'
 import { useRefreshStocks, useStocks } from '@/api/stocksQueries'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
 import { StocksChart } from '@/components/stocks/StocksChart'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { Panel, PanelMessage } from '@/components/ui/Panel'
@@ -142,12 +143,15 @@ export function StocksPage({
   const activeCandle = hovered ?? payload?.chart.candles.at(-1) ?? null
   const stats = payload?.chart.stats ?? null
   const up = (stats?.absChange ?? 0) >= 0
-  const busy = manualLoading || query.isFetching
+  const busy = (manualLoading || query.isFetching) && draft.trim().toUpperCase() === symbol
 
   const resizeMain = useCallback((divider: 0 | 1, clientX: number) => {
     const bounds = mainRef.current?.getBoundingClientRect()
     if (!bounds) return
-    setMainSizes(resizeTriplet(mainSizes, divider, clientX - bounds.left, bounds.width - 8, [300, 300, 360]))
+    // The workspace has 4px padding and two 4px dividers.
+    const width = bounds.width - 8
+    const panel = Math.min(300, width * 0.31)
+    setMainSizes(resizeTriplet(mainSizes, divider, clientX - bounds.left - 4, width - 8, [panel, panel, Math.min(360, width * 0.36)]))
   }, [mainSizes, setMainSizes])
   const resizeLeft = useCallback((divider: 0 | 1, clientY: number) => {
     const bounds = leftRef.current?.getBoundingClientRect()
@@ -172,7 +176,7 @@ export function StocksPage({
 
   return (
     <div ref={mainRef} className="stocks-workspace flex min-h-0 flex-1 gap-0 p-1">
-      <div className="flex min-h-0 min-w-[300px] flex-col gap-1" style={{ flexGrow: mainSizes[0], flexBasis: 0 }}>
+      <div className="flex min-h-0 min-w-[min(300px,31%)] flex-col gap-1" style={{ flexGrow: mainSizes[0], flexBasis: 0 }}>
         <TickerPanel
           draft={draft}
           busy={busy}
@@ -198,7 +202,7 @@ export function StocksPage({
 
       <ResizeHandle orientation="vertical" onDrag={(position) => resizeMain(0, position)} />
 
-      <div className="flex min-h-0 min-w-[300px] flex-col" style={{ flexGrow: mainSizes[1], flexBasis: 0 }}>
+      <div className="flex min-h-0 min-w-[min(300px,31%)] flex-col" style={{ flexGrow: mainSizes[1], flexBasis: 0 }}>
         <div ref={middleRef} className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-col" style={{ flexGrow: middleSizes[0], flexBasis: 0 }}>
             <NewsPanel rows={payload?.news ?? []} loading={query.isLoading} warning={warningOf(query.data, 'News')} />
@@ -216,7 +220,7 @@ export function StocksPage({
 
       <ResizeHandle orientation="vertical" onDrag={(position) => resizeMain(1, position)} />
 
-      <section className="stocks-price-chart flex min-h-0 min-w-[360px] flex-col overflow-hidden border border-border bg-surface" style={{ flexGrow: mainSizes[2], flexBasis: 0 }}>
+      <section className="stocks-price-chart flex min-h-0 min-w-[min(360px,36%)] flex-col overflow-hidden border border-border bg-surface" style={{ flexGrow: mainSizes[2], flexBasis: 0 }}>
         <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-2 py-1">
           <span className="text-sm font-semibold text-text">{payload?.symbol ?? symbol}</span>
           <span className="num text-sm font-semibold text-text">{quotePrice(stats?.price, stats?.currency)}</span>
@@ -224,7 +228,7 @@ export function StocksPage({
           <span className={`num text-2xs ${up ? 'text-up' : 'text-down'}`}>
             {signedQuotePrice(stats?.absChange, stats?.currency)} ({stats ? `${stats.change >= 0 ? '+' : ''}${stats.change.toFixed(2)}%` : '--'})
           </span>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex flex-wrap items-center gap-1">
             {STOCKS_RANGE_PRESETS.map((range) => (
               <Button key={range} variant="toggle" active={rangePreset === range} className="w-10 px-1" onClick={() => setRangePreset(range)}>{range}</Button>
             ))}
@@ -232,7 +236,7 @@ export function StocksPage({
             <Button variant="toggle" active={mfiEnabled} onClick={toggleMfi}>MFI</Button>
           </div>
         </header>
-        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-2 text-2xs">
+        <div className="flex min-h-8 shrink-0 items-center gap-2 border-b border-border px-2 text-2xs">
           <span className="num text-text-muted">
             O {decimals(activeCandle?.open, 2)} H {decimals(activeCandle?.high, 2)} L {decimals(activeCandle?.low, 2)} C {decimals(activeCandle?.close, 2)} Vol {compactNumber(activeCandle?.volume)}
           </span>
@@ -271,10 +275,10 @@ function TickerPanel({ draft, busy, onDraft, onLoad, onNavigate, onExport }: {
   return (
     <div className="shrink-0 border border-border bg-surface p-2">
       <form className="flex gap-1" onSubmit={(event) => { event.preventDefault(); onLoad() }}>
-        <input
+        <TickerInput submitOnPick
           value={draft}
-          onChange={(event) => onDraft(event.target.value.toUpperCase())}
-          placeholder="Ticker"
+          onValueChange={value => onDraft(value.toUpperCase())}
+          placeholder="Ticker or name"
           aria-label="Stock ticker"
           className="h-10 min-w-0 flex-1 border border-border-strong bg-surface-raised px-2 text-center text-sm font-semibold tracking-wide text-text outline-none focus:border-accent"
         />

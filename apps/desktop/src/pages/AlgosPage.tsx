@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { ALGO_IDS, ALGO_RANGES, type AlgoId, type AlgoRange } from '@shared/contract'
 import { ALGOS, windowAlgos, type AlgoWindowStrategy } from '@shared/algos'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { useAlgos } from '@/api/algosQueries'
 import { LineChart, type LineSeries } from '@/components/charts/LineChart'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
@@ -110,12 +111,12 @@ function SymbolField({ symbol, onCommit }: { symbol: string; onCommit: (symbol: 
     if (next !== symbol) onCommit(next)
   }
   return (
-    <input
+    <TickerInput
       className="algos-symbol"
       aria-label="Symbol"
       value={draft}
       spellCheck={false}
-      onChange={(event) => setDraft(event.target.value.toUpperCase())}
+      onValueChange={value => setDraft(value.toUpperCase())}
       onBlur={(event) => commitValue(event.currentTarget.value)}
       onKeyDown={(event) => {
         if (event.key === 'Enter') event.currentTarget.blur()

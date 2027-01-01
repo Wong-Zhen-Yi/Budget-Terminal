@@ -4,6 +4,7 @@ import type { ChartsComparePayload, Envelope, EnvelopeMeta } from '@shared/contr
 import { buildCompareModel, type CompareModel } from '@shared/charts'
 import { useChartsCompare } from '@/api/chartsQueries'
 import { CompareChart, COMPARE_COLORS } from '@/components/chartsworkstation/CompareChart'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { useChartsStore } from '@/stores/charts'
 
@@ -66,7 +67,7 @@ export function CompareWorkspace({ onStatus }: { onStatus: (meta: EnvelopeMeta |
     <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 pt-2 pb-3">
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1.5">
         <form className="mr-2 flex gap-1" onSubmit={(event) => { event.preventDefault(); add() }}>
-          <input value={draft} onChange={(event) => setDraft(event.target.value)} aria-label="Comparison ticker" placeholder="Ticker" className={`${FIELD} w-24 uppercase`} />
+          <TickerInput submitOnPick value={draft} onValueChange={setDraft} aria-label="Comparison ticker" placeholder="Ticker" className={`${FIELD} w-24 uppercase`} />
           <Button className={CONTROL} type="submit" variant="accent">Add</Button>
         </form>
         <select value={interval} aria-label="Comparison interval" onChange={(event) => setInterval(event.target.value as '1 Day' | '1 Week')} className={FIELD}><option>1 Day</option><option>1 Week</option></select>

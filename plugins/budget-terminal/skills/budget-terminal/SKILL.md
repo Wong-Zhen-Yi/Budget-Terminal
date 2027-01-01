@@ -55,6 +55,10 @@ Yahoo macro headlines and RSS. TickerTick batches share a five-per-30-second,
 ten-per-minute IP budget with the app. Preserve fallback/cooldown warnings and
 publication dates; a new retrieval does not make an older story current.
 
+Use `budget_terminal_ticker_search` with `request.query` to look up a US ticker
+or company name in the FINRA CAT directory. Check the issue name and exchange
+before using the returned `symbol` for research. Keep non-US symbols as supplied.
+
 For current prices and portfolio values, call `budget_terminal_quotes` with
 `{ "request": { "holdings": ["AAPL", "NVDA"] } }`. This uses the app's shared live
 Hyperliquid stream first and refreshes its quote snapshot even when `force` is

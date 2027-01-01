@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { parseScorecardSymbols } from '@shared/scorecard'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
 import { useScorecard } from '@/stores/scorecard'
@@ -29,7 +30,7 @@ export function ScorecardControls() {
         clearFeedback()
       }}>
         <label htmlFor="scorecard-tickers">Companies <span>3–6 tickers</span></label>
-        <div><input id="scorecard-tickers" value={draft} onChange={event => { setDraft(event.target.value.toUpperCase()); clearFeedback() }}
+        <div><TickerInput tickerList id="scorecard-tickers" value={draft} onValueChange={value => { setDraft(value.toUpperCase()); clearFeedback() }}
           aria-invalid={feedback.error && Boolean(parsed.error)} aria-describedby="scorecard-controls-feedback"
           maxLength={90} spellCheck={false} autoComplete="off" placeholder="AMZN, MSFT, GOOGL" />
           <Button type="submit" variant="accent">Compare</Button></div>

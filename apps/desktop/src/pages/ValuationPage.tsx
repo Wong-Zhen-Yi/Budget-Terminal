@@ -17,6 +17,7 @@ import {
 import { useRefreshValuation, useValuation } from '@/api/valuationQueries'
 import { effectiveFreshness, errorMessage, useSnapshotClock } from '@/api/snapshotHealth'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { Panel, PanelMessage } from '@/components/ui/Panel'
@@ -544,9 +545,9 @@ export function ValuationPage({
             void load()
           }}
         >
-          <input
+          <TickerInput submitOnPick
             value={draft}
-            onChange={(event) => setDraft(event.target.value.toUpperCase())}
+            onValueChange={value => setDraft(value.toUpperCase())}
             placeholder="Ticker"
             aria-label="Valuation ticker"
             className="h-8 w-28 border border-border-strong bg-surface-raised px-2 text-center text-2xs font-semibold tracking-wide text-text outline-none focus:border-accent"
@@ -829,9 +830,9 @@ export function ValuationPage({
                     addPeer()
                   }}
                 >
-                  <input
+                  <TickerInput submitOnPick
                     value={peerDraft}
-                    onChange={(event) => setPeerDraft(event.target.value.toUpperCase())}
+                    onValueChange={value => setPeerDraft(value.toUpperCase())}
                     placeholder="Ticker"
                     aria-label="Custom peer ticker"
                     className="h-8 min-w-0 flex-1 border border-border-strong bg-surface-raised px-2 text-2xs font-semibold tracking-wide text-text outline-none focus:border-accent"

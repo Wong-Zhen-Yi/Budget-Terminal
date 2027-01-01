@@ -1,4 +1,24 @@
 {
+  "tickerSearch": {
+    "$ref": "#/definitions/TickerSearchRequest",
+    "definitions": {
+      "TickerSearchRequest": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
   "companyOverview": {
     "$ref": "#/definitions/CompanyOverviewRequest",
     "definitions": {

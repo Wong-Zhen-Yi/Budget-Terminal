@@ -1,4 +1,148 @@
 {
+  "tickerSearch": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$ref": "#/definitions/Envelope%3CTickerSearchPayload%3E",
+    "definitions": {
+      "Envelope<TickerSearchPayload>": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/definitions/TickerSearchPayload"
+          },
+          "meta": {
+            "$ref": "#/definitions/EnvelopeMeta"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/EnvelopeError"
+            }
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
+      "TickerSearchPayload": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/TickerListing"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "TickerListing": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string"
+          },
+          "catSymbol": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "exchange": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "catSymbol",
+          "name",
+          "exchange"
+        ],
+        "additionalProperties": false
+      },
+      "EnvelopeMeta": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "MCP saved-domain revision for compare-and-swap edits; omitted on ordinary research."
+          },
+          "source": {
+            "type": "string"
+          },
+          "freshness": {
+            "$ref": "#/definitions/Freshness"
+          },
+          "fetchedAt": {
+            "type": "number"
+          },
+          "asOf": {
+            "type": "number",
+            "description": "Provider observation timestamp, distinct from successful retrieval time."
+          },
+          "expiresAt": {
+            "type": "number",
+            "description": "Earliest source cache expiry, including dependencies of a derived payload."
+          },
+          "cacheAgeSeconds": {
+            "type": "number"
+          },
+          "failureReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "freshness",
+          "fetchedAt"
+        ],
+        "additionalProperties": false
+      },
+      "Freshness": {
+        "type": "string",
+        "enum": [
+          "fresh",
+          "cached",
+          "stale",
+          "partial",
+          "failed"
+        ]
+      },
+      "EnvelopeError": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "The symbol the failure belongs to — or, on the pages whose panels share one envelope, the block label that panel looks itself up by (`warningOf` on Pre-Market and News)."
+          }
+        },
+        "required": [
+          "source",
+          "reason",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
   "browserStatus": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "$ref": "#/definitions/Envelope%3CBrowserState%3E",

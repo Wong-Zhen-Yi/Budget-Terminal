@@ -1,6 +1,7 @@
 import { apiUsageTracker, trackApiRequest } from './apiUsage.js'
 
 export const DIVERSIFIED_BUDGETS = {
+  'finra-cat': { label: 'FINRA CAT', minute: 4, day: 96 },
   coinbase: { label: 'Coinbase', minute: 90, day: 50_000 },
   binance: { label: 'Binance', minute: 60, day: 30_000 },
   'world-bank': { label: 'World Bank', minute: 20, day: 1_000 },
@@ -14,6 +15,7 @@ export const DIVERSIFIED_BUDGETS = {
 } as const
 export type DiversifiedProvider = keyof typeof DIVERSIFIED_BUDGETS
 const publicHosts: Record<DiversifiedProvider, string[]> = {
+  'finra-cat': ['files.catnmsplan.com'],
   coinbase: ['api.exchange.coinbase.com'],
   binance: ['data-api.binance.vision'],
   'world-bank': ['api.worldbank.org'],

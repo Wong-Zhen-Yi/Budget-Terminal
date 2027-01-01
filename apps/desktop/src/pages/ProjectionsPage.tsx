@@ -24,6 +24,7 @@ import { useProjections, useRefreshProjections } from '@/api/projectionsQueries'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
 import { OptionSummaryTable } from '@/components/options/OptionSummaryTable'
 import { ProjectionsChart, SIDE_COLOR } from '@/components/projections/ProjectionsChart'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { currency } from '@/lib/format'
 import { useProjectionsPage } from '@/stores/projections'
@@ -249,9 +250,9 @@ export function ProjectionsPage({
             void load()
           }}
         >
-          <input
+          <TickerInput submitOnPick
             value={draft}
-            onChange={(event) => setDraft(event.target.value.toUpperCase())}
+            onValueChange={value => setDraft(value.toUpperCase())}
             placeholder="Ticker"
             aria-label="Projections ticker"
             className="h-8 w-32 border border-border-strong bg-surface-raised px-2 text-2xs font-semibold tracking-wide text-text outline-none focus:border-accent"

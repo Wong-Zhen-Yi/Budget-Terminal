@@ -29,6 +29,7 @@ import { publishSavedDataChanged } from './savedDataEvents.js'
 import { getApiUsageSnapshot } from './apiUsage.js'
 import { configureCache, getCacheStatus } from './cacheControl.js'
 import { getHeatmapProgress } from './heatmap.js'
+import { searchTickers } from './tickerSearch.js'
 import { rawMarketServices } from './provider.js'
 import { liveQuoteFeed, refreshStocksQuote } from './market/index.js'
 import { getArticles, saveArticles } from './articlesStore.js'
@@ -253,6 +254,7 @@ function buildHandlers(host: MainDispatchHost): Record<ServiceOperationName, (re
     polymarket: (request) => getPolymarket(request),
     politicsPage: (request) => rawMarketServices.politicsPage(request),
     politicsExport: (request) => rawMarketServices.politicsExport(request),
+    tickerSearch: searchTickers,
     stocks: (request) => rawMarketServices.stocks(request),
     discoveryUniverse: () => rawMarketServices.discoveryUniverse(),
     discovery: (request) => rawMarketServices.discovery(request),

@@ -7,6 +7,7 @@ import { ArbitrageTab } from '@/components/etf/ArbitrageTab'
 import { AumRail } from '@/components/etf/AumRail'
 import { HoldingsTab } from '@/components/etf/HoldingsTab'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { useEtfPage } from '@/stores/etf'
 import '@/styles/etf.css'
@@ -91,7 +92,7 @@ export function EtfPage({ onStatusChange, onNavigate }: {
         <main className="etf-detail">
           <form className="etf-ticker-form" onSubmit={event => { event.preventDefault(); select(draft) }}>
             <label htmlFor="etf-ticker">Open a fund</label>
-            <input id="etf-ticker" aria-label="ETF ticker" value={draft} maxLength={15} onChange={event => setDraft(event.target.value.toUpperCase())} placeholder="SPY, QQQ, VOO…" autoComplete="off" spellCheck={false} />
+            <TickerInput submitOnPick id="etf-ticker" aria-label="ETF ticker" value={draft} onValueChange={value => setDraft(value.toUpperCase())} placeholder="SPY, QQQ, VOO…" autoComplete="off" spellCheck={false} />
             <Button type="submit" variant="accent">Open ETF</Button>
 
           </form>

@@ -32,6 +32,7 @@ export function isRemoteQueryKey(queryKey: QueryKey): boolean {
 export function shouldPersistRemoteQuery(query: Query): boolean {
   const root = String(query.queryKey[0] ?? '')
   if (root === 'polymarket') return false // Wallet lookups remain session-only.
+  if (root === 'tickerSearch') return false // Only the public directory is persisted, never typed queries.
   if (!isRemoteQueryKey(query.queryKey) || LARGE_ROOTS.has(root)) return false
   // A failed refresh can have perfectly usable previous data. Do not erase that
   // snapshot from disk just because the latest IPC request failed.
@@ -55,6 +56,7 @@ export function queryFreshness(queryKey: QueryKey): number {
   if (root === 'newsPreview') return FRESHNESS.newsPreview
   if (root === 'newsThumbnail') return FRESHNESS.newsImage
   if (root.startsWith('news')) return FRESHNESS.newsPage
+  if (root === 'tickerSearch') return 60_000
   if (root === 'stocks') return FRESHNESS.chartDaily
   if (root === 'defeatbetaTerminal') return FRESHNESS.publishedData
   if (root === 'backtest' || root === 'algos') return FRESHNESS.chartDaily

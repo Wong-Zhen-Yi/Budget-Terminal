@@ -17,6 +17,7 @@ import {
   FundamentalsChartLegend,
 } from '@/components/fundamentals/FundamentalsBarChart'
 import { FilingsTable } from '@/components/fundamentals/FilingsTable'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { MobileDisclosure } from '@/components/ui/MobileDisclosure'
 import { Modal } from '@/components/ui/Modal'
@@ -173,12 +174,11 @@ export function FundamentalsPage({
         <div className="flex flex-wrap items-center gap-2">
           <form className="flex min-w-[310px] flex-1 items-center gap-1" onSubmit={(event) => { event.preventDefault(); void analyze() }}>
             <label className="shrink-0 text-2xs font-semibold tracking-wide text-text-muted uppercase">Primary</label>
-            <input
+            <TickerInput submitOnPick
               value={draft}
-              onChange={(event) => setDraft(event.target.value.toUpperCase())}
+              onValueChange={value => setDraft(value.toUpperCase())}
               placeholder="Ticker"
               aria-label="Primary ticker"
-              maxLength={12}
               className="num h-7 min-w-0 flex-1 border border-border-strong bg-surface-raised px-2 text-center text-sm font-semibold tracking-wide text-text outline-none focus:border-accent"
             />
             <Button type="submit" variant="accent" className="h-7" disabled={primaryBusy}>{primaryBusy ? 'Loading...' : 'Analyze'}</Button>
@@ -186,12 +186,11 @@ export function FundamentalsPage({
           <MobileDisclosure label="Compare" className="fundamentals-compare">
             <form className="flex min-w-[390px] flex-1 items-center gap-1" onSubmit={(event) => { event.preventDefault(); void compare() }}>
               <label className="shrink-0 text-2xs font-semibold tracking-wide text-text-muted uppercase">Compare</label>
-              <input
+              <TickerInput submitOnPick
                 value={compareDraft}
-                onChange={(event) => setCompareDraft(event.target.value.toUpperCase())}
+                onValueChange={value => setCompareDraft(value.toUpperCase())}
                 placeholder="Optional ticker"
                 aria-label="Comparison ticker"
-                maxLength={12}
                 className="num h-7 min-w-0 flex-1 border border-border-strong bg-surface-raised px-2 text-center text-sm font-semibold tracking-wide text-text outline-none focus:border-accent"
               />
               <Button type="submit" className="h-7" disabled={compareBusy}>{compareBusy ? 'Loading...' : 'Compare'}</Button>

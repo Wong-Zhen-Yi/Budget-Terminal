@@ -14,6 +14,7 @@ const use = (pages: string, purpose: string): ApiUse => ({ pages: pages.split('|
 
 /** Public service inventory. Dependencies include fallback and shared data consumers, not request attribution. */
 export const API_CATALOG: ApiDefinition[] = [
+  { id: 'finra-cat', label: 'FINRA CAT', uses: [use('stocks|stock-discovery|portfolio|charts|dashboard|dashboard-2|fundamentals|options|valuation|projections|defeatbeta|etf|institutions|quant|algos|backtest|news|scorecard', 'US ticker and company name suggestions from the end-of-day equity directory.')] },
   ...MARKET_API_PROVIDERS.filter(provider => provider.id !== 'finnhub').map(provider => ({ id: provider.id, label: provider.label, inactive: true, uses: [] })),
   { id: 'finnhub', label: 'Finnhub', uses: [use('dashboard|dashboard-2|portfolio|stocks|charts|price|market-cap|cards|up-down|fundamentals|valuation|homebuilders|googl|nvda|amzn|avgo|mu|sofi|vst|hood|hims|pltr|bmnr', 'Preferred supported US stock quotes when a key is saved. Large batches queue within a 60 requests/minute budget. Failed refreshes retain a stale Finnhub quote or use Yahoo stock quotes; perpetual marks cannot replace them. Other providers retain history and other data.')] },
   { id: 'coinbase', label: 'Coinbase', inactive: true, uses: [] },

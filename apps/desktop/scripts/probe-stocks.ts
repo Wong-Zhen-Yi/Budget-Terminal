@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { matchTickers, parseCatDirectory, searchTickers } from '../electron/services/tickerSearch.js'
 
 import type { Candle, StocksPayload } from '../electron/shared/contract.js'
 import {
@@ -59,7 +60,54 @@ function fixturePayload(): StocksPayload {
   }
 }
 
-function runOffline(): void {
+async function runOffline(testDirectoryCache: boolean): Promise<void> {
+  const sample = [
+    'symbol|issueName|listingExchange|testIssueFlag',
+    'AA|Apple supplier|U|N',
+    'AAPL|Apple Inc. Common Stock|Q|N',
+    'AAPLX|A test issue|Q|Y',
+    'BRK B|Berkshire Hathaway Class B|N|N',
+    'BAC PRB|Bank of America preferred|N|N',
+    'CAFE|Café company|U|N',
+    '20261229170314|6',
+  ].join('\r\n')
+  const directory = parseCatDirectory(sample)
+  const matches = (text: string) => matchTickers(directory.listings, text)
+  assert.equal(directory.date, '2026-12-29')
+  assert.equal(directory.listings.length, 5)
+  assert.equal(matches('$aapl')[0].exchange, 'Nasdaq')
+  assert.equal(matches('aa')[0].symbol, 'AA')
+  assert.equal(matches('apple')[0].symbol, 'AAPL')
+  assert.equal(matches('cafe company')[0].exchange, 'OTC')
+  assert.equal(matches('Hathaway')[0].symbol, 'BRK-B')
+  for (const query of ['BRK.B', 'brk-b', 'BRK B']) assert.equal(matches(query)[0].catSymbol, 'BRK B')
+  assert.equal(matches('BAC PRB')[0].symbol, 'BAC-PB')
+  assert.deepEqual(matches('AAPLX'), [])
+  assert.deepEqual(matches('  '), [])
+  assert.throws(() => parseCatDirectory(sample.slice(0, -1)))
+  assert.throws(() => parseCatDirectory(sample.replace('|6', '|5')))
+  assert.throws(() => parseCatDirectory(sample.replace('AAPL|', 'AAPL!|')))
+  if (testDirectoryCache) {
+    const previous = globalThis.fetch
+    let downloads = 0
+    globalThis.fetch = async url => {
+      assert.equal(String(url), 'https://files.catnmsplan.com/symbol-master/FINRACATReportableEquitySecurities_EOD.txt')
+      return new Response(++downloads === 1 ? sample : sample.slice(0, -1))
+    }
+    try {
+      const [first, second] = await Promise.all([searchTickers({ query: 'Apple' }), searchTickers({ query: 'BRK.B' })])
+      assert.equal(first.data.results[0].symbol, 'AAPL')
+      assert.equal(second.data.results[0].symbol, 'BRK-B')
+      assert.equal(downloads, 1, 'Concurrent searches must share the directory')
+      const stale = await searchTickers({ query: 'AAPL', force: true })
+      assert.equal(downloads, 2)
+      assert.equal(stale.meta.freshness, 'stale')
+      assert.equal(stale.data.results[0].symbol, 'AAPL', 'Keep the previous directory after a truncated update')
+    } finally {
+      globalThis.fetch = previous
+    }
+  }
+
   const risingMfi = calculateMfi(candles(20))
   assert.equal(risingMfi.length, 7)
   assert.ok(risingMfi.every((point) => point.value === 100))
@@ -119,6 +167,12 @@ function runOffline(): void {
 }
 
 async function runLive(symbol: string): Promise<void> {
+  const result = await searchTickers({ query: 'Apple Inc', force: true })
+  assert.ok(result.data.results.some(row => row.symbol === 'AAPL' && row.exchange === 'Nasdaq'), JSON.stringify(result))
+  const shares = await searchTickers({ query: 'brk.b' })
+  assert.equal(shares.data.results[0]?.symbol, 'BRK-B')
+  assert.equal(shares.meta.freshness, 'cached')
+  console.log('FINRA CAT directory ' + result.data.date + ' passed company, exchange and cached share class lookups.')
   const { payload, failures } = await getStocks(symbol, true)
   const rows = payload.chart.candles
   assert.ok(rows.length > 500, `Expected three years of daily candles, received ${rows.length}.`)
@@ -149,7 +203,7 @@ async function runLive(symbol: string): Promise<void> {
 }
 
 const args = process.argv.slice(2)
-runOffline()
+await runOffline(args.includes('--offline'))
 if (!args.includes('--offline')) {
   const symbol = args.find((arg) => !arg.startsWith('--'))?.trim().toUpperCase() || 'AAPL'
   await runLive(symbol)

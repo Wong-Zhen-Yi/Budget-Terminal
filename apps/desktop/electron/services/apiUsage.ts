@@ -11,6 +11,7 @@ interface ProviderDefinition {
 }
 
 const PROVIDERS: Record<string, ProviderDefinition> = {
+  'finra-cat': { label: 'FINRA CAT', softLimit: 4, windowMs: 60_000, fallbackCooldownMs: 60_000 },
   nvidia: { label: 'NVIDIA investor relations', softLimit: 10, windowMs: 60_000, fallbackCooldownMs: 60_000 },
   growthepie: { label: 'growthepie', softLimit: 10, windowMs: 60_000, fallbackCooldownMs: 60_000 },
   'coin-metrics': { label: 'Coin Metrics', softLimit: 6, windowMs: 60_000, fallbackCooldownMs: 60_000 },

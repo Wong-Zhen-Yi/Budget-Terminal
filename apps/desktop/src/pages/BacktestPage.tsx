@@ -21,6 +21,7 @@ import { usePortfolio } from '@/api/queries'
 import { useSettings, useSettingsMutation } from '@/api/settingsQueries'
 import { LineChart, type LineSeries } from '@/components/charts/LineChart'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { NumberInput } from '@/components/ui/NumberInput'
 import { Splitter } from '@/components/ui/Splitter'
@@ -334,12 +335,11 @@ export function BacktestPage({
                     className={`border-b border-border/60 ${selectedId === row.id ? 'bg-accent-dim/60' : 'hover:bg-surface-hover'}`}
                   >
                     <td className="px-1 py-0.5">
-                      <input
+                      <TickerInput
                         value={row.symbol}
                         aria-label="Backtest ticker"
                         spellCheck={false}
-                        onChange={(event) => {
-                          const value = event.target.value
+                        onValueChange={value => {
                           setRows((current) => current.map((entry) => entry.id === row.id ? { ...entry, symbol: value } : entry))
                         }}
                         onBlur={() => {
@@ -385,12 +385,12 @@ export function BacktestPage({
         <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 border border-border bg-surface p-2">
           <div className="flex shrink-0 flex-wrap items-center gap-1">
             <span className="px-1 text-2xs text-text-muted">Compare</span>
-            <input
+            <TickerInput
               value={compareSymbol}
               placeholder="Optional ticker"
               aria-label="Compare ticker"
               spellCheck={false}
-              onChange={(event) => setCompareSymbol(event.target.value)}
+              onValueChange={setCompareSymbol}
               onBlur={() => {
                 const value = compareSymbol.trim().toUpperCase()
                 setCompareSymbol(value)

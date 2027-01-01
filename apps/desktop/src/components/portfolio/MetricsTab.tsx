@@ -5,6 +5,7 @@ import { METRICS_LOOKBACKS } from '@shared/contract'
 import { FRESHNESS } from '@shared/freshness'
 import { useAnalytics } from '@/api/portfolioQueries'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { PrivateNumber, useNumberPrivacy } from '@/components/ui/NumberPrivacy'
 import { currency, decimals, integer, percent, plainPercent } from '@/lib/format'
@@ -117,11 +118,11 @@ export function MetricsTab({ positions, cashAmount, currentValues, visible, valu
           <h3 className="text-xs font-semibold text-text">Risk &amp; Return Analytics</h3>
           <div className="ml-auto flex items-center gap-2">
             <span className="text-2xs text-text-muted">Benchmark</span>
-            <input
+            <TickerInput
               aria-label="Benchmark symbol"
               value={benchmarkDraft}
               spellCheck={false}
-              onChange={(event) => setBenchmarkDraft(event.target.value)}
+              onValueChange={setBenchmarkDraft}
               onBlur={() => setBenchmark(benchmarkDraft.trim().toUpperCase() || 'SPY')}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') event.currentTarget.blur()

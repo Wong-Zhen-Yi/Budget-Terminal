@@ -23,6 +23,7 @@ import { useQuantLatest, useQuantPair, useQuantScan } from '@/api/quantQueries'
 import { useSettings, useSettingsMutation } from '@/api/settingsQueries'
 import { LineChart } from '@/components/charts/LineChart'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Select } from '@/components/ui/Select'
@@ -326,9 +327,9 @@ function PairsTab({ rows, hasPayload, filter, left, right, detail, loading, fail
     <div className="quant-toolbar"><div className="quant-section-heading"><h2>Mean-reversion candidates</h2><span>{rows.length} pairs in view</span></div><div className="quant-filter-controls"><Select value={filter} options={QUANT_PAIR_FILTERS} onChange={onFilter} aria-label="Quant pair filter" /></div></div>
     <form className="quant-pair-builder" onSubmit={(event) => { event.preventDefault(); if (valid && !loading) onAnalyze() }}>
       <div><span className="quant-eyebrow">CUSTOM PAIR</span><p>Test a relationship</p></div>
-      <label><span>Long leg</span><input value={left} onChange={(event) => onLeft(event.target.value)} maxLength={12} placeholder="e.g. KO" aria-label="Long ticker" autoComplete="off" spellCheck={false} /></label>
+      <label><span>Long leg</span><TickerInput value={left} onValueChange={onLeft} placeholder="e.g. KO" aria-label="Long ticker" autoComplete="off" spellCheck={false} /></label>
       <span className="quant-pair-link" aria-hidden="true">↔</span>
-      <label><span>Short leg</span><input value={right} onChange={(event) => onRight(event.target.value)} maxLength={12} placeholder="e.g. PEP" aria-label="Short ticker" autoComplete="off" spellCheck={false} /></label>
+      <label><span>Short leg</span><TickerInput value={right} onValueChange={onRight} placeholder="e.g. PEP" aria-label="Short ticker" autoComplete="off" spellCheck={false} /></label>
       <button type="submit" className="quant-button quant-button-primary" disabled={!valid || loading}>{loading ? 'Analysing…' : 'Analyse pair'}<Icon name="arrow" /></button>
       <span className="quant-builder-note">{left.trim() && right.trim() && !valid ? 'Choose two different tickers.' : 'Inspect any two tickers, even before a universe scan.'}</span>
     </form>

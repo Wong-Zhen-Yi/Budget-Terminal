@@ -100,6 +100,7 @@ export const queryKeys = {
   etfAum: ['etfAum', 2] as const,
   upDown: (source: string, interval: string, symbols: string[]) =>
     ['upDown', source, interval, [...symbols].sort().join(',')] as const,
+  tickerSearch: (query: string) => ['tickerSearch', query] as const,
   stocks: (symbol: string) => ['stocks', symbol] as const,
   quotes: (holdings: string[]) => ['quotes', [...holdings].sort().join(',')] as const,
   chart: (symbol: string, timeframe: string) => ['chart', symbol, timeframe] as const,

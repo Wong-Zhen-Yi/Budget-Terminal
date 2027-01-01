@@ -1096,6 +1096,23 @@ export interface StocksPayload {
   generatedAt: number
 }
 
+export interface TickerSearchRequest extends BackgroundRequest {
+  query: string
+  force?: boolean
+}
+
+export interface TickerListing {
+  symbol: string
+  catSymbol: string
+  name: string
+  exchange: string
+}
+
+export interface TickerSearchPayload {
+  date: string
+  results: TickerListing[]
+}
+
 export interface StocksRequest extends BackgroundRequest {
   symbol: string
   force?: boolean
@@ -3623,6 +3640,7 @@ export const CHANNELS = {
   etfAum: 'etf:aum',
   upDown: 'up-down:read',
   upDownTargets: 'up-down:targets',
+  tickerSearch: 'ticker:search',
   stocks: 'stocks:read',
   discoveryUniverse: 'discovery:universe',
   discovery: 'discovery:read',
@@ -3990,6 +4008,7 @@ export interface DesktopApi {
   etfAum(request: EtfAumRequest): Promise<Envelope<EtfAumPayload>>
   upDown(request: UpDownRequest): Promise<Envelope<UpDownPayload>>
   upDownTargets(request: UpDownTargetsRequest): Promise<Envelope<UpDownTargetsPayload>>
+  tickerSearch(request: TickerSearchRequest): Promise<Envelope<TickerSearchPayload>>
   stocks(request: StocksRequest): Promise<Envelope<StocksPayload>>
   discoveryUniverse(): Promise<Envelope<DiscoveryUniverse>>
   discovery(request: DiscoveryRequest): Promise<Envelope<DiscoverySnapshot | null>>

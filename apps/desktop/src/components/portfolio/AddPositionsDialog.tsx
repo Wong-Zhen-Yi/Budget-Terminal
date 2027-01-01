@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { validateTickerSymbol } from '@shared/inputValidation'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
+import { TickerInput } from '@/components/ui/TickerInput'
 
 const EXAMPLE = 'AAPL, MSFT, NVDA'
 
@@ -33,6 +34,7 @@ interface AddPositionsDialogProps {
 /** Adds a comma-separated list of tickers in one pass, previewing what will happen. */
 export function AddPositionsDialog({ existing, onClose, onSubmit }: AddPositionsDialogProps) {
   const [raw, setRaw] = useState('')
+  const [lookup, setLookup] = useState('')
   const [busy, setBusy] = useState(false)
   const [failures, setFailures] = useState<string[]>([])
 
@@ -87,6 +89,17 @@ export function AddPositionsDialog({ existing, onClose, onSubmit }: AddPositions
         </>
       }
     >
+      <form className="mb-2 flex gap-1" onSubmit={event => {
+        event.preventDefault()
+        const symbol = lookup.trim().toUpperCase()
+        if (!validateTickerSymbol(symbol).ok) return
+        setRaw(current => current.trim() ? current.trim() + ', ' + symbol : symbol)
+        setLookup('')
+      }}>
+        <TickerInput submitOnPick value={lookup} onValueChange={setLookup} aria-label="Find a ticker to add"
+          placeholder="Find a ticker or company" className="h-8 min-w-0 flex-1 border border-border-strong bg-surface-raised px-2 text-2xs text-text outline-none focus:border-accent" />
+        <Button type="submit" disabled={busy || !validateTickerSymbol(lookup.trim().toUpperCase()).ok}>Add to list</Button>
+      </form>
       <label htmlFor="add-positions-input" className="text-2xs text-text-muted">
         Separate tickers with a comma. For example: <span className="text-text">{EXAMPLE}</span>
       </label>

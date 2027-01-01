@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { DEFEATBETA_SECTIONS, TERMINAL_TABS, statementPeriods, statementValue, terminalDcf, terminalLabel, terminalNumber, terminalYoY } from '@shared/defeatbetaTerminal'
 import type { DefeatBetaSection, TerminalRow, TerminalValue } from '@shared/defeatbetaTerminal'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { api } from '@/api/client'
 import { useDefeatBetaSections } from '@/api/defeatbetaQueries'
 import { useDefeatBetaTerminal } from '@/stores/defeatbeta'
@@ -118,7 +119,7 @@ export function DefeatBetaPage({ active, onStatusChange, onNavigate }: {
     <div className="defeatbeta-controls flex flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-3">
       <div className="mobile-hide mr-2"><p className="font-mono text-sm font-semibold tracking-wide text-accent">DEFEAT BETA</p><p className="text-2xs text-text-dim">Equity research terminal</p></div>
       <form className="flex items-center gap-2" onSubmit={event => { event.preventDefault(); search() }}>
-        <input ref={input} aria-label="DefeatBeta ticker" className={`${field} w-28 font-mono uppercase`} value={draft} onChange={event => setDraft(event.target.value)} maxLength={15} />
+        <TickerInput submitOnPick ref={input} aria-label="DefeatBeta ticker" className={`${field} w-28 font-mono uppercase`} value={draft} onValueChange={setDraft} />
         <button className={button} type="submit">Load ticker</button>
       </form>
 

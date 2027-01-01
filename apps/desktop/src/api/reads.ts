@@ -145,6 +145,7 @@ export const reads = {
       mode => api.backtest({ ...request, ...mode })),
 
   // Company research
+  tickerSearch: (query: string) => read(queryKeys.tickerSearch(query), mode => api.tickerSearch({ query, ...mode })),
   stocks: (symbol: string) => read(queryKeys.stocks(symbol), mode => api.stocks({ symbol, ...mode })),
   targets: (tickers: string[]) => read(queryKeys.targets(tickers), mode => api.targets({ tickers, ...mode })),
   fundamentals: (tickers: string[]) => read(queryKeys.fundamentals(tickers), mode => api.fundamentals({ tickers, ...mode })),

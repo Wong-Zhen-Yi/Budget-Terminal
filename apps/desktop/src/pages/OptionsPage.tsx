@@ -33,6 +33,7 @@ import type { PanelStatus } from '@/components/chrome/StatusBar'
 import { OptionChainTable } from '@/components/options/OptionChainTable'
 import { OptionSummaryTable } from '@/components/options/OptionSummaryTable'
 import { HIGHLIGHT_LEGEND } from '@/components/options/highlights'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { MobileDisclosure } from '@/components/ui/MobileDisclosure'
 import { Select } from '@/components/ui/Select'
@@ -327,9 +328,9 @@ export function OptionsPage({
             void loadWorkspace()
           }}
         >
-          <input
+          <TickerInput submitOnPick
             value={draft}
-            onChange={(event) => setDraft(event.target.value.toUpperCase())}
+            onValueChange={value => setDraft(value.toUpperCase())}
             placeholder="e.g. AAPL"
             aria-label="Options ticker"
             className="h-8 w-44 border border-border-strong bg-surface-raised px-2 text-2xs font-semibold tracking-wide text-text outline-none focus:border-accent"

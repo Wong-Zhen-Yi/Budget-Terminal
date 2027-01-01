@@ -5,6 +5,7 @@ import { useChartsHistory } from '@/api/chartsQueries'
 import { MULTI_CHART_REQUESTS as REQUESTS } from '@/api/portfolioCharts'
 import { usePortfolio } from '@/api/queries'
 import { MiniChart } from '@/components/chartsworkstation/MiniChart'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { quotePrice } from '@/lib/format'
 import { useChartsStore } from '@/stores/charts'
@@ -106,7 +107,7 @@ export function MultiCharts({ onStatus }: { onStatus: (meta: EnvelopeMeta | unde
         <Button className="rounded text-[12px]" variant="toggle" active={mode === 'watchlist'} onClick={() => setMode('watchlist')}>Charts watchlist</Button>
         {mode === 'portfolio' ? (
           <form className="ml-2 flex gap-1" onSubmit={(event) => { event.preventDefault(); add() }}>
-            <input value={draft} onChange={(event) => setDraft(event.target.value)} aria-label="Add ticker" placeholder="Ticker" className="h-8 w-24 rounded border border-border-strong bg-surface-raised px-2 text-[12px] uppercase text-text" />
+            <TickerInput submitOnPick value={draft} onValueChange={setDraft} aria-label="Add ticker" placeholder="Ticker" className="h-8 w-24 rounded border border-border-strong bg-surface-raised px-2 text-[12px] uppercase text-text" />
             <Button className="rounded text-[12px]" type="submit">Add</Button>
           </form>
         ) : null}

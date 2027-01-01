@@ -2,6 +2,7 @@ import { SAVED_DATA_MUTATION_DOMAINS } from '../electron/shared/operationCatalog
 
 /** Explicit allowlist: shell and bulk maintenance never cross the MCP bridge. */
 export const operations = {
+  tickerSearch: 'Find up to 8 US equity listings by request.query (ticker or company name, up to 80 characters) in the FINRA CAT end-of-day directory. Use symbol for market reads. catSymbol preserves the original listing. Includes funds and OTC issues, excludes test issues. Coverage varies by quote provider.',
   companyOverview: 'Start here for a company overview: one symbol returns current labelled prices, company fundamentals and refreshed news, with separate source warnings. Read-only; does not access saved portfolios.',
   portfolioBriefing: 'Start here for a saved portfolio briefing: provide portfolioId to read only that portfolio and fetch its current labelled prices and refreshed news. Requires portfolio-read and market-research permission.',
   operationStatus: 'Check a saved-record write after interruption or app restart using its original tool name and requestId. Returns durable state without re-executing the edit. Unknown or uncertain status requires reading saved records.',

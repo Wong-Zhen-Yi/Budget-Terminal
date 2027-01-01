@@ -9,6 +9,7 @@ import { usePortfolio } from '@/api/queries'
 import { reads } from '@/api/reads'
 import { BarReadout, type BarReadoutHandle } from '@/components/chartsworkstation/BarReadout'
 import { MainChart } from '@/components/chartsworkstation/MainChart'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { MobileDisclosure } from '@/components/ui/MobileDisclosure'
 import { quotePrice, signedQuotePrice } from '@/lib/format'
@@ -148,7 +149,7 @@ export function MainWorkspace({ onStatus }: { onStatus: (meta: EnvelopeMeta | un
       {!focus ? (
         <div className="charts-toolbar flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md border border-border bg-surface px-2 pt-1.5">
           <form className="flex gap-1" onSubmit={(event) => { event.preventDefault(); load() }}>
-            <input value={draft} onChange={(event) => setDraft(event.target.value)} aria-label="Chart ticker" className={`${FIELD} w-20 font-semibold uppercase`} />
+            <TickerInput submitOnPick value={draft} onValueChange={setDraft} aria-label="Chart ticker" className={`${FIELD} w-20 font-semibold uppercase`} />
             <Button type="submit" variant="accent" className={CONTROL}>Load</Button>
           </form>
           <div className="charts-timeframe flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Chart timeframe">

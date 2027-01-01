@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import { analyzeDiscovery, DISCOVERY_MAX_SECONDS, DISCOVERY_MIN_SECONDS, parseDiscoveryInterval } from '@shared/discovery'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { isTextEntry } from '@/lib/shortcuts'
 import { useChartsStore } from '@/stores/charts'
 import { useDiscoverySettings } from '@/stores/discovery'
@@ -83,7 +84,7 @@ export function StockDiscoveryPage({ active, onStatusChange }: { active: boolean
         <button type="button" onClick={scan.togglePause}>{scan.paused ? 'RESUME' : 'PAUSE'}</button>
         <button type="button" onClick={scan.previous} disabled={scan.loading || scan.history.length < 2}>PREVIOUS</button>
         <button type="button" onClick={scan.next} disabled={scan.loading || !scan.universeCount}>NEXT STOCK</button>
-        <form className="sd-search-form" onSubmit={submit}><input ref={searchRef} value={search} onChange={(event) => setSearch(event.target.value.toUpperCase())} placeholder="TICKER /" aria-label="Search ticker" maxLength={10} /><button type="submit" disabled={!search.trim()}>GO</button></form>
+        <form className="sd-search-form" onSubmit={submit}><TickerInput submitOnPick ref={searchRef} value={search} onValueChange={value => setSearch(value.toUpperCase())} placeholder="TICKER /" aria-label="Search ticker" /><button type="submit" disabled={!search.trim()}>GO</button></form>
       </div>
     </div>
 

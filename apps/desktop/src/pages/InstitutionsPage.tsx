@@ -18,6 +18,7 @@ import {
   useInstitutionTickerActivity,
 } from '@/api/institutionQueries'
 import type { PanelStatus } from '@/components/chrome/StatusBar'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { MobileDisclosure } from '@/components/ui/MobileDisclosure'
 import { DataTable, type Column } from '@/components/ui/DataTable'
@@ -262,10 +263,10 @@ export function InstitutionsPage({
           ))}
         </div>
         <form className="inst-lookup" onSubmit={submitLookup} role="search">
-          <input
+          <TickerInput submitOnPick
             type="text"
             value={lookup}
-            onChange={(event) => setLookup(event.target.value.toUpperCase())}
+            onValueChange={value => setLookup(value.toUpperCase())}
             placeholder="Look up a ticker"
             aria-label="Look up institutional activity for a ticker"
             spellCheck={false}

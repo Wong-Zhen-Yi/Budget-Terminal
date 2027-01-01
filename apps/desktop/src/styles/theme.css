@@ -121,7 +121,6 @@
 
 .mobile-disclosure,
 .mobile-disclosure-content { display: contents; }
-.mobile-disclosure-toggle,
 .portfolio-mobile-total { display: none; }
 
 .auth-popup {
@@ -226,6 +225,9 @@
   }
 }
 }
+
+/* Beat the shared Button's inline-flex utility. Portrait mode opts back in. */
+.mobile-disclosure-toggle { display: none; }
 
 /*
  * Terminal palette. Dark only, deliberately: this is a trading workstation that runs

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { TICKER_SEARCH_MAX_SYMBOLS } from '@shared/news'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 
 /**
@@ -35,10 +36,10 @@ export function NewsTickerSearchBar({
       <div className="flex flex-wrap items-center gap-1">
         <span className="pr-1 text-2xs text-text-muted">Outside-portfolio ticker news</span>
 
-        <input
+        <TickerInput tickerList
           type="text"
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          onValueChange={setDraft}
           onKeyDown={(event) => {
             if (event.key === 'Enter') submit()
             if (event.key === 'Escape') event.stopPropagation()

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { TIMEFRAMES, type ChartPayload, type TimeframeLabel } from '@shared/contract'
 import { PriceChart, DASHBOARD_INDICATOR_COLORS } from '@/charts/PriceChart'
+import { TickerInput } from '@/components/ui/TickerInput'
 import { Button } from '@/components/ui/Button'
 import { PanelMessage } from '@/components/ui/Panel'
 import { compactNumber, decimals, percent, quotePrice, signedQuotePrice } from '@/lib/format'
@@ -73,7 +74,7 @@ export function ChartPanel({
           const next = draft.trim().toUpperCase()
           if (next) onLoadSymbol(next)
         }}>
-          <input aria-label="Chart ticker" value={draft} spellCheck={false} onChange={event => setDraft(event.target.value)} />
+          <TickerInput submitOnPick aria-label="Chart ticker" value={draft} spellCheck={false} onValueChange={setDraft} />
           <Button variant="accent" type="submit">Load</Button>
         </form>
       </div>

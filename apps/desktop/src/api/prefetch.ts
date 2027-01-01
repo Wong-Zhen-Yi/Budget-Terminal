@@ -277,6 +277,7 @@ export function buildTasks(
     },
   )
 
+  tasks.push(warm('stocks', 'FINRA CAT ticker search', reads.tickerSearch(symbols.stocks || 'AAPL')))
   if (symbols.stocks) tasks.push(warm('stocks', `Stocks ${symbols.stocks}`, reads.stocks(symbols.stocks)))
   if (symbols.fundamentals) tasks.push(warm('fundamentals', `Fundamentals ${symbols.fundamentals}`, reads.fundamentalsPage(symbols.fundamentals)))
   else tasks.push({ tab: 'fundamentals', label: 'Fundamentals selection screen', refresh: false, run: async () => undefined })
