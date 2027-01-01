@@ -1,5 +1,15 @@
 # Dependency maintenance
 
+## 2 January 2027
+
+The lockfile audit went from 10 findings (five high, five moderate) to zero.
+
+- `ws` 8.23.2 → 8.23.4 patches the WebSocket dependency used by Convex. [GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w), [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525)
+- `glob` 14.0.9 → 15.0.21, `minimatch` 11.0.12 → 11.0.33 and `@isaacs/nonrecursive-glob-match` 1.1.0 → 1.1.15 patch the file matching dependencies used by the packaging and MCP schema tools. [GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3), [GHSA-ph72-6qx5-m2gq](https://github.com/advisories/GHSA-ph72-6qx5-m2gq), [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr), [GHSA-69rp-mmxg-f33g](https://github.com/advisories/GHSA-69rp-mmxg-f33g), [GHSA-x3pc-7mcg-p4r2](https://github.com/advisories/GHSA-x3pc-7mcg-p4r2)
+- `tar` 8.1.6 → 8.2.4 patches the archive dependency used during packaging. [GHSA-4fq2-59rh-c7cw](https://github.com/advisories/GHSA-4fq2-59rh-c7cw), [GHSA-q375-c72j-q2hj](https://github.com/advisories/GHSA-q375-c72j-q2hj)
+
+Windows validation covered a clean install, typecheck, build, MCP schema and integration checks, the offline suite, and startup readiness. The IPC security probe passed after its maintenance-action assertion was updated for current validation. `npm run package:win` built the installer, and its app archive contained `ws` 8.23.4. Seven sampled public-feed checks passed.
+
 ## 28 December 2026
 
 `npm audit` reports zero known vulnerabilities, down from six (one low, five moderate).
